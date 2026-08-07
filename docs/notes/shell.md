@@ -91,6 +91,37 @@ that difference is the point.
 
 **Wiki page this feeds:** Design-System.md
 
+## Progress and Skeleton
+
+**Audience:** Contributors building any loading or completion state — course
+progress bars, upload indicators, placeholder content while a fetch resolves.
+
+**Public surface:** `Progress` and `Skeleton` from `src/components/ui`.
+`Progress` takes Radix's root props plus `value?: number`; `Skeleton` takes
+`React.ComponentProps<'div'>`.
+
+**What a reader must understand:** Both are single-element surface treatments
+over `--muted`. `Progress` is a `bg-muted` rail with a `bg-primary` indicator
+that fills from the left, its width driven by an inline
+`translateX(-${100 - value}%)` rather than a class, since the fill amount is
+arbitrary and not enumerable as Tailwind utilities. `Skeleton` is a plain
+`div` with `animate-pulse rounded-xl bg-muted`; it carries `aria-hidden="true"`
+by default, but that attribute sits before the `{...props}` spread, so a
+caller who genuinely needs the placeholder announced can still override it.
+Neither component adds a `focus-visible:` ring of its own.
+
+**Why it is this way:** `Skeleton` defaults to `aria-hidden` because a screen
+reader announcing a dozen empty placeholder boxes is noise — the loading
+state itself is communicated by the region's own `aria-busy` or a live
+region, not by the boxes standing in for content. The CLI's generated
+`Skeleton` used `bg-primary/20`, a colour with no semantic meaning for a
+placeholder; `Progress`'s CLI output used the same `bg-primary/20` for its
+rail. Both became `bg-muted`, the token this codebase already uses for inert
+surfaces, so a reader scanning either component's classes doesn't have to
+learn a one-off exception to the surface vocabulary used everywhere else.
+
+**Wiki page this feeds:** Design-System.md
+
 ## Tabs and Accordion
 
 **Audience:** Contributors building course units, weekly grade breakdowns, or
