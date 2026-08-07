@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+@import './theme.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-border: var(--input-border);
+  --color-ring: var(--ring);
+
+  --color-olive: var(--olive);
+  --color-olive-dark: var(--olive-dark);
+  --color-olive-mint: var(--olive-mint);
+  --color-olive-pale: var(--olive-pale);
+  --color-accent-navy: var(--accent-navy);
+  --color-accent-yellow: var(--accent-yellow);
+  --color-accent-blue: var(--accent-blue);
+
+  --color-pill-dark: var(--pill-dark);
+  --color-pill-dark-foreground: var(--pill-dark-foreground);
+  --color-pill-grey: var(--pill-grey);
+  --color-pill-grey-foreground: var(--pill-grey-foreground);
+  --color-pill-blue: var(--pill-blue);
+  --color-pill-blue-foreground: var(--pill-blue-foreground);
+  --color-pill-yellow: var(--pill-yellow);
+  --color-pill-yellow-foreground: var(--pill-yellow-foreground);
+
+  /* The whole ladder is derived from --radius the way shadcn derives it, so
+     it stays monotonic. Remapping --radius-lg alone left the Tailwind
+     defaults in place either side of it, which made rounded-xl (12px)
+     smaller than rounded-lg (20px) — a shadcn Dialog or Input dropped in
+     later would have rendered tighter than a Card. At --radius: 1.25rem
+     these resolve to 8 / 12 / 16 / 20 / 24 / 28 / 32 / 40px. */
+  --radius-xs: calc(var(--radius) - 12px);
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 20px);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-card-lg: var(--shadow-card-lg);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-fab: var(--shadow-fab);
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* The visible indicator is the opaque outline, not the glow. --ring is a
+     translucent brand green (1.31:1 light, 2.37:1 dark once composited),
+     well under the 3:1 WCAG 2.4.7 and 1.4.11 require of a focus indicator,
+     so it is demoted to a halo painted outside a 2px --primary outline
+     (4.59:1 light, 8.88:1 dark against the surfaces it lands on).
+     `outline` rather than `box-shadow` alone, because box-shadow is not
+     painted in forced-colors mode — with the old rule keyboard focus
+     vanished entirely under Windows High Contrast. No border-radius here
+     either: an outline already follows the element's own radius, so
+     overriding it fought `rounded-full` on every Button. */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--ring);
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+}

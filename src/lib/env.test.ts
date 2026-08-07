@@ -1,0 +1,83 @@
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { parseEnv } from './env'
+
+const valid = {
+  DATABASE_URL: 'postgres://olive:olive@localhost:5432/olive',
+  APP_URL: 'http://localhost:3000',
+  EMAIL_FROM: 'Olive <no-reply@olive.test>',
+  EMAIL_PROVIDER: 'resend',
+  RESEND_API_KEY: 're_test_key',
+}
+
+describe('parseEnv', () => {
+  it('accepts a valid environment', () => {
+    const env = parseEnv(valid)
+    expect(env.DATABASE_URL).toBe(valid.DATABASE_URL)
+    expect(env.EMAIL_PROVIDER).toBe('resend')
+  })
+
+  it('names the missing variable when one is absent', () => {
+    const { DATABASE_URL: _omitted, ...rest } = valid
+    expect(() => parseEnv(rest)).toThrow(/DATABASE_URL/)
+  })
+
+  it('rejects an unknown email provider', () => {
+    expect(() => parseEnv({ ...valid, EMAIL_PROVIDER: 'carrier-pigeon' })).toThrow(
+      /EMAIL_PROVIDER/,
+    )
+  })
+
+  it('requires the api key that matches the chosen provider', () => {
+    const { RESEND_API_KEY: _omitted, ...rest } = valid
+    expect(() => parseEnv(rest)).toThrow(/RESEND_API_KEY/)
+  })
+
+  it('requires SMTP_URL when the provider is smtp', () => {
+    const { RESEND_API_KEY: _omitted, ...rest } = valid
+    expect(() => parseEnv({ ...rest, EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_URL/)
+  })
+})
+
+describe('getEnv', () => {
+  // Each test resets the module registry and re-imports `./env` so it gets
+  // its own module-private `cached` value, independent of the other tests
+  // in this file (including the static `parseEnv` import above).
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('memoizes a successful parse instead of re-parsing on every call', async () => {
+    vi.stubEnv('DATABASE_URL', valid.DATABASE_URL)
+    vi.stubEnv('APP_URL', valid.APP_URL)
+    vi.stubEnv('EMAIL_FROM', valid.EMAIL_FROM)
+    vi.stubEnv('EMAIL_PROVIDER', valid.EMAIL_PROVIDER)
+    vi.stubEnv('RESEND_API_KEY', valid.RESEND_API_KEY)
+
+    vi.resetModules()
+    const { getEnv } = await import('./env')
+
+    const first = getEnv()
+    const second = getEnv()
+
+    // Reference equality only holds if the second call returned the cached
+    // object instead of running the schema again.
+    expect(second).toBe(first)
+  })
+
+  it('does not cache a failed parse, so a later call can succeed once the environment is fixed', async () => {
+    vi.stubEnv('DATABASE_URL', undefined)
+    vi.stubEnv('APP_URL', valid.APP_URL)
+    vi.stubEnv('EMAIL_FROM', valid.EMAIL_FROM)
+    vi.stubEnv('EMAIL_PROVIDER', valid.EMAIL_PROVIDER)
+    vi.stubEnv('RESEND_API_KEY', valid.RESEND_API_KEY)
+
+    vi.resetModules()
+    const { getEnv } = await import('./env')
+
+    expect(() => getEnv()).toThrow(/DATABASE_URL/)
+
+    vi.stubEnv('DATABASE_URL', valid.DATABASE_URL)
+
+    expect(getEnv().DATABASE_URL).toBe(valid.DATABASE_URL)
+  })
+})

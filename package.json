@@ -1,0 +1,76 @@
+{
+  "name": "olive-lms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source, self-hostable learning management and experience system.",
+  "license": "AGPL-3.0-only",
+  "author": "Fouad Sader and Krunal Patel",
+  "homepage": "https://github.com/fsader/olive-lms",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fsader/olive-lms.git"
+  },
+  "keywords": [
+    "lms",
+    "learning-management-system",
+    "education",
+    "self-hosted",
+    "nextjs"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20.19 <21"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "packageManager": "pnpm@10.30.3",
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.3.3",
+    "@sendgrid/mail": "^8.1.6",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.2",
+    "lucide-react": "^1.30.0",
+    "next": "^15.5.22",
+    "nodemailer": "^9.0.5",
+    "postgres": "^3.4.9",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "resend": "^6.18.1",
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
+    "@eslint/eslintrc": "^3.3.6",
+    "@playwright/test": "^1.62.1",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^20.19.43",
+    "@types/nodemailer": "^8.0.1",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "drizzle-kit": "^0.31.10",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.22",
+    "jsdom": "^26.1.0",
+    "postcss": "^8.5.26",
+    "prettier": "^3.9.6",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

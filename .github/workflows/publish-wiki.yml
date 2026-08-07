@@ -1,0 +1,38 @@
+# Mirrors docs/wiki/*.md into this repository's GitHub wiki.
+#
+# One-time prerequisite: a GitHub wiki has no git repository to push to
+# until at least one page has been created through the web UI (repository
+# -> Wiki tab -> "Create the first page"). That step cannot be done from a
+# workflow. Until it happens, this job's first run fails at the
+# `git clone` step with "repository not found" — create a page in the UI,
+# then re-run. See docs/README.md.
+name: publish-wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**']
+  # Manual trigger, so the first successful sync does not have to wait for the
+  # next push that happens to touch docs/wiki/ — the run that follows creating
+  # the wiki's first page by hand is exactly the one with nothing to push it.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push docs/wiki to the wiki repository
+        run: |
+          git clone "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git" wiki
+          rm -rf wiki/*.md
+          cp docs/wiki/*.md wiki/
+          cd wiki
+          git config user.name "olive-docs"
+          git config user.email "docs@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "docs: sync from ${{ github.sha }}"
+          git push
