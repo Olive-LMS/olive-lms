@@ -25,4 +25,30 @@ describe('Accordion', () => {
     expect(screen.getByRole('button', { name: 'Week 1' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Assignment 1')).toBeVisible()
   })
+
+  it('divides items with the border treatment', () => {
+    render(<Example />)
+    const item = screen
+      .getByRole('button', { name: 'Week 1' })
+      .closest('[data-slot="accordion-item"]')
+    expect(item).toHaveClass('border-b', 'border-border')
+  })
+
+  it('gives the trigger hover ink and a sized chevron', () => {
+    render(<Example />)
+    const trigger = screen.getByRole('button', { name: 'Week 1' })
+    expect(trigger).toHaveClass('hover:text-primary-strong')
+    expect(trigger.querySelector('svg')).toHaveClass('size-4')
+  })
+
+  it('animates the content open and closed', async () => {
+    const user = userEvent.setup()
+    render(<Example />)
+    await user.click(screen.getByRole('button', { name: 'Week 1' }))
+    const content = screen.getByText('Assignment 1').closest('[data-slot="accordion-content"]')
+    expect(content).toHaveClass(
+      'data-[state=open]:animate-accordion-down',
+      'data-[state=closed]:animate-accordion-up',
+    )
+  })
 })
