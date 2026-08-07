@@ -90,3 +90,37 @@ shadcn documentation will notice the track reads darker than they expect;
 that difference is the point.
 
 **Wiki page this feeds:** Design-System.md
+
+## Tabs and Accordion
+
+**Audience:** Contributors building course units, weekly grade breakdowns, or
+any other disclosure UI.
+
+**Public surface:** `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` and
+`Accordion`, `AccordionItem`, `AccordionTrigger`, `AccordionContent` from
+`src/components/ui`.
+
+**What a reader must understand:** Both primitives share the same segmented
+pill language. `TabsList` is a `rounded-full bg-muted` track holding idle
+labels in `text-muted-foreground-subtle`; the selected `TabsTrigger` lifts
+onto `bg-card` with `shadow-pop`, reading as a raised pill rather than an
+underline. `AccordionTrigger` reads `hover:text-primary-strong` and its
+chevron rotates 180° on open via `[&[data-state=open]>svg]:rotate-180`;
+`AccordionContent`'s open/close transition is driven by
+`--animate-accordion-down` / `--animate-accordion-up`, declared in
+`globals.css`'s `@theme inline` block alongside their `@keyframes` — Tailwind
+v4 has no config file to hang animation utilities off, so they live directly
+in the stylesheet with every other token here. Neither component adds a
+`focus-visible:` ring of its own; the audited `:focus-visible` outline in
+`globals.css` already covers both.
+
+**Why it is this way:** The source design uses one segmented-control language
+for both a tab strip and an accordion's open/closed disclosure state, so the
+two were re-themed together off the CLI's default underline-tabs and
+plain-divider-accordion treatment rather than left to diverge.
+`AccordionItem` reads `border-border`, the decorative hairline, rather than
+`--input-border` — a week divider separates content, it is not a control
+boundary that needs to be independently perceivable the way an `Input`'s edge
+or a `Switch`'s track does.
+
+**Wiki page this feeds:** Design-System.md
