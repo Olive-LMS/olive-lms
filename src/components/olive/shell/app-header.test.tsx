@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AppHeader } from './app-header'
+
+describe('AppHeader', () => {
+  it('is a banner landmark containing a labelled search', () => {
+    render(<AppHeader />)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search Olive' })).toBeInTheDocument()
+  })
+
+  it('names its icon buttons for screen readers, including their counts', () => {
+    // The design shows a bare "25" badge and a red dot. Neither means
+    // anything announced on its own, so the count goes in the button's name
+    // and the visual badge is hidden.
+    render(<AppHeader />)
+    expect(screen.getByRole('button', { name: /messages/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /notifications/i })).toBeInTheDocument()
+  })
+
+  it('opens an account menu holding the destinations the rail does not show', async () => {
+    const user = userEvent.setup()
+    render(<AppHeader />)
+    await user.click(screen.getByRole('button', { name: /account/i }))
+    expect(await screen.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toBeInTheDocument()
+  })
+})

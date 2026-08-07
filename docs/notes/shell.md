@@ -303,6 +303,55 @@ other separates decorative surfaces, and a row is the latter.
 
 **Wiki page this feeds:** Design-System.md
 
+## The application header and its unread counts
+
+**Audience:** Contributors touching the application shell or building any
+surface that needs to raise an unread count.
+
+**Public surface:** `AppHeader` from
+`src/components/olive/shell/app-header`, a client component taking no props.
+It renders the 64px banner (`h-[var(--header-h)]`) that sits beside the
+navigation rail: a centred search field, three notification-style icon
+buttons (Messages, Notifications, Chat), and an account `DropdownMenu`.
+
+**What a reader must understand:** The search field is two nested landmarks,
+not one: a `<form role="search">` wrapping an `<input type="search"
+aria-label="Search Olive">`. The `type="search"` is load-bearing, not
+cosmetic — it is what gives the input its accessible `searchbox` role in the
+first place; an `<input type="text">` with the same `aria-label` has no
+`searchbox` role for `getByRole('searchbox', …)` to find, `role="search"` on
+the form describes a different, containing landmark. The Messages and
+Notifications buttons carry their unread counts in their own accessible
+names — `aria-label="Messages, 25 unread"` and `aria-label="Notifications,
+unread items"` — rather than in the visible badge and dot, which are both
+`aria-hidden`. A screen reader has no noun to attach to a bare "25", and a
+red dot carries no information at all once it can't be seen; putting the
+count in the button's name says once, correctly, what the badge only
+gestures at, and `aria-hidden` on the badge stops it being announced a
+second time redundantly from the button's content. The badge and dot both
+read `bg-destructive` (`text-destructive-foreground` on the badge's "25")
+rather than the raw `--accent-red` theme.css reserves for exactly this kind
+of textless dot — `--accent-red` has no Tailwind class, since it was never
+added to `globals.css`'s `@theme inline` block, and extending that block was
+out of scope here. `bg-destructive` is the same choice `Badge`'s existing
+`red` variant already makes, so this isn't a one-off substitution. The
+header is deliberately unresponsive: no breakpoint classes hide or resize
+the search field. Collapsing it below 1024px and swapping it for a search
+icon button below 768px is real, described work, but it belongs with the
+compact navigation it will sit next to, not scattered into this component
+ahead of that.
+
+**Why it is this way:** `Avatar`, `DropdownMenu`, `Input`, and `Icon` all
+predate this component and already carry the token and focus-handling
+decisions recorded elsewhere in this file — `AppHeader` composes them rather
+than re-deciding any of that. Nothing here adds a `focus-visible:` ring of
+its own, for the same reason: `globals.css`'s audited `:focus-visible`
+outline already covers every interactive element composed in, and a
+component-local `focus:` or `outline-none` would silently replace a
+measured indicator with an unmeasured one.
+
+**Wiki page this feeds:** Design-System.md
+
 ## The navigation rail and its overhanging active tab
 
 **Audience:** Contributors touching the application shell or anything that
