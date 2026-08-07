@@ -302,3 +302,44 @@ everywhere else in this codebase: one bounds an interactive control, the
 other separates decorative surfaces, and a row is the latter.
 
 **Wiki page this feeds:** Design-System.md
+
+## The navigation rail and its overhanging active tab
+
+**Audience:** Contributors touching the application shell or anything that
+renders inside the 88px sidebar.
+
+**Public surface:** `SidebarRail` from
+`src/components/olive/shell/sidebar-rail`, a client component taking `nav:
+readonly NavItem[]` (see `nav-config`) and rendering it as the persona's
+primary navigation landmark (`<nav aria-label="Primary">`).
+
+**What a reader must understand:** The active item's identity is carried
+four separate ways at once — an overhanging white tab, a navy label colour,
+`aria-current="page"`, and a yellow icon colour — not just one. The tab is a
+`::before` pseudo-element on each nav `Link` that extends 16px past the
+rail's own right edge (`-right-4`) so it reads as punched out of the rounded
+corner of the content canvas beside it. Two structural properties keep that
+illusion intact and both are easy to break without any test noticing: first,
+any `overflow-hidden` on the `aside`, the `nav`, or a link clips the
+overhang invisibly, which is why the component's test suite scans every one
+of those elements for that class; second, the tab sits at `-z-10` to paint
+behind the icon and label, which only works as long as nothing between it
+and the page establishes its own stacking context, so the link and its
+ancestors carry no `transform`, `filter`, sub-1 `opacity`, `will-change`, or
+explicit `z-index` alongside `position`. The active icon's yellow
+(`--accent-yellow`) is only 1.66:1 against the card surface and is
+deliberately left that way, because it is one of four redundant signals for
+the active state rather than the sole one, so WCAG 1.4.11's non-text
+contrast threshold does not apply to it.
+
+**Why it is this way:** The punched-tab treatment is the single most
+recognisable piece of this product's visual identity, and it depends on two
+CSS properties (`overflow` and stacking-context formation) that are
+invisible in a diff and produce no visual regression in a screenshot taken
+from the wrong angle — a change days or months later that adds
+`overflow-hidden` for an unrelated reason, or wraps the rail in a
+transformed container for an animation, would silently flatten it. Guarding
+both explicitly in the test suite, and naming them here, turns a silent
+visual regression into a build failure.
+
+**Wiki page this feeds:** Design-System.md
