@@ -1,6 +1,32 @@
+'use client'
+
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Progress } from '@/components/ui/progress'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Toaster, toast } from '@/components/ui/sonner'
 import { Icon, ICON_NAMES } from '@/components/olive/icon'
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
 import { CourseStart } from '@/components/olive/illustrations/course-start'
@@ -113,6 +139,217 @@ export default function DesignSystemPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Input</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-4">
+          <div className="flex w-56 flex-col gap-1.5">
+            <label
+              htmlFor="ds-input-default"
+              className="text-[11px] font-semibold text-muted-foreground-subtle"
+            >
+              Email
+            </label>
+            <Input id="ds-input-default" defaultValue="reader@olive.dev" />
+          </div>
+          <div className="flex w-56 flex-col gap-1.5">
+            <label
+              htmlFor="ds-input-placeholder"
+              className="text-[11px] font-semibold text-muted-foreground-subtle"
+            >
+              Search
+            </label>
+            <Input id="ds-input-placeholder" placeholder="Start typing for search" />
+          </div>
+          <div className="flex w-56 flex-col gap-1.5">
+            <label
+              htmlFor="ds-input-disabled"
+              className="text-[11px] font-semibold text-muted-foreground-subtle"
+            >
+              Disabled
+            </label>
+            <Input id="ds-input-disabled" placeholder="Unavailable" disabled />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Switch</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-6">
+          <div className="flex items-center gap-3">
+            <Switch defaultChecked aria-label="Email digest, on" />
+            <span className="text-sm font-semibold text-foreground">On</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Switch aria-label="Email digest, off" />
+            <span className="text-sm font-semibold text-foreground">Off</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Avatar</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-4">
+          <Avatar size="sm">
+            <AvatarFallback>DL</AvatarFallback>
+          </Avatar>
+          <Avatar size="default">
+            <AvatarFallback>DL</AvatarFallback>
+          </Avatar>
+          <Avatar size="lg">
+            <AvatarFallback>DL</AvatarFallback>
+          </Avatar>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Dropdown menu</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">Row options</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem>Edit</DropdownMenuItem>
+              <DropdownMenuItem>Duplicate</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Tabs</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="overview">
+            <TabsList>
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="details">Details</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview">
+              <p className="text-sm text-muted-foreground">A summary of the course unit.</p>
+            </TabsContent>
+            <TabsContent value="details">
+              <p className="text-sm text-muted-foreground">Every lesson and its due date.</p>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Accordion</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Accordion type="single" collapsible className="w-full max-w-md">
+            <AccordionItem value="item-1">
+              <AccordionTrigger>What is Olive?</AccordionTrigger>
+              <AccordionContent>
+                An open-source, self-hostable learning management system.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="item-2">
+              <AccordionTrigger>How do I enrol?</AccordionTrigger>
+              <AccordionContent>
+                An educator adds you to a course, or you accept an invite link.
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Progress</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <Progress value={0} aria-label="Not started, 0%" />
+          <Progress value={45} aria-label="In progress, 45%" />
+          <Progress value={100} aria-label="Complete, 100%" />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Skeleton</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/3" />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Table</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Assessment</TableHead>
+                <TableHead>Grade</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell>Quiz 1</TableCell>
+                <TableCell>92</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Assignment 2</TableCell>
+                <TableCell>85</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Midterm</TableCell>
+                <TableCell>78</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Sheet</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="outline">Open panel</Button>
+            </SheetTrigger>
+            <SheetContent>
+              <SheetTitle>Filters</SheetTitle>
+              <SheetDescription>Narrow the course list by status and term.</SheetDescription>
+            </SheetContent>
+          </Sheet>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle level={2}>Toast</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={() => toast('Quick add — pick a lesson, note or message')}>
+            Show toast
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Toaster />
     </main>
   )
 }

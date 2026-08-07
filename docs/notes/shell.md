@@ -410,7 +410,7 @@ visual regression into a build failure.
 
 **Wiki page this feeds:** Design-System.md
 
-## The application frame and its three persona route groups
+## The application shell and its three persona route groups
 
 **Audience:** Contributors adding a screen to any persona, or touching how
 the rail, header and canvas fit together.
@@ -542,5 +542,74 @@ than the mechanism behind it. `MobileNav` reuses `AppHeader`'s already-built
 second overlay pattern, the same way the rest of this file has favoured one
 audited mechanism over a parallel one wherever the two would do the same
 job.
+
+**Wiki page this feeds:** Design-System.md
+
+## The design system gallery and the shell accessibility matrix
+
+**Audience:** Contributors adding a new primitive to `src/components/ui`, or
+auditing the three persona shells for an accessibility regression.
+
+**Public surface:** `/design-system` now renders a live example of every
+exported component in `src/components/ui` — fourteen files, excluding
+`*.test.tsx` — alongside the colour, button, pill, icon and illustration
+sections already there: `Input`, `Switch`, `Avatar`, `DropdownMenu`, `Tabs`,
+`Accordion`, `Progress`, `Skeleton`, `Table`, `Sheet`, and the `Toaster`/
+`toast` pair from `sonner`, plus `Button`, `Badge` and `Card`. `e2e/shell.spec.ts`
+scans `/dashboard`, `/teaching` and `/admin` with `@axe-core/playwright` at
+two viewports (1280×900, 375×812) and two themes (light, and dark by adding
+the `.dark` class directly — the same mechanism `olive/theme-toggle.tsx`
+uses) — twelve scans in total — plus behavioural coverage for the
+root-to-dashboard redirect, each persona's navigation rendering its own
+destinations, the rail's overhanging active tab, the rail/bottom-bar swap at
+the 768px breakpoint, the absence of horizontal scroll at 375px, and
+reaching `<main>` from the skip link by keyboard alone.
+`src/components/ui/data-slot-convention.test.ts` reads every non-test file
+in `src/components/ui` and asserts each exported component's own
+declaration contains its own kebab-case `data-slot` value — `AvatarFallback`
+must contain `data-slot="avatar-fallback"`, not merely *a* `data-slot`
+somewhere nearby.
+
+**What a reader must understand:** All twelve scans currently report zero
+violations — the contrast, labelling and focus-handling decisions recorded
+throughout the rest of this file held up unchanged across every width and
+theme combination the matrix adds. Two things surfaced while building it,
+both fixed at the source rather than papered over in the test. First,
+`Button`, `Badge`, `Card`, `CardHeader`, `CardTitle` and `CardContent` had
+carried no `data-slot` since the project's foundational commit — the
+shadcn convention every other primitive in the directory follows — an
+oversight nothing had caught because nothing checked for it; all six now
+carry one. Second, the rail/bottom-bar behavioural test needs `exact: true`
+on its `getByRole('navigation', { name: 'Primary' })` calls: Playwright's
+default name match is substring and case-insensitive, and "Primary,
+compact" contains "Primary", so once the rail becomes `display:none` below
+the breakpoint and drops out of the accessibility tree, the un-exact query
+silently resolves to the bottom bar instead of correctly reporting the rail
+as gone — the component was never wrong, only the query. The `data-slot`
+guard reads source rather than rendering: several of these fourteen
+components need a Radix provider, a portal target, or specific props just
+to mount, and a text check is both cheaper and, for a plain string literal
+a build step would otherwise strip of meaning, just as reliable. One
+component is exempt: `Toaster` in `sonner.tsx` wraps `sonner`'s own
+`Toaster`, whose `ToasterProps` type destructures a closed set of props
+with no rest-spread onto its root element — a `data-slot` passed in would
+compile (TypeScript's JSX checker allows unknown `data-*` attributes on any
+element, not only intrinsic ones) but never reach the DOM, which is worse
+than carrying none: a selector written against it would compile and then
+never match anything.
+
+**Why it is this way:** A gate that renders every primitive and scans every
+shell is only worth as much as its ability to fail. The `data-slot` guard
+was rewritten once already during this work: a looser first version, which
+only checked whether *any* `data-slot` appeared near a component's
+declaration, kept passing even after the attribute was deleted from
+`Switch`'s root, because the unrelated, unexported `switch-thumb` slot
+nested inside the same declaration satisfied it. Matching the exact
+expected value, closing quote included, closes that hole. The accessibility
+matrix is deliberately three shells, not one: `AppHeader`, `SidebarRail`,
+`MobileNav` and `AppShell` are shared across all three route groups, but
+each persona's `nav-config` entry renders different labels and
+destinations, and a regression scoped to a single persona's content would
+never show up scanning `/dashboard` alone.
 
 **Wiki page this feeds:** Design-System.md

@@ -5,6 +5,7 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
+      data-slot="card"
       className={cn('rounded-lg bg-card p-5 text-card-foreground shadow-card-lg', className)}
       {...props}
     />
@@ -14,7 +15,12 @@ Card.displayName = 'Card'
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('mb-3 flex items-center justify-between', className)} {...props} />
+    <div
+      ref={ref}
+      data-slot="card-header"
+      className={cn('mb-3 flex items-center justify-between', className)}
+      {...props}
+    />
   ),
 )
 CardHeader.displayName = 'CardHeader'
@@ -36,6 +42,7 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
     return (
       <Heading
         ref={ref}
+        data-slot="card-title"
         className={cn('text-[15px] font-bold text-foreground', className)}
         {...props}
       />
@@ -45,7 +52,9 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
 CardTitle.displayName = 'CardTitle'
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => <div ref={ref} className={cn(className)} {...props} />,
+  ({ className, ...props }, ref) => (
+    <div ref={ref} data-slot="card-content" className={cn(className)} {...props} />
+  ),
 )
 CardContent.displayName = 'CardContent'
 

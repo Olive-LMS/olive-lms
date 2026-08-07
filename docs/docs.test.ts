@@ -142,4 +142,26 @@ describe('engineering notes', () => {
       expect(page, `"${page}" contains a space`).not.toMatch(/\s/)
     }
   })
+
+  it('covers every area of the shell', () => {
+    const covered = entries('docs/notes/shell.md')
+      .map((e) => e.title.toLowerCase())
+      .join(' | ')
+    for (const area of [
+      'ink tiers',
+      'form controls',
+      'avatars',
+      'tabs',
+      'progress',
+      'table',
+      'sheet',
+      'navigation config',
+      'rail',
+      'header',
+      'shell',
+      'responsive',
+    ]) {
+      expect(covered, `no notes entry covers "${area}"`).toContain(area)
+    }
+  })
 })
