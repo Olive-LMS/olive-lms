@@ -5,8 +5,8 @@ import { toast } from '@/components/ui/sonner'
 
 /**
  * The floating quick-add button. Fixed at `bottom-[84px]` below 768px so it
- * clears the 64px mobile navigation bar the next increment adds; `md:bottom-5`
- * once that bar is gone.
+ * clears the 64px `MobileNav` bar; `md:bottom-5` at and above that
+ * breakpoint, where the bar is hidden and the rail takes over instead.
  */
 export function Fab() {
   return (

@@ -1,5 +1,6 @@
 import { AppHeader } from './app-header'
 import { Fab } from './fab'
+import { MobileNav } from './mobile-nav'
 import { SidebarRail } from './sidebar-rail'
 import { Toaster } from '@/components/ui/sonner'
 import type { NavItem } from './nav-config'
@@ -8,8 +9,8 @@ import type { NavItem } from './nav-config'
  * The application frame. It receives its navigation rather than choosing it,
  * so it holds no notion of who is signed in — each route group supplies one of
  * three configs from its own layout. Kept a server component so `children`
- * stay server-rendered; the rail, header, FAB and Toaster are the client
- * components it composes.
+ * stay server-rendered; the rail, header, compact bottom bar, FAB and Toaster
+ * are the client components it composes.
  */
 export function AppShell({ nav, children }: { nav: readonly NavItem[]; children: React.ReactNode }) {
   return (
@@ -29,6 +30,7 @@ export function AppShell({ nav, children }: { nav: readonly NavItem[]; children:
           {children}
         </div>
       </main>
+      <MobileNav nav={nav} />
       <Fab />
       <Toaster />
     </div>
