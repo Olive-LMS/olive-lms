@@ -27,13 +27,19 @@ required fields, and that every entry records its rationale.
 `.github/workflows/publish-wiki.yml` mirrors `docs/wiki/*.md` into this
 repository's GitHub wiki on every push to `main` that touches those files.
 
-A GitHub wiki has no underlying git repository until at least one page has
-been created through the web UI — this is a property of how GitHub
-provisions wikis, not something a workflow can do on your behalf. Before
-the workflow can push to the wiki for the first time, open the
-repository's **Wiki** tab and create any page (its content does not
-matter; the next sync overwrites it). Skipping this means the workflow's
-first run fails at its `git clone` step with `repository not found`.
+A GitHub wiki has no underlying git repository until the Wiki feature is
+enabled and at least one page has been created through the web UI — this
+is a property of how GitHub provisions wikis, not something a workflow can
+do on your behalf. Before the workflow can push for the first time, enable
+**Wiki** in the repository's settings, then open the **Wiki** tab and
+create any page (its content does not matter; the next sync overwrites
+it).
+
+Until then the workflow's `git clone` step gets `repository not found`,
+and the job logs a warning and succeeds rather than failing — a fork with
+no wiki is the normal case, not a broken build. Any other clone error, and
+any failure after the clone succeeds, still fails the job.
+
 Once the wiki exists, run the workflow from the Actions tab — it declares
 `workflow_dispatch` for exactly this, since otherwise the first
 successful sync would have to wait for the next push that happens to
