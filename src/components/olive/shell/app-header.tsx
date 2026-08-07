@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,7 +31,7 @@ export function AppHeader() {
             type="search"
             aria-label="Search Olive"
             placeholder="Start typing for search"
-            className="border-transparent bg-muted pl-10"
+            className="bg-muted pl-10"
           />
         </div>
       </form>
@@ -50,7 +51,7 @@ export function AppHeader() {
                 type="search"
                 aria-label="Search Olive"
                 placeholder="Start typing for search"
-                className="border-transparent bg-muted pl-10"
+                className="bg-muted pl-10"
               />
             </div>
           </SheetContent>
@@ -87,9 +88,16 @@ export function AppHeader() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem>Profile</DropdownMenuItem>
-            <DropdownMenuItem>Settings</DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/profile">Profile</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/settings">Settings</Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
+            {/* No auth in this codebase yet — there is nothing to sign out
+                of. SidebarRail's own sign-out button is the same kind of
+                placeholder; a fake handler here would be worse than none. */}
             <DropdownMenuItem>Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
