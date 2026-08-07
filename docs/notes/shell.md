@@ -224,6 +224,48 @@ always-dark overlay.
 
 **Wiki page this feeds:** Design-System.md
 
+## Navigation configuration and route matching
+
+**Audience:** Contributors building the sidebar, the mobile bottom bar, or any
+other surface that needs to know which destination the current URL belongs to.
+
+**Public surface:** `LEARNER_NAV`, `EDUCATOR_NAV`, `ADMIN_NAV`,
+`NAV_BY_PERSONA` (keyed by `Persona`, `'learn' | 'teach' | 'admin'`),
+`activeNavId(nav, pathname)`, `MOBILE_NAV_LIMIT`, and `mobileNav(nav)` from
+`src/components/olive/shell/nav-config`. `NavItem` is `{ id, label, href,
+icon, matches? }`, where `icon` is an `IconName` from
+`src/components/olive/icon`.
+
+**What a reader must understand:** `activeNavId` walks every item's `href`
+plus its optional `matches` list and returns the id of whichever prefix is
+both a genuine ancestor of `pathname` and the longest one that qualifies —
+declaration order plays no part in the result. "Ancestor" means `pathname`
+equals the prefix or continues past it with a `/`; a bare string prefix would
+let `/administration` light up the `/admin` item, which is a different,
+unrelated page. `activeNavId` expects `pathname` to already be a bare path —
+no query string, no hash. A caller that passes one through unstripped gets a
+silent `null` rather than a thrown error or a match on the base route; this
+is a stated precondition, not a case the function defends against, because
+its only real caller, Next.js's `usePathname()`, never includes a query
+string in the first place. The module has no dependency on React, Next.js, or
+the DOM — it is plain TypeScript so its route-matching logic can be exercised
+directly in tests without rendering anything, and so it can be imported from
+server or client code alike later. `mobileNav` truncates to
+`MOBILE_NAV_LIMIT` (5) items, keeping a nav's declared order; a nav that
+already fits is returned as-is.
+
+**Why it is this way:** Longest-prefix matching, not declaration order, is
+what makes the admin nav resolve correctly: `/admin` and `/admin/people` are
+both real destinations, `/admin/people/42` must resolve to `people`, and that
+only works if the more specific prefix is preferred regardless of which item
+was declared first. `matches` exists because several screens — notifications,
+the profile page, the support page, search — have no nav entry of their own;
+without an alias list those routes would leave every sidebar item unmarked
+rather than falling back to the destination a user would call "where I
+actually am" (the dashboard, settings, or courses, respectively).
+
+**Wiki page this feeds:** Architecture-Overview.md
+
 ## Table
 
 **Audience:** Contributors building the gradebook grid or any other tabular
