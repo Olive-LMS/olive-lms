@@ -9,9 +9,11 @@ import { resolve } from 'node:path'
  * `Primitive.Root` — so a `data-slot="…"` string literal in its own
  * declaration is a reliable proxy for the DOM carrying it, without the cost
  * or fragility of mounting fourteen components (several need a Radix
- * provider, a portal target, or specific props just to render). This has
- * been dropped from a component twice already and only ever caught by a
- * human reading the diff — this is the test that should have caught it.
+ * provider, a portal target, or specific props just to render). A
+ * `data-slot` has been dropped from a component's declaration twice already:
+ * nothing else renders or asserts on the attribute, so removing it produces
+ * no visible or behavioural symptom on its own. This guard exists to catch
+ * that class of regression at the source instead.
  *
  * The check is stricter than "a data-slot exists somewhere nearby": every
  * exported component here already follows one convention (confirmed by

@@ -15,7 +15,7 @@ describe('Input', () => {
   })
 
   it('draws its boundary with the 3:1 control border, not the decorative hairline', () => {
-    // --border is a 1.20:1 hairline for separating surfaces. An input's edge
+    // --border is a 1.27:1 hairline for separating surfaces. An input's edge
     // is the only thing making the control perceivable, so WCAG 1.4.11
     // applies and it must use --input-border.
     render(<Input aria-label="Search Olive" />)
