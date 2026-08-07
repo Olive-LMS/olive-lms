@@ -1,11 +1,14 @@
 # Mirrors docs/wiki/*.md into this repository's GitHub wiki.
 #
-# One-time prerequisite: a GitHub wiki has no git repository to push to
-# until at least one page has been created through the web UI (repository
-# -> Wiki tab -> "Create the first page"). That step cannot be done from a
-# workflow. Until it happens, this job's first run fails at the
-# `git clone` step with "repository not found" — create a page in the UI,
-# then re-run. See docs/README.md.
+# One-time prerequisite: a GitHub wiki has no git repository to push to until
+# the Wiki feature is enabled and at least one page has been created through
+# the web UI (repository -> Wiki tab -> "Create the first page"). Neither step
+# can be done from a workflow.
+#
+# Until that happens the clone fails with "repository not found", and this job
+# reports a warning and exits successfully rather than failing. A fork with no
+# wiki is the normal case, not a broken build. Every other failure — including
+# anything after a successful clone — still fails the job. See docs/README.md.
 name: publish-wiki
 
 on:
@@ -26,9 +29,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Push docs/wiki to the wiki repository
+        env:
+          WIKI_REMOTE: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git
         run: |
-          git clone "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git" wiki
-          rm -rf wiki/*.md
+          set -euo pipefail
+
+          if ! git clone "$WIKI_REMOTE" wiki 2>clone.log; then
+            if grep -qi 'repository not found' clone.log; then
+              echo "::warning title=Wiki not initialized::No wiki exists for ${{ github.repository }}, so docs/wiki was not published. Enable the Wiki feature in repository settings and create the first page through the Wiki tab, then re-run this workflow."
+              exit 0
+            fi
+            cat clone.log >&2
+            exit 1
+          fi
+
+          rm -f wiki/*.md
           cp docs/wiki/*.md wiki/
           cd wiki
           git config user.name "olive-docs"
