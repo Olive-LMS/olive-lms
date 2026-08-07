@@ -33,3 +33,31 @@ current value deliberately: one is an interaction state, the other a text
 colour, and a future change to either must not silently move the other.
 
 **Wiki page this feeds:** Design-System.md
+
+## Form controls
+
+**Audience:** Contributors building forms.
+
+**Public surface:** `Input` and `Switch` from `src/components/ui`.
+
+**What a reader must understand:** Both are control-boundary components: an
+`Input`'s edge and a `Switch`'s unchecked track are the only things that make
+the control perceivable, so both read `--input-border` rather than the
+decorative `--border` hairline. `Input`'s placeholder text uses
+`text-muted-foreground-subtle`, not a raw grey, so it stays readable at AA.
+Neither component carries a `focus-visible:` ring of its own — the audited
+`:focus-visible` outline in `globals.css` already covers them.
+
+**Why it is this way:** `--input` aliases `--input-border` in `theme.css`, so
+that any upstream shadcn component styled with `border-input` inherits our
+3:1 boundary for free. Upstream shadcn's `Switch`, however, also uses
+`--input` as a *fill* for the unchecked track, not a border — a pattern we
+inherited rather than designed. Because our `--input` is the same mid-grey as
+`--input-border` rather than a pale hairline, the track renders visibly
+grey instead of a faint neutral tone. This is deliberate, not a bug to
+correct: a track is a control boundary in its own right, and it needs the
+same 3:1 to be perceivable. Anyone diffing this component against upstream
+shadcn documentation will notice the track reads darker than they expect;
+that difference is the point.
+
+**Wiki page this feeds:** Design-System.md
