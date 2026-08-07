@@ -155,3 +155,40 @@ boundary that needs to be independently perceivable the way an `Input`'s edge
 or a `Switch`'s track does.
 
 **Wiki page this feeds:** Design-System.md
+
+## Table
+
+**Audience:** Contributors building the gradebook grid or any other tabular
+surface.
+
+**Public surface:** `Table`, `TableHeader`, `TableBody`, `TableFooter`,
+`TableRow`, `TableHead`, `TableCell`, `TableCaption` from
+`src/components/ui/table`. Plain HTML elements throughout — no Radix
+primitive underneath.
+
+**What a reader must understand:** `Table` renders a `relative w-full
+overflow-x-auto` wrapper div (`data-slot="table-container"`) around the
+`<table>` itself; that wrapper is load-bearing, not decorative — a gradebook
+is wide, and without it the page scrolls horizontally instead of the table.
+`TableHeader` and `TableRow` both read `border-border`, the decorative
+hairline, not `--input-border`: a row separator carries no meaning on its own
+and sits between two surfaces, so WCAG 1.4.11's 3:1 boundary requirement does
+not apply the way it does to an `Input`'s edge. `TableHead` sets its label in
+`text-muted-foreground-subtle` — the same de-emphasised ink tier used
+elsewhere — rather than the CLI's default full-strength `text-foreground`.
+There is no alternating-row background anywhere in the component; rows are
+separated by the hairline alone plus generous cell padding (`px-4 py-3` on
+`TableCell`, `h-11` on `TableHead`). As with every other primitive in this
+file, none of the exports add a `focus-visible:` ring of their own.
+
+**Why it is this way:** The CLI's default styling (a full-contrast header
+label, a heavier row treatment) fights the source design's quieter table
+language, which relies on whitespace and a single hairline rather than
+banding to separate rows — the gradebook grid that will sit on top of this
+primitive is the densest surface in the product, and heavy row treatment
+there would be exhausting to read at that density. `--border` and
+`--input-border` stay two different tokens for the same reason they do
+everywhere else in this codebase: one bounds an interactive control, the
+other separates decorative surfaces, and a row is the latter.
+
+**Wiki page this feeds:** Design-System.md
