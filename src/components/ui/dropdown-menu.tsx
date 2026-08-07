@@ -5,11 +5,33 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const DropdownMenu = DropdownMenuPrimitive.Root
-const DropdownMenuPortal = DropdownMenuPrimitive.Portal
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
-const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
-const DropdownMenuSub = DropdownMenuPrimitive.Sub
+const DropdownMenu = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+)
+
+const DropdownMenuPortal = (
+  props: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>,
+) => <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+
+const DropdownMenuSub = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) => (
+  <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />
+)
+
+const DropdownMenuGroup = React.forwardRef<
+  React.ComponentRef<typeof DropdownMenuPrimitive.Group>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Group>
+>((props, ref) => (
+  <DropdownMenuPrimitive.Group ref={ref} data-slot="dropdown-menu-group" {...props} />
+))
+DropdownMenuGroup.displayName = 'DropdownMenuGroup'
+
+const DropdownMenuRadioGroup = React.forwardRef<
+  React.ComponentRef<typeof DropdownMenuPrimitive.RadioGroup>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioGroup>
+>((props, ref) => (
+  <DropdownMenuPrimitive.RadioGroup ref={ref} data-slot="dropdown-menu-radio-group" {...props} />
+))
+DropdownMenuRadioGroup.displayName = 'DropdownMenuRadioGroup'
 
 const DropdownMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.Trigger>,
