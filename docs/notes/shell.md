@@ -34,6 +34,35 @@ colour, and a future change to either must not silently move the other.
 
 **Wiki page this feeds:** Design-System.md
 
+## Avatars and menus
+
+**Audience:** Contributors building the header and any other account surface.
+
+**Public surface:** `Avatar`, `AvatarImage`, `AvatarFallback` from
+`src/components/ui/avatar`, with a `size` prop of `'sm' | 'default' | 'lg'`
+(28 / 36 / 48px, defaulting to 36px); the standard shadcn `DropdownMenu*`
+family from `src/components/ui/dropdown-menu`.
+
+**What a reader must understand:** `AvatarFallback` fills with the
+mint-to-olive gradient (`bg-linear-to-br from-olive-mint to-olive`) and sets
+its initials in `text-secondary-foreground`, not white. `DropdownMenuContent`
+carries the Olive surface treatment — `rounded-2xl border border-border
+bg-popover shadow-card-lg` — instead of the CLI's default white popover, and
+`DropdownMenuItem` highlights on `focus:bg-muted focus:text-foreground`.
+Neither component adds a `focus-visible:` ring of its own, and the CLI's
+`outline-hidden` utility was stripped from every interactive row in the
+dropdown family — left in place it would have out-cascaded the audited
+`:focus-visible` outline in `globals.css`, since Tailwind's utilities layer
+sits after `@layer base` in the stylesheet.
+
+**Why it is this way:** The gradient runs from mint to olive, and white text
+fails against both ends (1.63:1 on mint, 2.50:1 on olive) — nowhere near
+WCAG's 4.5:1 for normal text. `--secondary-foreground` is 10.32:1 on mint and
+holds up on olive too, so the initials read clearly across the whole
+gradient rather than only at one end of it.
+
+**Wiki page this feeds:** Design-System.md
+
 ## Form controls
 
 **Audience:** Contributors building forms.
