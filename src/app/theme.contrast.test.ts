@@ -127,6 +127,47 @@ function ratio(theme: 'root' | 'dark', foreground: string, background: string): 
   return contrastRatio(fg[3] === 1 ? [fg[0], fg[1], fg[2]] : composite(fg, opaqueBg), opaqueBg)
 }
 
+/**
+ * Measure a foreground token against a *composited* surface: an ordinarily
+ * opaque `surface` token, painted at `alpha` (matching a Tailwind
+ * `bg-<token>/<pct>` utility in source, since the alpha lives in the class
+ * name rather than in the token itself), layered over an explicitly named
+ * opaque `backdrop`. This is exactly the case `ratio()` refuses above — a
+ * translucent background is ambiguous without naming what is behind it —
+ * so naming the backdrop here removes the ambiguity instead of guessing
+ * through it. `surface` itself must be opaque (alpha 1 in `theme.css`): it
+ * is `ratio()`'s job to reject a background that is translucent by nature,
+ * this function's job is only to apply the *additional* translucency an
+ * opacity utility adds on top.
+ */
+function compositeRatio(
+  theme: 'root' | 'dark',
+  foreground: string,
+  surface: string,
+  alpha: number,
+  backdrop: string,
+): number {
+  const backdropColor = parseColor(tokenValue(theme, backdrop))
+  if (backdropColor[3] !== 1) {
+    throw new Error(`${backdrop} is translucent in ${theme}; a backdrop must be opaque`)
+  }
+  const opaqueBackdrop: Rgb = [backdropColor[0], backdropColor[1], backdropColor[2]]
+  const surfaceColor = parseColor(tokenValue(theme, surface))
+  if (surfaceColor[3] !== 1) {
+    throw new Error(
+      `${surface} already carries its own alpha (${surfaceColor[3]}) in ${theme}; ` +
+        'pass its opaque base token and the utility alpha separately',
+    )
+  }
+  const compositedSurface = composite(
+    [surfaceColor[0], surfaceColor[1], surfaceColor[2], alpha],
+    opaqueBackdrop,
+  )
+  const fg = parseColor(tokenValue(theme, foreground))
+  const fgRgb: Rgb = fg[3] === 1 ? [fg[0], fg[1], fg[2]] : composite(fg, compositedSurface)
+  return contrastRatio(fgRgb, compositedSurface)
+}
+
 // ------------------------------------------------------------------ pairs
 
 /** Foreground/background token pairs where the foreground is real text. */
@@ -161,6 +202,41 @@ const SURFACE_SAFE_TEXT = ['--muted-foreground-subtle', '--primary-strong'] as c
 const SURFACE_SAFE_PAIRS = SURFACE_SAFE_TEXT.flatMap((token) =>
   SURFACES.map((surface) => [token, surface] as const),
 )
+
+/**
+ * Every composited surface in the codebase: an opaque token used at less
+ * than full alpha (a Tailwind `bg-<token>/<pct>` utility) over a named
+ * backdrop, with the foreground token that actually sits on it. `ratio()`
+ * cannot measure any of these — the background is translucent by
+ * construction — which is exactly why they went unaudited until now.
+ */
+const COMPOSITE_PAIRS: ReadonlyArray<{
+  readonly name: string
+  readonly foreground: string
+  readonly surface: string
+  readonly alpha: number
+  readonly backdrop: string
+}> = [
+  {
+    // dropdown-menu.tsx: DropdownMenuItem's destructive variant focus fill.
+    // destructive/10 over --popover measured 4.28:1 in the light theme —
+    // under AA — which is why the class now reads destructive/5.
+    name: 'DropdownMenuItem destructive focus fill over --popover',
+    foreground: '--destructive',
+    surface: '--destructive',
+    alpha: 0.05,
+    backdrop: '--popover',
+  },
+  {
+    // table.tsx: TableFooter's bg-muted/50, composited over the --card a
+    // Table is always mounted inside (see design-system/page.tsx).
+    name: 'TableFooter bg-muted/50 over --card',
+    foreground: '--card-foreground',
+    surface: '--muted',
+    alpha: 0.5,
+    backdrop: '--card',
+  },
+]
 
 const THEMES = ['root', 'dark'] as const
 
@@ -240,6 +316,19 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
   })
 })
 
+describe.each(THEMES)('WCAG contrast — composited surfaces — %s theme', (theme) => {
+  it.each(COMPOSITE_PAIRS)(
+    '$name clears AA for normal text (4.5:1)',
+    ({ foreground, surface, alpha, backdrop }) => {
+      const measured = compositeRatio(theme, foreground, surface, alpha, backdrop)
+      expect(
+        measured,
+        `${foreground} on ${surface}/${alpha * 100} over ${backdrop} is ${measured.toFixed(2)}:1`,
+      ).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+})
+
 describe('the contrast arithmetic itself', () => {
   it('matches the WCAG reference extremes', () => {
     expect(contrastRatio([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5)
@@ -261,6 +350,30 @@ describe('the contrast arithmetic itself', () => {
 
   it('rejects a colour notation it cannot measure', () => {
     expect(() => parseColor('color-mix(in srgb, red, blue)')).toThrow(/unsupported/)
+  })
+
+  it('composites a surface at an explicit alpha over a named backdrop before measuring', () => {
+    // --muted at 50% over --card in the light theme is rgb(251,252,253) —
+    // this is the same arithmetic table.tsx's TableFooter (bg-muted/50)
+    // relies on, pinned to a known numeric answer rather than only to
+    // whatever theme.css currently contains.
+    const measured = compositeRatio('root', '--card-foreground', '--muted', 0.5, '--card')
+    expect(measured).toBeCloseTo(16.41, 1)
+  })
+
+  it('refuses a backdrop that is itself translucent', () => {
+    expect(() => compositeRatio('root', '--foreground', '--muted', 0.5, '--ring')).toThrow(
+      /translucent/,
+    )
+  })
+
+  it('refuses a surface that already carries its own alpha', () => {
+    // --ring is declared as rgba(...) in theme.css — it is not a plain
+    // opaque token an alpha utility can be layered on top of, so passing it
+    // as `surface` is a misuse of the helper, not a real composite.
+    expect(() => compositeRatio('root', '--foreground', '--ring', 0.5, '--card')).toThrow(
+      /already carries its own alpha/,
+    )
   })
 })
 
