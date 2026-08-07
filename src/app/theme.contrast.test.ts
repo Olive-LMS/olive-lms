@@ -147,6 +147,21 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
 /** Every surface a control or a focus ring can land on in this app. */
 const SURFACES = ['--background', '--card', '--muted'] as const
 
+/**
+ * Foreground tokens that must clear AA as text on *every* app surface.
+ *
+ * --primary is deliberately absent: it is a fill token. As text it is 4.31:1
+ * on --muted, under AA. Button's `ghost` variant is safe only because it
+ * swaps to --primary-hover exactly when its background becomes muted, which
+ * is a coincidence of that one component, not a property of the token.
+ * Primary-coloured text uses --primary-strong.
+ */
+const SURFACE_SAFE_TEXT = ['--muted-foreground-subtle', '--primary-strong'] as const
+
+const SURFACE_SAFE_PAIRS = SURFACE_SAFE_TEXT.flatMap((token) =>
+  SURFACES.map((surface) => [token, surface] as const),
+)
+
 const THEMES = ['root', 'dark'] as const
 
 /**
@@ -196,6 +211,23 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
     ).toBeGreaterThanOrEqual(3)
   })
 
+  it.each(SURFACE_SAFE_PAIRS)('%s clears AA for normal text on %s', (token, surface) => {
+    const measured = ratio(theme, token, surface)
+    expect(
+      measured,
+      `${token} on ${surface} is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps --input aliased to --input-border', () => {
+    // shadcn components style control borders with `border-input`. The alias
+    // is what gives them the 3:1 boundary asserted above for free. Reverting
+    // it to --border (1.20:1 on white) silently un-does that everywhere at
+    // once, and no other assertion in this file notices.
+    const raw = theme === 'dark' ? darkTokens['--input'] : rootTokens['--input']
+    expect(raw, '--input must alias --input-border').toBe('var(--input-border)')
+  })
+
   it('treats --ring as decoration only, never as the indicator itself', () => {
     // --ring is translucent by design: it is the glow painted outside the
     // opaque outline, not the thing that has to clear 3:1. Composited it is
@@ -229,5 +261,21 @@ describe('the contrast arithmetic itself', () => {
 
   it('rejects a colour notation it cannot measure', () => {
     expect(() => parseColor('color-mix(in srgb, red, blue)')).toThrow(/unsupported/)
+  })
+})
+
+describe('forced-colors', () => {
+  it('keeps an outline fallback for the focus indicator', () => {
+    // box-shadow is not painted in forced-colors mode. Without this block the
+    // base rule's glow disappears and the outline is the only thing left, so
+    // it has to be restated in a system colour. Deleting the block used to
+    // pass this suite 40/40.
+    const fallback = globalsCss.match(
+      /@media\s*\(\s*forced-colors:\s*active\s*\)\s*\{\s*:focus-visible\s*\{([^}]*)\}/,
+    )
+    expect(fallback, 'globals.css has no forced-colors fallback for :focus-visible').not.toBeNull()
+    expect(fallback![1], 'the forced-colors fallback declares no outline').toMatch(
+      /outline\s*:\s*(?!none\b)/,
+    )
   })
 })

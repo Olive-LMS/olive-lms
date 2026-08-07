@@ -29,6 +29,12 @@
      reserved for fills, rails, and accents that carry no text. */
   --primary: #178654;
   --primary-hover: #0F6B42;
+  /* --primary is a fill token. As *text* it is 4.31:1 on --muted, under AA,
+     so primary-coloured text uses this instead: 6.56:1 on white, 6.16:1 on
+     --muted. Same value as --primary-hover, named separately because one is
+     an interaction state and the other is a text colour, and a future change
+     to either must not silently move the other. */
+  --primary-strong: #0F6B42;
   --primary-foreground: #FFFFFF;
   /* Mint carries dark text: white on #8EDAB7 is 1.63:1 and fails even the
      large-text threshold. */
@@ -36,6 +42,13 @@
   --secondary-foreground: #1C1C28;
   --muted: #F6F8FA;
   --muted-foreground: #555770;
+  /* Third ink tier. The handoff's own --ink-faint (#8F90A6) is 3.13:1 on
+     white and 2.94:1 on the canvas, and it is the colour of the inactive
+     sidebar nav labels and the search placeholder — both normal-size text,
+     both needing 4.5:1. This replaces it at 4.86:1 on white and --card and
+     4.56:1 on --muted, keeping the design's three-step hierarchy
+     (#1C1C28 -> #555770 -> #707081) with every tier able to carry text. */
+  --muted-foreground-subtle: #707081;
   --accent: #E6F5EE;
   --accent-foreground: #0F6B42;
   /* --destructive carries text, so it is a shade deeper than the raw
@@ -125,12 +138,14 @@
   --popover-foreground: #E8EAF0;
   --primary: #6ECBA0;
   --primary-hover: #8EDAB7;
+  --primary-strong: #8EDAB7;  /* 11.56 bg / 10.66 card / 9.99 muted */
   --primary-foreground: #0F1117;
   --secondary: #2F4A3E;
   --secondary-foreground: #D6F0E3;
   --secondary-hover: #3B6353;
   --muted: #1C2029;
   --muted-foreground: #9BA1B0;
+  --muted-foreground-subtle: #858A97;  /* 5.46 bg / 5.04 card / 4.72 muted */
   --accent: #1E2E27;
   --accent-foreground: #8EDAB7;
   --destructive: #F2585A;
