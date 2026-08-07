@@ -7,7 +7,6 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { useTheme } from 'next-themes'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 // Re-exported so call sites import both `Toaster` and `toast` from this
@@ -15,12 +14,16 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner'
 // toast provider be swapped later without touching every call site.
 export { toast } from 'sonner'
 
+// No `theme` prop: this codebase has no `next-themes` provider (dark mode is
+// a `.dark` class toggled by `olive/theme-toggle.tsx`), and the CLI's
+// `useTheme()` call resolved to a hardcoded `'system'` with no provider
+// mounted — dead weight that could disagree with the app's actual theme.
+// `toastOptions.classNames` below are plain Tailwind utilities reading the
+// same tokens as everything else, so they follow the `.dark` class
+// correctly without needing sonner to know which theme is active.
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme()
-
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
