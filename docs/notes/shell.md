@@ -114,11 +114,11 @@ Neither component adds a `focus-visible:` ring of its own.
 reader announcing a dozen empty placeholder boxes is noise — the loading
 state itself is communicated by the region's own `aria-busy` or a live
 region, not by the boxes standing in for content. The CLI's generated
-`Skeleton` used `bg-primary/20`, a colour with no semantic meaning for a
-placeholder; `Progress`'s CLI output used the same `bg-primary/20` for its
-rail. Both became `bg-muted`, the token this codebase already uses for inert
-surfaces, so a reader scanning either component's classes doesn't have to
-learn a one-off exception to the surface vocabulary used everywhere else.
+`Skeleton` used `bg-accent`, and `Progress`'s CLI output used `bg-primary/20`
+for its rail — neither colour has any semantic meaning for a placeholder or
+a rail. Both became `bg-muted`, the token this codebase already uses for
+inert surfaces, so a reader scanning either component's classes doesn't have
+to learn a one-off exception to the surface vocabulary used everywhere else.
 
 **Wiki page this feeds:** Design-System.md
 
