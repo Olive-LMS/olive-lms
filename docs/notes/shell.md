@@ -156,6 +156,55 @@ or a `Switch`'s track does.
 
 **Wiki page this feeds:** Design-System.md
 
+## Sheet and toast notifications
+
+**Audience:** Contributors building a filter panel, a quick-add drawer, or any
+other surface that needs to raise a toast.
+
+**Public surface:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`
+(`side?: 'top' | 'right' | 'bottom' | 'left'`, defaulting to `right`;
+`showCloseButton?: boolean`, defaulting to `true`), `SheetHeader`,
+`SheetFooter`, `SheetTitle`, `SheetDescription` from
+`src/components/ui/sheet`; `Toaster` and `toast` from
+`src/components/ui/sonner`.
+
+**What a reader must understand:** Sheet is Radix's Dialog under a different
+name (`Dialog as SheetPrimitive` from the `radix-ui` package) — it opens as a
+`dialog` role, not a distinct ARIA pattern, so it takes the same
+`aria-label`/`SheetTitle` accessible-name rules any dialog does.
+`SheetContent` reads `bg-card p-6 shadow-card-lg`, and its `side` prop is a
+real `cva` variant axis (four distinct edge treatments, each with its own
+slide-in/out and border side) rather than the CLI's inline
+`cn(base, side === 'x' && '...')` chain. Every export carries its CLI
+`data-slot`, unchanged. The toast wrapper re-exports `toast` from `sonner`
+alongside `Toaster` — `import { Toaster, toast } from '@/components/ui/sonner'`
+— so call sites never import `sonner` directly and the notification provider
+can be swapped later without touching every call site. `Toaster` sets
+`toastOptions.classNames` so a raised toast reads `rounded-2xl border
+border-border bg-card text-foreground shadow-card-lg`, with its description
+in `text-muted-foreground`, rather than the CLI's default popover-token skin.
+Adding `sonner` pulled in `next-themes` as its own dependency — the CLI's
+generated `Toaster` calls `useTheme()` from it to pass sonner a `theme` prop.
+This codebase has no `ThemeProvider` yet, so that hook resolves through
+`next-themes`' no-op default context and the `theme` prop falls back to
+`"system"`; nothing here forces a `ThemeProvider` into existence, and
+`next-themes` is otherwise inert until one is added.
+
+**Why it is this way:** Sonner's `<Toaster />` calls `window.matchMedia` on
+mount to read the system colour-scheme preference, which jsdom does not
+implement — every test that rendered it crashed with `window.matchMedia is
+not a function` until a no-op polyfill was added to `vitest.setup.ts`, ahead
+of the `@testing-library/jest-dom/vitest` import. That's a real gap being
+closed, not a weakened assertion: the toast tests still raise a toast through
+`<Toaster />` and assert the rendered message and sonner's own `aria-live`
+region (`aria-live="polite"`, set by sonner itself on the toast list)
+directly. `SheetOverlay`'s `bg-black/50` scrim was left as the CLI generated
+it — a modal backdrop dims the page in both themes rather than tracking
+`--foreground`, which would invert its colour in dark mode, and no token in
+`theme.css` represents an always-dark overlay.
+
+**Wiki page this feeds:** Design-System.md
+
 ## Table
 
 **Audience:** Contributors building the gradebook grid or any other tabular
