@@ -19,11 +19,16 @@ text it measures 4.31:1 on `--muted`, under AA — so primary-coloured text uses
 Primary-coloured text takes `text-primary-strong`. `text-primary` is for fills
 and icons that carry no text.
 
-**Gotchas:** `theme.contrast.test.ts` measures every one of these against
-`--background`, `--card` and `--muted` in both themes. Adding a text colour
-without adding it to `SURFACE_SAFE_TEXT` means it is unmeasured, not that it is
-safe — axe will not catch it either, because its contrast rule only evaluates
-text that is actually rendered on a scanned page.
+**Gotchas:** `theme.contrast.test.ts` does not measure all three tiers against
+all three surfaces — only six of the nine tier-by-surface combinations are
+asserted. `--foreground` is measured against `--background` and `--card`
+only (not `--muted`); `--muted-foreground` is measured against `--muted`
+only (not `--background` or `--card`); `--muted-foreground-subtle` is the
+only tier measured against all three, because it alone is listed in
+`SURFACE_SAFE_TEXT`. Adding a text colour without adding it to
+`SURFACE_SAFE_TEXT` means it is unmeasured, not that it is safe — axe will
+not catch it either, because its contrast rule only evaluates text that is
+actually rendered on a scanned page.
 
 **Why it is this way:** The source design's own faint ink is #8F90A6 at 3.13:1,
 used for the inactive navigation labels and the search placeholder. Rather than
@@ -100,12 +105,13 @@ progress bars, upload indicators, placeholder content while a fetch resolves.
 `Progress` takes Radix's root props plus `value?: number`; `Skeleton` takes
 `React.ComponentProps<'div'>`.
 
-**What a reader must understand:** Both are single-element surface treatments
-over `--muted`. `Progress` is a `bg-muted` rail with a `bg-primary` indicator
-that fills from the left, its width driven by an inline
-`translateX(-${100 - value}%)` rather than a class, since the fill amount is
-arbitrary and not enumerable as Tailwind utilities. `Skeleton` is a plain
-`div` with `animate-pulse rounded-xl bg-muted`; it carries `aria-hidden="true"`
+**What a reader must understand:** Both are surface treatments over
+`--muted`, but only `Skeleton` is single-element. `Progress` renders two:
+a `bg-muted` `Root` rail and a `bg-primary` `Indicator` that fills from the
+left inside it, its width driven by an inline `translateX(-${100 -
+value}%)` rather than a class, since the fill amount is arbitrary and not
+enumerable as Tailwind utilities. `Skeleton` is a plain `div` with
+`animate-pulse rounded-xl bg-muted`; it carries `aria-hidden="true"`
 by default, but that attribute sits before the `{...props}` spread, so a
 caller who genuinely needs the placeholder announced can still override it.
 Neither component adds a `focus-visible:` ring of its own.
@@ -198,8 +204,9 @@ shell, not something to settle quietly inside a toast wrapper.
 **Why it is this way:** Sonner's `<Toaster />` calls `window.matchMedia` on
 mount to read the system colour-scheme preference, which jsdom does not
 implement — every test that rendered it crashed with `window.matchMedia is
-not a function` until a no-op polyfill was added to `vitest.setup.ts`, ahead
-of the `@testing-library/jest-dom/vitest` import. That's a real gap being
+not a function` until a no-op polyfill was added to `vitest.setup.ts`,
+alongside the `@testing-library/jest-dom/vitest` import that already lived
+there. That's a real gap being
 closed, not a weakened assertion: the toast tests still raise a toast through
 `<Toaster />` and assert the rendered message and sonner's own `aria-live`
 region (`aria-live="polite"`, set by sonner itself on the toast list)
@@ -238,8 +245,15 @@ icon, matches? }`, where `icon` is an `IconName` from
 
 **What a reader must understand:** `activeNavId` walks every item's `href`
 plus its optional `matches` list and returns the id of whichever prefix is
-both a genuine ancestor of `pathname` and the longest one that qualifies —
-declaration order plays no part in the result. "Ancestor" means `pathname`
+both a genuine ancestor of `pathname` and the longest one that qualifies.
+Declaration order stays out of the result only because no tie currently
+exists to expose it: the comparison is a strict `prefix.length >
+best.length`, so if two items ever shared an identical-length matching
+prefix, whichever was declared first would keep the win rather than losing
+to a later one of equal specificity. No two prefixes across `LEARNER_NAV`,
+`EDUCATOR_NAV` or `ADMIN_NAV` collide on length today, so the tie case does
+not occur — but an ad hoc array built the same way is unguarded against it.
+"Ancestor" means `pathname`
 equals the prefix or continues past it with a `/`; a bare string prefix would
 let `/administration` light up the `/admin` item, which is a different,
 unrelated page. `activeNavId` expects `pathname` to already be a bare path —
@@ -348,7 +362,9 @@ desktop form is `display:none` and the sheet's copy doesn't exist until
 opened; at and above 768px the sheet's copy is never mounted at all. A
 duplicate `aria-label` sitting unmounted or `display:none` is not itself an
 accessibility fault — assistive technology only ever encounters the one
-that's actually rendered and visible.
+that's actually rendered and visible. Both search `Input`s carry `bg-muted`
+but no border override, so they take `Input`'s own `border-input-border` —
+a deliberate deviation from the source design, covered below.
 
 **Why it is this way:** `Avatar`, `DropdownMenu`, `Input`, and `Icon` all
 predate this component and already carry the token and focus-handling
@@ -358,6 +374,32 @@ its own, for the same reason: `globals.css`'s audited `:focus-visible`
 outline already covers every interactive element composed in, and a
 component-local `focus:` or `outline-none` would silently replace a
 measured indicator with an unmeasured one.
+
+**Deviation from the source design — the search field's border:** The
+source design's search field is a borderless filled pill: no edge, just
+`bg-muted` sitting on the header's `bg-card`. Both search `Input`s (the
+desktop form and the sheet's copy) originally reproduced that with
+`border-transparent`, which overrides `Input`'s own `border-input-border`
+because `cn()` resolves conflicting Tailwind utilities in favour of
+whichever comes last. With no border, the only edge the control has is the
+colour change from `--muted` to `--card` — 1.06:1 in the light theme and
+1.07:1 in the dark theme, far under the 3:1 WCAG 1.4.11 requires for the
+boundary of an interactive control (`theme.contrast.test.ts` cannot catch
+this on its own: it asserts `--input-border` clears 3:1 against every
+surface, but nothing forced `Input`'s two header call sites to actually use
+it, and `input.test.tsx` only proves the component's own default carries
+the class). Both `Input`s now keep `bg-muted` but drop the
+`border-transparent` override, so they take `Input`'s default
+`border-input-border` — 3.49:1 on `--card` in the light theme, 3.76:1 in
+the dark theme, both clearing 3:1. This is not the source design's
+borderless pill, and that is deliberate: a search field a keyboard or
+low-vision user cannot locate on the page is not a design detail worth
+reproducing faithfully. The same call was made earlier in this project for
+four of the source design's own colour pairings — white text on raw
+`--olive`, `--olive-mint`, `--accent-blue` and `--accent-red` — which all
+failed AA outright and were darkened into `--primary`, `--secondary`,
+`--destructive` and the blue pill token rather than reproduced verbatim
+(see ADR 0002).
 
 **Wiki page this feeds:** Design-System.md
 
@@ -456,7 +498,7 @@ to `#main` that is visually hidden until it receives focus
 directly, so a keyboard user's first tab stop bypasses the rail and header
 entirely. Every placeholder page is a single `<h1>` plus one factual
 sentence — no fixtures, no fetched data, no interactivity — because this
-increment's job was the frame and the routes, not the screens that will
+part of the codebase is the frame and the routes, not the screens that will
 eventually fill them.
 
 **Why it is this way:** Keeping `AppShell` a server component and pushing
