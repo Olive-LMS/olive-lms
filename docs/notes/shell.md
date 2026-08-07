@@ -335,11 +335,20 @@ of textless dot — `--accent-red` has no Tailwind class, since it was never
 added to `globals.css`'s `@theme inline` block, and extending that block was
 out of scope here. `bg-destructive` is the same choice `Badge`'s existing
 `red` variant already makes, so this isn't a one-off substitution. The
-header is deliberately unresponsive: no breakpoint classes hide or resize
-the search field. Collapsing it below 1024px and swapping it for a search
-icon button below 768px is real, described work, but it belongs with the
-compact navigation it will sit next to, not scattered into this component
-ahead of that.
+header now collapses at the same 768px breakpoint the rail and the compact
+bottom bar switch on: the centred `<form role="search">` is `hidden
+md:flex`, and a `Search`-labelled icon button, `md:hidden`, opens a `Sheet`
+(`side="top"`) holding a `SheetTitle` and a second `Input` carrying the same
+`aria-label="Search Olive"` and placeholder as the desktop field. That
+second `Input` is a separate element, not the desktop one relocated —
+`SheetContent` portals to `document.body` and Radix unmounts it entirely
+while closed, so there is no way to hand the same DOM node between the two.
+Only one is ever both mounted and visible at a given width: below 768px the
+desktop form is `display:none` and the sheet's copy doesn't exist until
+opened; at and above 768px the sheet's copy is never mounted at all. A
+duplicate `aria-label` sitting unmounted or `display:none` is not itself an
+accessibility fault — assistive technology only ever encounters the one
+that's actually rendered and visible.
 
 **Why it is this way:** `Avatar`, `DropdownMenu`, `Input`, and `Icon` all
 predate this component and already carry the token and focus-handling
@@ -422,26 +431,26 @@ markup.
 **What a reader must understand:** `AppShell` carries no `'use client'`
 directive — it is the one place in the shell that stays server-rendered, so
 every placeholder page composed inside it (and every real screen that
-replaces one later) renders on the server by default too. Four of the
-pieces it composes are themselves client components — `SidebarRail` and
-`AppHeader` (both pre-existing), `Toaster` (pre-existing, from
-`components/ui/sonner`), and `Fab`, added here — but `AppShell` itself is
+replaces one later) renders on the server by default too. Five of the
+pieces it composes are themselves client components — `SidebarRail`,
+`AppHeader` and `Toaster` (all pre-existing, the last from
+`components/ui/sonner`), `Fab`, and `MobileNav` — but `AppShell` itself is
 not one of them, which is what keeps `children` server-rendered. `AppShell` decides nothing about who is
 signed in — it receives `nav` as a prop and passes it straight through to
-`SidebarRail`; persona separation is entirely a routing concern, carried by
-which of the three `layout.tsx` files a request lands in, not by anything
-`AppShell` inspects. The frame is a CSS grid, `grid-rows-[var(--header-h)_1fr]`
+both `SidebarRail` and `MobileNav`; persona separation is entirely a routing
+concern, carried by which of the three `layout.tsx` files a request lands
+in, not by anything `AppShell` inspects. The frame is a CSS grid, `grid-rows-[var(--header-h)_1fr]`
 on a single column below 768px and `md:grid-cols-[var(--sidebar-w)_1fr]`
 above it (`--header-h` is 64px, `--sidebar-w` is 88px, both from
 `theme.css`); the rail's wrapper is `hidden md:contents` so it occupies no
-space and renders nothing below that breakpoint. Nothing replaces it there
-yet — no placeholder, no stub, no import for a mobile navigation component —
-because that surface has not been built; a component that would only ever
-render `null` is not scaffolding worth keeping in the tree ahead of the code
-that needs it. `Fab` has no such breakpoint: it renders at every width, fixed
-at `bottom-[84px]` so it clears the 64px bar the next increment adds, falling
-back to `bottom-5` at `md:` once the rail (and the reason for the offset)
-is present instead. The skip link is the first element in the DOM, an anchor
+space and renders nothing below that breakpoint. `MobileNav` is what
+replaces it there: its own `md:hidden` switches at the identical
+breakpoint, confirmed in a real browser (the rail is present at 768px and
+absent at 767px, and the bar is exactly the reverse), so the two are never
+both on screen and never both absent. `Fab` has no such breakpoint: it
+renders at every width, fixed at `bottom-[84px]` so it clears `MobileNav`'s
+64px bar, falling back to `bottom-5` at `md:` once that bar is hidden and
+the offset is no longer needed. The skip link is the first element in the DOM, an anchor
 to `#main` that is visually hidden until it receives focus
 (`sr-only focus:not-sr-only …`); the `<main>` it targets carries `id="main"`
 directly, so a keyboard user's first tab stop bypasses the rail and header
@@ -462,7 +471,76 @@ persona's URLs plain (`/teaching`, not `/teach/teaching`) while still sharing
 one `AppShell` and one `layout.tsx` per group. The FAB's `bottom-[84px]`
 offset is arithmetic, not a guess: it is the 64px bar plus the 20px
 clearance `bottom-5` already gives a desktop FAB, so the button sits clear
-of a touch target that doesn't exist in the tree yet but will occupy exactly
-that strip when it does.
+of the touch target `MobileNav` occupies at exactly that strip — confirmed
+in a real browser, where the FAB's bottom edge sits a further 20px above
+the bar's top edge at 375px.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## The compact bottom bar and the responsive header bands
+
+**Audience:** Contributors touching the application shell below 768px, or
+adding a new destination to any persona's navigation.
+
+**Public surface:** `MobileNav` from `src/components/olive/shell/mobile-nav`,
+a client component taking the same `nav: readonly NavItem[]` shape
+`SidebarRail` does, rendering `<nav aria-label="Primary, compact">`.
+`AppShell` renders it immediately before `Fab`. `AppHeader`'s search field
+now collapses at the same breakpoint, built from the existing `Sheet`
+primitives rather than a new overlay mechanism.
+
+**What a reader must understand:** `MobileNav` maps `mobileNav(nav)`, not
+`nav` itself, so it never shows more than `MOBILE_NAV_LIMIT` (5)
+destinations; on `LEARNER_NAV`'s six items that drops `Settings`, which
+stays reachable from the header's account menu instead. The bar is
+`md:hidden` and the rail's wrapper in `app-shell.tsx` is `hidden
+md:contents` — both switch at Tailwind's default `md` breakpoint (768px),
+confirmed in a real browser: the rail is present at 768px and absent at
+767px, and the bar is exactly the reverse, so the two landmarks are never
+both on screen and never both absent. Their accessible names are
+deliberately distinct — "Primary" for the rail, "Primary, compact" for the
+bar — even though only one is ever visible at a time, because both render
+into the DOM regardless of viewport (there is no real layout engine backing
+that CSS in every environment that queries the tree, `vitest`'s `jsdom`
+included) and two identically-named navigation landmarks would be a
+screen-reader trap wherever that held. The active item's colour is
+`text-primary-strong`, not the rail's `--accent-yellow`: the rail's yellow
+measures 1.55:1 and stays legible only because it is one signal among four —
+an overhanging punched-out tab, a navy label, `aria-current`, and the icon
+colour itself. Neither the tab nor the navy label exists in this bar, so
+only `aria-current` and the icon colour carry the active state here, and the
+colour has to clear real contrast on its own: `text-primary-strong`
+measures 6.56:1 against `--card`. The content canvas's rounded top-left
+corner (`md:rounded-tl-3xl` in `app-shell.tsx`) already carried the correct
+breakpoint before this — confirmed unchanged here, and confirmed in a real
+browser to compute `border-top-left-radius: 32px` at 768px and `0px` at
+375px. `Fab` clears the bar with a `bottom-[84px]` offset below `md:`,
+falling back to `bottom-5` at and above it; in a real browser at 375px the
+FAB's bottom edge sits a further 20px above the bar's top edge, matching the
+64px-bar-plus-20px-clearance arithmetic exactly. `AppHeader`'s centred
+`<form role="search">` is now `hidden md:flex`; below 768px a `Search`-labelled
+icon button, `md:hidden`, opens a `Sheet` (`side="top"`) holding a
+`SheetTitle` ("Search Olive") and a second `Input`, carrying the identical
+`aria-label="Search Olive"` and placeholder as the desktop field. That
+second `Input` is a separate element, not the desktop one relocated:
+`SheetContent` portals to `document.body` and Radix unmounts it entirely
+while closed, so there is no way to hand the same DOM node between the two.
+Confirmed in a real browser that only one `searchbox` named "Search Olive"
+is ever both mounted and visible at once — the desktop `Input` is
+`display:none` below `md:`, and the sheet's copy doesn't exist in the DOM
+until the sheet opens.
+
+**Why it is this way:** Two navigation landmarks offering the same
+destinations is a genuine screen-reader trap, not a cosmetic one, which is
+why the rail and the bar guard against ever coexisting two separate ways —
+the shared breakpoint and the distinct names — rather than relying on
+either alone. The corner radius exists so the rail's active tab can visibly
+punch through it; with no rail below 768px there is nothing to punch, and
+keeping the radius there would be copying the shape of the design rather
+than the mechanism behind it. `MobileNav` reuses `AppHeader`'s already-built
+`Sheet` primitive for the collapsed search field rather than introducing a
+second overlay pattern, the same way the rest of this file has favoured one
+audited mechanism over a parallel one wherever the two would do the same
+job.
+
+**Wiki page this feeds:** Design-System.md
