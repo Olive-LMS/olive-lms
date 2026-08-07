@@ -228,8 +228,10 @@ const COMPOSITE_PAIRS: ReadonlyArray<{
     backdrop: '--popover',
   },
   {
-    // table.tsx: TableFooter's bg-muted/50, composited over the --card a
-    // Table is always mounted inside (see design-system/page.tsx).
+    // table.tsx: TableFooter's bg-muted/50, measured against --card as the
+    // backdrop — the assumed common case for whatever surface a Table sits
+    // on, not a guarantee the component itself makes or that any consumer
+    // currently demonstrates.
     name: 'TableFooter bg-muted/50 over --card',
     foreground: '--card-foreground',
     surface: '--muted',
@@ -298,7 +300,7 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
   it('keeps --input aliased to --input-border', () => {
     // shadcn components style control borders with `border-input`. The alias
     // is what gives them the 3:1 boundary asserted above for free. Reverting
-    // it to --border (1.20:1 on white) silently un-does that everywhere at
+    // it to --border (1.27:1 on white) silently un-does that everywhere at
     // once, and no other assertion in this file notices.
     const raw = theme === 'dark' ? darkTokens['--input'] : rootTokens['--input']
     expect(raw, '--input must alias --input-border').toBe('var(--input-border)')

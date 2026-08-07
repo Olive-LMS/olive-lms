@@ -24,8 +24,11 @@ all three surfaces — only six of the nine tier-by-surface combinations are
 asserted. `--foreground` is measured against `--background` and `--card`
 only (not `--muted`); `--muted-foreground` is measured against `--muted`
 only (not `--background` or `--card`); `--muted-foreground-subtle` is the
-only tier measured against all three, because it alone is listed in
-`SURFACE_SAFE_TEXT`. Adding a text colour without adding it to
+only one of the three ink tiers measured against all three surfaces, because
+it alone of the three is listed in `SURFACE_SAFE_TEXT` — `--primary-strong`
+is also listed there, but it is the separate primary-coloured-text token
+described above, not one of the three ink tiers this section covers. Adding
+a text colour without adding it to
 `SURFACE_SAFE_TEXT` means it is unmeasured, not that it is safe — axe will
 not catch it either, because its contrast rule only evaluates text that is
 actually rendered on a scanned page.
@@ -246,14 +249,22 @@ icon, matches? }`, where `icon` is an `IconName` from
 **What a reader must understand:** `activeNavId` walks every item's `href`
 plus its optional `matches` list and returns the id of whichever prefix is
 both a genuine ancestor of `pathname` and the longest one that qualifies.
-Declaration order stays out of the result only because no tie currently
-exists to expose it: the comparison is a strict `prefix.length >
-best.length`, so if two items ever shared an identical-length matching
-prefix, whichever was declared first would keep the win rather than losing
-to a later one of equal specificity. No two prefixes across `LEARNER_NAV`,
-`EDUCATOR_NAV` or `ADMIN_NAV` collide on length today, so the tie case does
-not occur — but an ad hoc array built the same way is unguarded against it.
-"Ancestor" means `pathname`
+Declaration order cannot affect that result for any of these three navs.
+`isUnder` requires `pathname` to equal `prefix` or to start with
+`` `${prefix}/` ``, so a match forces the first `prefix.length` characters of
+`pathname` to equal `prefix` exactly — which means two *distinct* prefixes of
+the same length can never both match the same `pathname`. All three navs do
+contain same-length prefixes (`LEARNER_NAV` alone has three such groups —
+`/search` and `/grades` at length 7; `/courses`, `/planner`, `/profile` and
+`/support` at length 8; `/messages` and `/settings` at length 9 — and
+`EDUCATOR_NAV` has `/teaching/content` and `/teaching/grading` at length 17),
+but every pair is distinct text, so by the argument above none of them can
+tie in practice. The comparison is a strict `prefix.length > best.length`, so
+the only pairing declaration order actually decides is two items declaring
+the *identical* prefix string — in that case whichever is declared first
+keeps the win over a later, equally specific duplicate. None of the three
+navs here repeats a prefix, but an ad hoc array built the same way is
+unguarded against it. "Ancestor" means `pathname`
 equals the prefix or continues past it with a `/`; a bare string prefix would
 let `/administration` light up the `/admin` item, which is a different,
 unrelated page. `activeNavId` expects `pathname` to already be a bare path —
@@ -593,11 +604,15 @@ job.
 auditing the three persona shells for an accessibility regression.
 
 **Public surface:** `/design-system` now renders a live example of every
-exported component in `src/components/ui` — fourteen files, excluding
+component family in `src/components/ui` — fourteen files, excluding
 `*.test.tsx` — alongside the colour, button, pill, icon and illustration
 sections already there: `Input`, `Switch`, `Avatar`, `DropdownMenu`, `Tabs`,
 `Accordion`, `Progress`, `Skeleton`, `Table`, `Sheet`, and the `Toaster`/
-`toast` pair from `sonner`, plus `Button`, `Badge` and `Card`. `e2e/shell.spec.ts`
+`toast` pair from `sonner`, plus `Button`, `Badge` and `Card`. This is
+family-level, not exhaustive at the export level: secondary exports such as
+`TableFooter`, `TableCaption`, `AvatarImage`, `SheetHeader`, `SheetFooter`,
+`SheetClose`, and most `DropdownMenu*` sub-exports are not themselves
+rendered on the page. `e2e/shell.spec.ts`
 scans `/dashboard`, `/teaching` and `/admin` with `@axe-core/playwright` at
 two viewports (1280×900, 375×812) and two themes (light, and dark by adding
 the `.dark` class directly — the same mechanism `olive/theme-toggle.tsx`
