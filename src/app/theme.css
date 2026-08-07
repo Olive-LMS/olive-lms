@@ -1,0 +1,151 @@
+:root {
+  /* ---- Olive brand (verbatim from the handoff) ---- */
+  --olive: #51B688;
+  --olive-2: #6C9D66;
+  --olive-dark: #178654;
+  --olive-mint: #8EDAB7;
+  --olive-pale: #E6F5EE;
+
+  /* ---- Accents ---- */
+  --accent-yellow: #FFC82C;
+  --accent-yellow-2: #F0C419;
+  --accent-red: #E73D3E;
+  --accent-orange: #E0855C;
+  --accent-blue: #3E7BFA;
+  --accent-blue-deep: #0050A3;
+  --accent-navy: #011948;
+  --accent-purple: #7B61FF;
+
+  /* ---- shadcn semantic layer ---- */
+  --background: #FFFFFF;
+  --foreground: #1C1C28;
+  --card: #FFFFFF;
+  --card-foreground: #1C1C28;
+  --popover: #FFFFFF;
+  --popover-foreground: #1C1C28;
+  /* --primary is the semantic token components pair with
+     --primary-foreground, so it must carry white text at WCAG AA. The raw
+     brand green --olive (#51B688) is only 2.50:1 against white, so it is
+     reserved for fills, rails, and accents that carry no text. */
+  --primary: #178654;
+  --primary-hover: #0F6B42;
+  --primary-foreground: #FFFFFF;
+  /* Mint carries dark text: white on #8EDAB7 is 1.63:1 and fails even the
+     large-text threshold. */
+  --secondary: #8EDAB7;
+  --secondary-foreground: #1C1C28;
+  --muted: #F6F8FA;
+  --muted-foreground: #555770;
+  --accent: #E6F5EE;
+  --accent-foreground: #0F6B42;
+  /* --destructive carries text, so it is a shade deeper than the raw
+     --accent-red, which stays for dots, rails, and badges without text. */
+  --destructive: #D32F2F;
+  --destructive-foreground: #FFFFFF;
+  /* --border is a decorative hairline: it separates surfaces and carries no
+     meaning on its own, so WCAG 1.4.11's 3:1 non-text threshold does not
+     apply to it. --input-border is the boundary of an interactive control
+     (a button's edge, an input's edge), which does have to clear 3:1 —
+     without it the control's shape is not perceivable. The two are
+     deliberately different values, and shadcn's --input (its own name for
+     a control border) resolves to --input-border so an upstream component
+     styled with `border-input` inherits that guarantee for free.
+     #87889B is 3.49:1 on --background/--card (#FFFFFF) and 3.27:1 on
+     --muted (#F6F8FA). */
+  --border: #E4E4EB;
+  --input-border: #87889B;
+  --input: var(--input-border);
+  /* The focus ring is a soft brand-green glow, painted as a halo *outside*
+     an opaque 2px --primary outline rather than as the indicator itself.
+     Composited over white it is only 1.31:1, far short of the 3:1 that
+     WCAG 2.4.7 / 1.4.11 require of a focus indicator, so it decorates a
+     ring that already passes instead of standing in for one. See the
+     :focus-visible rule in globals.css. */
+  --ring: rgba(81, 182, 136, 0.32);
+
+  /* Pill surfaces from the design palette, each paired with a foreground
+     that clears WCAG AA. Badges must use these pairs rather than a raw
+     palette value plus an ad-hoc text colour. Brand-fixed: not redefined
+     under .dark because each pair's contrast is self-contained (the pill
+     is its own background, not layered over the card surface), so the
+     same ratio holds in both modes — see theme.test.ts / docs for the
+     verified numbers.
+     --pill-blue reuses --accent-blue-deep (#0050A3), the design's own
+     deeper blue, rather than --accent-blue (#3E7BFA), which is only
+     3.88:1 against white and stays reserved for non-text use. */
+  --pill-dark: #555770;
+  --pill-dark-foreground: #FFFFFF;
+  --pill-grey: #D6DEE7;
+  --pill-grey-foreground: #011948;
+  --pill-blue: #0050A3;
+  --pill-blue-foreground: #FFFFFF;
+  --pill-yellow: #FFC82C;
+  --pill-yellow-foreground: #011948;
+
+  /* Brand-fixed highlight used by the journey illustrations. Not redefined
+     under .dark — those markers render identically in both modes. */
+  --illustration-highlight: #FFFFFF;
+
+  /* Hover states that keep their pairing legible — --secondary and
+     --destructive both carry text, so their hover fill can't be an
+     unchecked opacity blend or an unrelated token. */
+  --secondary-hover: #6FC9A0;
+  --destructive-hover: #B71C1C;
+
+  /* ---- Chart series ---- */
+  --chart-1: #51B688;
+  --chart-2: #3E7BFA;
+  --chart-3: #FFC82C;
+  --chart-4: #7B61FF;
+  --chart-5: #E0855C;
+
+  /* ---- Radii ---- */
+  --radius: 1.25rem;
+  --radius-pill: 999px;
+
+  /* ---- Shadows ---- */
+  --shadow-card: 0 0 0 1px rgba(218, 222, 234, 0.45), 0 1px 4px rgba(166, 177, 212, 0.32);
+  --shadow-card-lg: 0 24px 40px rgba(96, 97, 112, 0.08), 0 0 0 1px rgba(218, 222, 234, 0.35);
+  --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.10);
+  --shadow-fab: 0 4px 16px rgba(75, 172, 128, 0.44);
+
+  /* ---- Layout ---- */
+  --sidebar-w: 88px;
+  --header-h: 64px;
+}
+
+.dark {
+  /* Derived, not ported — the handoff is light-only. The primary is
+     lightened so it holds AA contrast against a dark surface. */
+  --background: #0F1117;
+  --foreground: #E8EAF0;
+  --card: #171A21;
+  --card-foreground: #E8EAF0;
+  --popover: #171A21;
+  --popover-foreground: #E8EAF0;
+  --primary: #6ECBA0;
+  --primary-hover: #8EDAB7;
+  --primary-foreground: #0F1117;
+  --secondary: #2F4A3E;
+  --secondary-foreground: #D6F0E3;
+  --secondary-hover: #3B6353;
+  --muted: #1C2029;
+  --muted-foreground: #9BA1B0;
+  --accent: #1E2E27;
+  --accent-foreground: #8EDAB7;
+  --destructive: #F2585A;
+  --destructive-foreground: #0F1117;
+  --destructive-hover: #F57B7D;
+  --border: #2A2F3A;
+  /* 3.76:1 on --card (#171A21), 4.07:1 on --background (#0F1117), and
+     3.52:1 on --muted (#1C2029) — see the :root note above. */
+  --input-border: #6F7488;
+  --input: var(--input-border);
+  /* 2.37:1 composited over the dark surfaces — decorative, same as light. */
+  --ring: rgba(110, 203, 160, 0.38);
+
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 4px rgba(0, 0, 0, 0.4);
+  --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.5);
+  --shadow-fab: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
