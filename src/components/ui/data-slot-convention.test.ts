@@ -47,21 +47,32 @@ function componentFiles(): string[] {
 }
 
 /**
- * The file's public API: whichever names its trailing `export { ... }`
- * statement(s) list, restricted to identifiers starting with a capital
- * letter. That excludes helper values re-exported alongside components —
- * `buttonVariants`, `avatarVariants`, the re-exported `toast` function — none
- * of which render a slot-bearing JSX element of their own.
+ * The file's public API, gathered from both export styles in use — one is
+ * not a substitute for the other. Every primitive here today ends with a
+ * trailing `export { A, B, C }` block, because each was hand-adapted from
+ * shadcn's CLI output, which favours that style; a first version of this
+ * scanner only looked there. But inline `export const X = …` / `export
+ * function X(…)` is the more common React idiom generally, and a
+ * contributor reaching for it — as a reviewer confirmed with a scratch
+ * `FakeWidget` component, inline-exported and missing `data-slot` entirely —
+ * was invisible to that scanner: it discovered nothing wrong because it
+ * discovered nothing at all. Both lists are computed independently and
+ * unioned, restricted to identifiers starting with a capital letter, which
+ * excludes helper values re-exported alongside components —
+ * `buttonVariants`, `avatarVariants`, the re-exported `toast` function —
+ * none of which render a slot-bearing JSX element of their own.
  */
 function exportedComponentNames(source: string): string[] {
-  const blocks = [...source.matchAll(/export\s*{([^}]*)}/g)]
-  const names = blocks.flatMap((m) =>
+  const blockNames = [...source.matchAll(/export\s*{([^}]*)}/g)].flatMap((m) =>
     m[1]
       .split(',')
       .map((n) => n.trim())
       .filter(Boolean),
   )
-  return [...new Set(names)].filter((n) => /^[A-Z]/.test(n))
+  const inlineNames = [
+    ...source.matchAll(/^export\s+(?:const|function)\s+([A-Za-z_$][\w$]*)/gm),
+  ].map((m) => m[1])
+  return [...new Set([...blockNames, ...inlineNames])].filter((n) => /^[A-Z]/.test(n))
 }
 
 /**
@@ -93,6 +104,35 @@ function expectedSlot(componentName: string): string {
 }
 
 describe('data-slot convention', () => {
+  /**
+   * Every file scanned here is expected to export at least one component —
+   * that is the whole reason it lives in this directory. A file from which
+   * `exportedComponentNames` discovers nothing is indistinguishable, to the
+   * test above, from a file that was scanned and found clean: both
+   * contribute zero entries to `missing`. That is exactly the failure mode a
+   * reviewer demonstrated by adding a component the scanner couldn't see —
+   * so a file contributing zero discovered exports fails loudly here rather
+   * than passing the other test by vacuum. If a genuinely component-less
+   * file (types only, a shared helper) is ever added to this directory, it
+   * needs a named exemption here, the same way `THIRD_PARTY_ROOT_EXCEPTIONS`
+   * exempts `Toaster` above — not a silent pass.
+   */
+  it('discovers at least one exported component in every file', () => {
+    const silent: string[] = []
+
+    for (const file of componentFiles()) {
+      const source = readFileSync(resolve(UI_DIR, file), 'utf8')
+      if (exportedComponentNames(source).length === 0) {
+        silent.push(file)
+      }
+    }
+
+    expect(
+      silent,
+      `no exported component discovered — export style unrecognised or file empty:\n${silent.join('\n')}`,
+    ).toEqual([])
+  })
+
   it('every exported ui component carries its own data-slot attribute', () => {
     const missing: string[] = []
 
