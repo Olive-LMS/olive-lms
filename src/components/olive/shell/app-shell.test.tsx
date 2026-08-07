@@ -36,6 +36,15 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).toHaveTextContent('content')
   })
 
+  it('also renders the compact bottom navigation with the nav it was given', () => {
+    // The rail alone isn't enough coverage: this is the one place MobileNav
+    // gets wired into production, and a regression that dropped it would
+    // leave the shell with no navigation at all below 768px.
+    render(<AppShell nav={EDUCATOR_NAV}>content</AppShell>)
+    const bar = within(screen.getByRole('navigation', { name: 'Primary, compact' }))
+    expect(bar.getByRole('link', { name: 'Teaching' })).toBeInTheDocument()
+  })
+
   it('offers a skip link as the first focusable element', () => {
     render(<AppShell nav={LEARNER_NAV}>content</AppShell>)
     const skip = screen.getByRole('link', { name: /skip to main content/i })
