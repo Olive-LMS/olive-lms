@@ -1,0 +1,22 @@
+'use client'
+
+import { Icon } from '@/components/olive/icon'
+import { toast } from '@/components/ui/sonner'
+
+/**
+ * The floating quick-add button. Fixed at `bottom-[84px]` below 768px so it
+ * clears the 64px mobile navigation bar the next increment adds; `md:bottom-5`
+ * once that bar is gone.
+ */
+export function Fab() {
+  return (
+    <button
+      type="button"
+      aria-label="Quick add"
+      onClick={() => toast('Quick add — pick a lesson, note or message')}
+      className="fixed right-5 bottom-[84px] z-30 grid size-12 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-fab transition-transform hover:-translate-y-0.5 hover:rotate-90 md:bottom-5"
+    >
+      <Icon name="plus" size={22} aria-hidden />
+    </button>
+  )
+}

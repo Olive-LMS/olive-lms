@@ -400,3 +400,69 @@ both explicitly in the test suite, and naming them here, turns a silent
 visual regression into a build failure.
 
 **Wiki page this feeds:** Design-System.md
+
+## The application frame and its three persona route groups
+
+**Audience:** Contributors adding a screen to any persona, or touching how
+the rail, header and canvas fit together.
+
+**Public surface:** `AppShell` from `src/components/olive/shell/app-shell`, a
+**server** component taking `nav: readonly NavItem[]` and `children:
+React.ReactNode`. `Fab` from `src/components/olive/shell/fab`, a client
+component taking no props. Three route groups — `(learn)`, `(teach)`,
+`(admin)` — each with a three-line `layout.tsx` that renders `<AppShell
+nav={NAV_BY_PERSONA.<persona>}>{children}</AppShell>`, plus one placeholder
+page per route the persona's layout serves — the nav items themselves
+(`Dashboard`, `Courses`, …) and the handful of screens `nav-config`'s
+`matches` lists point at without owning a nav entry of their own
+(`profile`, `notifications`, `support`, `search`). `src/app/page.tsx` now
+redirects to `/dashboard` instead of rendering the framework's starter
+markup.
+
+**What a reader must understand:** `AppShell` carries no `'use client'`
+directive — it is the one place in the shell that stays server-rendered, so
+every placeholder page composed inside it (and every real screen that
+replaces one later) renders on the server by default too. Four of the
+pieces it composes are themselves client components — `SidebarRail` and
+`AppHeader` (both pre-existing), `Toaster` (pre-existing, from
+`components/ui/sonner`), and `Fab`, added here — but `AppShell` itself is
+not one of them, which is what keeps `children` server-rendered. `AppShell` decides nothing about who is
+signed in — it receives `nav` as a prop and passes it straight through to
+`SidebarRail`; persona separation is entirely a routing concern, carried by
+which of the three `layout.tsx` files a request lands in, not by anything
+`AppShell` inspects. The frame is a CSS grid, `grid-rows-[var(--header-h)_1fr]`
+on a single column below 768px and `md:grid-cols-[var(--sidebar-w)_1fr]`
+above it (`--header-h` is 64px, `--sidebar-w` is 88px, both from
+`theme.css`); the rail's wrapper is `hidden md:contents` so it occupies no
+space and renders nothing below that breakpoint. Nothing replaces it there
+yet — no placeholder, no stub, no import for a mobile navigation component —
+because that surface has not been built; a component that would only ever
+render `null` is not scaffolding worth keeping in the tree ahead of the code
+that needs it. `Fab` has no such breakpoint: it renders at every width, fixed
+at `bottom-[84px]` so it clears the 64px bar the next increment adds, falling
+back to `bottom-5` at `md:` once the rail (and the reason for the offset)
+is present instead. The skip link is the first element in the DOM, an anchor
+to `#main` that is visually hidden until it receives focus
+(`sr-only focus:not-sr-only …`); the `<main>` it targets carries `id="main"`
+directly, so a keyboard user's first tab stop bypasses the rail and header
+entirely. Every placeholder page is a single `<h1>` plus one factual
+sentence — no fixtures, no fetched data, no interactivity — because this
+increment's job was the frame and the routes, not the screens that will
+eventually fill them.
+
+**Why it is this way:** Keeping `AppShell` a server component and pushing
+`nav` down as a prop are the same decision seen from two angles: neither one
+gives the shell anything to know about the signed-in user, because there is
+no auth in this codebase yet. The alternative — a session lookup or a role
+check living inside the shell — would work today and then need to be found
+and removed once real authentication exists; a prop that three static
+layouts each supply once has nothing to remove later. Route groups, rather
+than a single dynamic segment like `/[persona]/dashboard`, keep each
+persona's URLs plain (`/teaching`, not `/teach/teaching`) while still sharing
+one `AppShell` and one `layout.tsx` per group. The FAB's `bottom-[84px]`
+offset is arithmetic, not a guess: it is the 64px bar plus the 20px
+clearance `bottom-5` already gives a desktop FAB, so the button sits clear
+of a touch target that doesn't exist in the tree yet but will occupy exactly
+that strip when it does.
+
+**Wiki page this feeds:** Architecture-Overview.md
