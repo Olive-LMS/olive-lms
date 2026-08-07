@@ -15,8 +15,12 @@ describe('AppHeader', () => {
     // anything announced on its own, so the count goes in the button's name
     // and the visual badge is hidden.
     render(<AppHeader />)
-    expect(screen.getByRole('button', { name: /messages/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /notifications/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Messages, 25 unread' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Notifications, unread items' }),
+    ).toBeInTheDocument()
   })
 
   it('opens an account menu holding the destinations the rail does not show', async () => {
