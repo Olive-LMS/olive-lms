@@ -53,10 +53,10 @@ function componentFiles(): string[] {
  * shadcn's CLI output, which favours that style; a first version of this
  * scanner only looked there. But inline `export const X = …` / `export
  * function X(…)` is the more common React idiom generally, and a
- * contributor reaching for it — as a reviewer confirmed with a scratch
- * `FakeWidget` component, inline-exported and missing `data-slot` entirely —
- * was invisible to that scanner: it discovered nothing wrong because it
- * discovered nothing at all. Both lists are computed independently and
+ * contributor reaching for it was invisible to the first version of this
+ * scanner. A scratch `FakeWidget` component, inline-exported and missing
+ * `data-slot` entirely, proved it: the scanner discovered nothing wrong
+ * because it discovered nothing at all. Both lists are computed independently and
  * unioned, restricted to identifiers starting with a capital letter, which
  * excludes helper values re-exported alongside components —
  * `buttonVariants`, `avatarVariants`, the re-exported `toast` function —
@@ -110,8 +110,9 @@ describe('data-slot convention', () => {
    * `exportedComponentNames` discovers nothing is indistinguishable, to the
    * test above, from a file that was scanned and found clean: both
    * contribute zero entries to `missing`. That is exactly the failure mode a
-   * reviewer demonstrated by adding a component the scanner couldn't see —
-   * so a file contributing zero discovered exports fails loudly here rather
+   * component the scanner can't see produces — adding one and watching the
+   * suite stay green demonstrated it — so a file contributing zero
+   * discovered exports fails loudly here rather
    * than passing the other test by vacuum. If a genuinely component-less
    * file (types only, a shared helper) is ever added to this directory, it
    * needs a named exemption here, the same way `THIRD_PARTY_ROOT_EXCEPTIONS`
