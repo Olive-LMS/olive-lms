@@ -183,12 +183,17 @@ can be swapped later without touching every call site. `Toaster` sets
 `toastOptions.classNames` so a raised toast reads `rounded-2xl border
 border-border bg-card text-foreground shadow-card-lg`, with its description
 in `text-muted-foreground`, rather than the CLI's default popover-token skin.
-Adding `sonner` pulled in `next-themes` as its own dependency — the CLI's
-generated `Toaster` calls `useTheme()` from it to pass sonner a `theme` prop.
-This codebase has no `ThemeProvider` yet, so that hook resolves through
-`next-themes`' no-op default context and the `theme` prop falls back to
-`"system"`; nothing here forces a `ThemeProvider` into existence, and
-`next-themes` is otherwise inert until one is added.
+The CLI's generated `Toaster` also called `useTheme()` from `next-themes` to
+pass sonner a `theme` prop; that dependency and the call were both removed.
+This codebase has no `next-themes` provider anywhere — dark mode is a `.dark`
+class toggled directly by `olive/theme-toggle.tsx` — so `useTheme()` was
+resolving through `next-themes`' no-op default context to a hardcoded
+`'system'` on every render, never anything real. `toastOptions.classNames`
+above is what actually skins a toast, and those are plain Tailwind utilities
+reading the same tokens as everything else in this file, so they already
+follow the `.dark` class correctly with no theme prop involved. Whether this
+codebase adopts a real theme provider is a decision for the application
+shell, not something to settle quietly inside a toast wrapper.
 
 **Why it is this way:** Sonner's `<Toaster />` calls `window.matchMedia` on
 mount to read the system colour-scheme preference, which jsdom does not
@@ -198,10 +203,24 @@ of the `@testing-library/jest-dom/vitest` import. That's a real gap being
 closed, not a weakened assertion: the toast tests still raise a toast through
 `<Toaster />` and assert the rendered message and sonner's own `aria-live`
 region (`aria-live="polite"`, set by sonner itself on the toast list)
-directly. `SheetOverlay`'s `bg-black/50` scrim was left as the CLI generated
-it — a modal backdrop dims the page in both themes rather than tracking
-`--foreground`, which would invert its colour in dark mode, and no token in
-`theme.css` represents an always-dark overlay.
+directly. `SheetOverlay` keeps the CLI's `bg-black/50` — a deliberate,
+named exception to the no-colour-literal rule, not an oversight: a scrim
+carries no text and has no WCAG threshold of its own, and literal black is
+what both Radix's and shadcn's own examples ship. It is not, on its own,
+enough to separate a sheet from the page in dark mode: composited over the
+dark theme's `--background` (`#0F1117`) it measures 1.06:1, and 1.12:1 over
+`--card` — near-imperceptible, and not something more alpha can fix, since
+even a fully opaque black over `--background` only reaches 1.11:1 (the
+surface underneath is already close to black, so there is no luminance
+headroom for a translucent black to open up). `SheetOverlay` also carries
+`backdrop-blur-sm`, which is what actually separates the sheet from the page
+in dark mode — blur is a depth cue that does not depend on luminance
+contrast the way alpha does. In light mode the alpha alone is doing real
+work: `bg-black/50` over `--background` (`#FFFFFF`) composites to roughly
+4:1. `--foreground` was considered and rejected as the scrim colour — it
+would flip the overlay to a *light* wash in dark mode, since `--foreground`
+is near-white there — and no token in `theme.css` represents an
+always-dark overlay.
 
 **Wiki page this feeds:** Design-System.md
 
