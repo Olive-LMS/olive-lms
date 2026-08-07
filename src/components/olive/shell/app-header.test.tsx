@@ -30,4 +30,14 @@ describe('AppHeader', () => {
     expect(await screen.findByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Profile' })).toBeInTheDocument()
   })
+
+  it('collapses the search field into a compact trigger below md', () => {
+    // The desktop field and the compact trigger must swap at the same
+    // breakpoint the rail and MobileNav do, or the header would show both
+    // (or neither) below 768px.
+    render(<AppHeader />)
+    expect(screen.getByRole('search').className).toMatch(/\bhidden\b/)
+    expect(screen.getByRole('search').className).toMatch(/\bmd:flex\b/)
+    expect(screen.getByRole('button', { name: 'Search' }).className).toMatch(/\bmd:hidden\b/)
+  })
 })
