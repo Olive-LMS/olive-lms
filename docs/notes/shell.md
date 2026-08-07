@@ -323,14 +323,22 @@ illusion intact and both are easy to break without any test noticing: first,
 any `overflow-hidden` on the `aside`, the `nav`, or a link clips the
 overhang invisibly, which is why the component's test suite scans every one
 of those elements for that class; second, the tab sits at `-z-10` to paint
-behind the icon and label, which only works as long as nothing between it
-and the page establishes its own stacking context, so the link and its
-ancestors carry no `transform`, `filter`, sub-1 `opacity`, `will-change`, or
-explicit `z-index` alongside `position`. The active icon's yellow
-(`--accent-yellow`) is only 1.66:1 against the card surface and is
-deliberately left that way, because it is one of four redundant signals for
-the active state rather than the sole one, so WCAG 1.4.11's non-text
-contrast threshold does not apply to it.
+behind the icon and label, and that depends on exactly which element forms
+the stacking context it resolves within. The `aside` is that element:
+`position: sticky` establishes a stacking context unconditionally, and the
+`aside`'s own `z-5` is what lets the whole rail, as one stacking unit, paint
+above the adjoining content canvas — which is what makes the overhang
+visible in the first place. Inside that one context, CSS's paint order still
+puts a negative z-index behind ordinary in-flow content, which is why the
+tab stays behind the icon and label rather than covering them. Giving the
+link, or anything between the link and the `aside`, its own `transform`,
+`filter`, sub-1 `opacity`, `will-change`, or an explicit `z-index` alongside
+`position` would open a second stacking context between the two elements
+this reasoning depends on, and needs to be checked against it rather than
+assumed harmless. The active icon's yellow (`--accent-yellow`) is only
+1.55:1 against the card surface and is deliberately left that way, because
+it is one of four redundant signals for the active state rather than the
+sole one, so WCAG 1.4.11's non-text contrast threshold does not apply to it.
 
 **Why it is this way:** The punched-tab treatment is the single most
 recognisable piece of this product's visual identity, and it depends on two
