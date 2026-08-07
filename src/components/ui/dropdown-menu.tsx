@@ -86,8 +86,14 @@ const DropdownMenuItem = React.forwardRef<
       'rounded-xl px-3 py-2 text-sm focus:bg-muted focus:text-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       'data-[inset]:pl-8',
+      // destructive/10 composited over --popover measured 4.28:1 in the
+      // light theme (#D32F2F text on rgb(251,234,234)) — under the 4.5:1 AA
+      // text needs; the dark theme cleared it at 4.69:1. destructive/5
+      // clears both: 4.64:1 light (composite rgb(253,245,245)), 4.98:1 dark
+      // (composite rgb(34,29,36)). See theme.contrast.test.ts's
+      // composited-surface assertions for this pairing.
       'data-[variant=destructive]:text-destructive',
-      'data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive',
+      'data-[variant=destructive]:focus:bg-destructive/5 data-[variant=destructive]:focus:text-destructive',
       '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
       '[&_svg:not([class*="text-"])]:text-muted-foreground',
       className,
