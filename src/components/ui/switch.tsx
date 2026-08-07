@@ -10,6 +10,7 @@ const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SwitchPrimitive.Root
     ref={ref}
+    data-slot="switch"
     className={cn(
       'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full',
       'border-2 border-transparent transition-colors',
@@ -20,6 +21,7 @@ const Switch = React.forwardRef<
     {...props}
   >
     <SwitchPrimitive.Thumb
+      data-slot="switch-thumb"
       className={cn(
         'pointer-events-none block h-5 w-5 rounded-full bg-card shadow-pop ring-0 transition-transform',
         'data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',
