@@ -1,0 +1,38 @@
+import { AppHeader } from './app-header'
+import { Fab } from './fab'
+import { MobileNav } from './mobile-nav'
+import { SidebarRail } from './sidebar-rail'
+import { Toaster } from '@/components/ui/sonner'
+import type { NavItem } from './nav-config'
+
+/**
+ * The application frame. It receives its navigation rather than choosing it,
+ * so it holds no notion of who is signed in — each route group supplies one of
+ * three configs from its own layout. Kept a server component so `children`
+ * stay server-rendered; the rail, header, compact bottom bar, FAB and Toaster
+ * are the client components it composes.
+ */
+export function AppShell({ nav, children }: { nav: readonly NavItem[]; children: React.ReactNode }) {
+  return (
+    <div className="relative grid min-h-screen grid-cols-1 grid-rows-[var(--header-h)_1fr] bg-card md:grid-cols-[var(--sidebar-w)_1fr]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-bold"
+      >
+        Skip to main content
+      </a>
+      <div className="hidden md:contents">
+        <SidebarRail nav={nav} />
+      </div>
+      <AppHeader />
+      <main id="main" role="main" className="relative col-start-1 min-w-0 md:col-start-2">
+        <div className="min-h-[calc(100vh-var(--header-h))] bg-muted px-5 py-6 pb-24 shadow-card md:rounded-tl-3xl md:px-9 md:py-7">
+          {children}
+        </div>
+      </main>
+      <MobileNav nav={nav} />
+      <Fab />
+      <Toaster />
+    </div>
+  )
+}
