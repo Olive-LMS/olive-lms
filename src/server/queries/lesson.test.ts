@@ -33,6 +33,19 @@ describe('getLesson', () => {
     expect(view).toBeNull()
   })
 
+  it('returns null for a learner with no enrollment in the course', async () => {
+    // `enrollments` in src/fixtures/catalog.ts is built only from
+    // CURRENT_USER_ID, so usr_carl has no enrollment row at all — yet every
+    // id below is real and coherent, and the unit is released. Without the
+    // enrollment gate this returns a full LessonView, including every lesson
+    // title in the unit by way of the stepper, for a learner the course
+    // screen one level up already refuses.
+    const view = await getLesson(
+      'usr_carl', 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
+    )
+    expect(view).toBeNull()
+  })
+
   it('returns null for a lesson inside a still-locked unit', async () => {
     // unit_psy101_8 releases after unit_psy101_7, which parity.test.ts pins
     // as 'available' (not complete) at REFERENCE_NOW — so unit 8 is locked,
@@ -89,6 +102,16 @@ describe('getLesson', () => {
     expect(view!.notes.map((n) => n.atSeconds)).toEqual([1, 75, 95, 127, 165, 195])
     expect(view!.notes[0]!.timeLabel).toBe('00:01')
     expect(view!.notes[1]!.timeLabel).toBe('01:15')
+  })
+
+  it("does not show another learner's note on the same lesson", async () => {
+    // note_carl_1 sits on this exact lesson at 42 seconds — a timestamp none
+    // of Donna's six uses — so a query filtering by lessonId alone surfaces
+    // it here, and the ordering assertion above sees it too.
+    const view = await getLesson(
+      CURRENT_USER_ID, 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
+    )
+    expect(view!.notes.map((n) => n.id)).not.toContain('note_carl_1')
   })
 
   it('carries course and unit context alongside the lesson', async () => {

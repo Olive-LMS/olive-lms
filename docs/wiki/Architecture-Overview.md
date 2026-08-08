@@ -174,9 +174,16 @@ Four properties they share, all of which matter once storage changes:
   assuming a fixture is already scoped to one. The fixtures are
   catalog-wide, and they deliberately carry rows belonging to other learners
   so that a query which forgot to filter would have something real to
-  wrongly return. `getCourseList` and `getCourseDetail` go further and gate
-  on an enrollment row, so a course that exists but that this learner is not
-  enrolled in resolves the same way an unknown id does.
+  wrongly return.
+- **Each gates on an enrollment row**, so a course that exists but that this
+  learner has no enrollment in is invisible at every depth of its URL, not
+  just at the top. `getDashboard` and `getCourseList` build only from the
+  courses the learner has a row for; `getCourseDetail` and `getLesson`, which
+  resolve a course id out of the URL, return `null` when there is none — the
+  same answer they give an id that names nothing at all. A gate on the course
+  screen alone would not be one: the lesson URL underneath it is guessable
+  from ids the course screen never has to show, and the lesson view carries
+  every lesson title in its unit.
 - **Each takes `now` explicitly** rather than reading a clock.
 - **The two that resolve a dynamic URL segment return `null`** rather than a
   partial view, and their routes call `notFound()`.
@@ -189,6 +196,13 @@ only the lesson id would happily render a real lesson underneath whatever
 course and unit a stale or hand-edited URL named. That page looks internally
 consistent and is entirely wrong. It also refuses a unit whose release has
 not opened, which is the only reason it needs `now` at all.
+
+Those coherence checks are not access control, and it is worth being precise
+about the difference, because a route with several segments makes them easy
+to confuse. They establish that the three ids agree with one another; the
+enrollment gate establishes that this learner may read them. A route that
+had only the first kind would still be wrong for every learner who is not
+enrolled — every id they named would be real and every check would pass.
 
 ## Where a real database lands
 
