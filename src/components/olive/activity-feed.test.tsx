@@ -29,10 +29,24 @@ const items: ActivityRowView[] = [
 
 describe('ActivityFeed', () => {
   it('renders every row at full strength', () => {
-    render(<ActivityFeed items={items} />)
-    for (const row of screen.getAllByRole('listitem')) {
-      expect(row.className).not.toMatch(/opacity-/)
-      expect(row.querySelector('[class*="opacity-"]')).toBeNull()
+    // Scoped to each row's own subtree, this would miss opacity placed on an
+    // ancestor — the <ul>, or the outer wrapping <div> — which fades every
+    // row's text just as effectively as fading each row individually, and is
+    // arguably the more natural way to reach for "fade the list". So this
+    // walks the whole rendered tree from the container root down, including
+    // the root itself, rather than scoping to each `listitem`.
+    //
+    // `getAttribute('class')` rather than `.className`: for an SVG element
+    // (the chevron icon here) `.className` is an `SVGAnimatedString`, and
+    // `.toString()` on that yields the literal text "[object
+    // SVGAnimatedString]", not the class list — confirmed empirically in
+    // this project's jsdom environment. `getAttribute('class')` returns the
+    // actual attribute string for both SVG and HTML elements alike, so the
+    // icon is covered along with everything else.
+    const { container } = render(<ActivityFeed items={items} />)
+    const everyElement = [container, ...Array.from(container.querySelectorAll('*'))]
+    for (const el of everyElement) {
+      expect(el.getAttribute('class') ?? '').not.toMatch(/(?:^|[\s:])opacity-/)
     }
   })
 
