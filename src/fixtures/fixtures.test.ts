@@ -17,7 +17,7 @@ function keysIn(source: string): string[] {
   const stripped = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/.*$/gm, '$1')
-  return [...stripped.matchAll(/(?:^|[{,\s])(['"]?)([A-Za-z_$][\w$]*)\1\s*:/g)].map((m) => m[2])
+  return [...stripped.matchAll(/(?:(?:^|[{,\s])(['"]?)([A-Za-z_$][\w$]*)\1|\[['"]?([A-Za-z_$][\w$]*)['"]?\])\s*:/g)].map((m) => m[2] || m[3])
 }
 
 function bannedKeysIn(source: string): string[] {
@@ -47,6 +47,10 @@ describe('the key scanner', () => {
 
   it('does not mistake a URL for a comment', () => {
     expect(bannedKeysIn('const u = "http://x"\nconst o = { progress: 1 }')).toEqual(['progress'])
+  })
+
+  it('finds a key written in bracket notation', () => {
+    expect(bannedKeysIn("{ ['progress']: 70 }")).toEqual(['progress'])
   })
 })
 
