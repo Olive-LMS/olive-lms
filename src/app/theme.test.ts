@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 
 const css = readFileSync(resolve(process.cwd(), 'src/app/theme.css'), 'utf8')
 const globals = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf8')
@@ -9,6 +9,21 @@ const globals = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf
 function token(selector: string, name: string): string | undefined {
   const block = css.split(selector)[1]?.split('}')[0] ?? ''
   return block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim()
+}
+
+/** Every property declared in a given selector block, in source order. */
+function tokenNames(selector: string): string[] {
+  const block = css.split(selector)[1]?.split('}')[0] ?? ''
+  return [...block.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!)
+}
+
+/** Every component source file under `src/`, tests excluded — they paint nothing. */
+function componentSources(dir = resolve(process.cwd(), 'src')): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return componentSources(path)
+    return entry.name.endsWith('.tsx') && !entry.name.endsWith('.test.tsx') ? [path] : []
+  })
 }
 
 describe('Olive design tokens', () => {
@@ -78,6 +93,45 @@ describe('Olive design tokens', () => {
     const pixels = ladder.map((step) => base + (offsets.get(step) ?? 0))
     expect(pixels).toEqual([...pixels].sort((a, b) => a - b))
     expect(new Set(pixels).size, 'two steps of the radius ladder collide').toBe(pixels.length)
+  })
+
+  it('gives every shadow a dark value', () => {
+    // A shadow is depth against a surface, and every surface in this app
+    // moves between themes, so a shadow tuned for one and left undeclared in
+    // the other paints the wrong thing on half the screens. `--shadow-strip`
+    // was exactly that for a while, and it was invisible because it was not
+    // a token at all — it lived as a literal in the component, where a scan
+    // of theme.css could not see it. A shadow that genuinely should not move
+    // needs naming as an exemption here, the same way `Toaster` is named in
+    // the data-slot guard, rather than quietly omitting a `.dark` line.
+    const light = tokenNames(':root {').filter((name) => name.startsWith('--shadow-'))
+    const dark = new Set(tokenNames('.dark {'))
+    expect(light.length).toBeGreaterThan(0)
+    for (const name of light) {
+      expect(dark.has(name), `${name} has no .dark value`).toBe(true)
+    }
+  })
+
+  it('keeps every colour a component paints in theme.css, whatever utility carries it', () => {
+    // The narrower version of this check was a grep for `bg-[#`, `text-[#`
+    // and `border-[#` — run by hand, and it did catch a real defect (the
+    // video frame's background and gradient, written as literals). It could
+    // not have caught the next one: the continue strip's drop shadow was an
+    // `rgba()` inside `shadow-[…]`, which is neither a hex nor any of those
+    // three prefixes. What both have in common is the shape, not the prefix
+    // — a colour written inside a Tailwind arbitrary value — so that is what
+    // is matched here, across every utility. Arbitrary values themselves stay
+    // legal: `rounded-[14px]`, `bg-[image:var(--video-frame-wash)]` and
+    // `shadow-[0_0_0_1px_var(--border)]` all resolve through a token or carry
+    // no colour at all, and none of them is what this is looking for.
+    const offenders: string[] = []
+    for (const file of componentSources()) {
+      const source = readFileSync(file, 'utf8')
+      for (const [match] of source.matchAll(/[\w.-]+-\[[^\]]*(?:#[0-9a-fA-F]{3,8}|rgba?\()[^\]]*\]/g)) {
+        offenders.push(`${relative(process.cwd(), file)}: ${match}`)
+      }
+    }
+    expect(offenders, 'a colour literal in a class belongs in theme.css as a token').toEqual([])
   })
 
   it('separates text-bearing tokens from their raw decorative counterparts', () => {
