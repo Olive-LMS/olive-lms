@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
+import { courses, enrollments, terms } from './catalog'
+import { lessons, transcriptCues, units } from './content'
 
 /**
  * Keys whose values the UI computes. A fixture carrying one has stored an
@@ -136,5 +138,62 @@ describe('fixtures store facts', () => {
   it.each(fixtureFiles)('%s stores no derived value', (file) => {
     const found = scanFixtureFile(file, readFileSync(`${FIXTURE_DIR}/${file}`, 'utf8'))
     expect(found, `${file} carries derived keys: ${found.join(', ')}`).toEqual([])
+  })
+})
+
+describe('catalog and content', () => {
+  it('carries the six courses the design shows', () => {
+    expect(courses.map((c) => c.code)).toEqual([
+      'PSY101', 'SOC101', 'MAT201', 'PHY101', 'PHI102', 'POL101',
+    ])
+  })
+
+  it('puts every course in a term that exists', () => {
+    const termIds = new Set(terms.map((t) => t.id))
+    for (const c of courses) expect(termIds, c.code).toContain(c.termId)
+  })
+
+  it('enrolls the learner in every course', () => {
+    const mine = enrollments.filter((e) => e.userId === 'usr_donna').map((e) => e.courseId)
+    expect(new Set(mine)).toEqual(new Set(courses.map((c) => c.id)))
+  })
+
+  it('puts every unit in a course that exists', () => {
+    const courseIds = new Set(courses.map((c) => c.id))
+    for (const u of units) expect(courseIds, u.id).toContain(u.courseId)
+  })
+
+  it('puts every lesson in a unit that exists', () => {
+    const unitIds = new Set(units.map((u) => u.id))
+    for (const l of lessons) expect(unitIds, l.id).toContain(l.unitId)
+  })
+
+  it('numbers units from one, without gaps, within each course', () => {
+    for (const c of courses) {
+      const ordinals = units.filter((u) => u.courseId === c.id).map((u) => u.ordinal).sort((a, b) => a - b)
+      expect(ordinals, c.code).toEqual(ordinals.map((_, i) => i + 1))
+    }
+  })
+
+  it('points every afterUnit rule at a unit in the same course', () => {
+    const byId = new Map(units.map((u) => [u.id, u]))
+    for (const u of units) {
+      if (u.release.kind !== 'afterUnit') continue
+      const target = byId.get(u.release.unitId)
+      expect(target, `${u.id} releases after a unit that does not exist`).toBeDefined()
+      expect(target!.courseId, `${u.id} releases after a unit in another course`).toBe(u.courseId)
+    }
+  })
+
+  it.each([
+    ['crs_psy101', 20], ['crs_soc101', 20], ['crs_mat201', 25],
+    ['crs_phy101', 25], ['crs_phi102', 4], ['crs_pol101', 4],
+  ])('gives %s exactly %i lessons', (courseId, count) => {
+    const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
+    expect(lessons.filter((l) => unitIds.includes(l.unitId))).toHaveLength(count)
+  })
+
+  it('gives the lesson on screen a transcript', () => {
+    expect(transcriptCues.filter((c) => c.lessonId === 'lsn_psy101_6_2').length).toBeGreaterThan(2)
   })
 })
