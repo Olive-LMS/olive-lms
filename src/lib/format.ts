@@ -18,6 +18,22 @@ export function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${paddedMinutes}:${paddedSeconds}` : `${minutes}:${paddedSeconds}`
 }
 
+/**
+ * A timestamp as it appears beside a transcript line or a note: `00:12`.
+ *
+ * Zero-padded below an hour, unlike the player clock — a transcript is a
+ * column of aligned timestamps and the ragged edge reads as a defect.
+ */
+export function formatCueTime(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const paddedMinutes = String(minutes).padStart(2, '0')
+  const paddedSeconds = String(secs).padStart(2, '0')
+  return hours > 0 ? `${hours}:${paddedMinutes}:${paddedSeconds}` : `${paddedMinutes}:${paddedSeconds}`
+}
+
 /** A duration as prose: `40 min`, `1 hr`, `1 hr 30 mins`. */
 export function formatDurationLabel(seconds: number): string {
   const totalMinutes = Math.round(Math.max(0, seconds) / 60)
