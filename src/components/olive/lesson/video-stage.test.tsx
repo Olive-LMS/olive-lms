@@ -62,10 +62,25 @@ describe('VideoStage', () => {
    * and the transport bar's own — that both do the same thing. Only one may
    * be in the accessibility tree, or a screen reader user hears "Play" named
    * twice for a single action with no way to tell them apart.
+   *
+   * The accessible-name count below is worth keeping, but it cannot carry
+   * this alone: the centre button has no `aria-label` and its icon is
+   * `aria-hidden`, so it has no accessible name to begin with — the query
+   * only ever finds the bar's own button, whether or not the centre one is
+   * actually hidden from assistive tech. `getByTestId` locates the centre
+   * control structurally instead, so the attributes that do the real work
+   * (`aria-hidden`, `tabIndex={-1}`) are asserted directly.
    */
   it('keeps only one play control in the accessibility tree', () => {
     render(<VideoStage {...props} onPlay={vi.fn()} onPause={vi.fn()} onSeek={vi.fn()} />)
     expect(screen.getAllByRole('button', { name: 'Play' })).toHaveLength(1)
+  })
+
+  it('hides the centre play control from assistive tech and the tab order', () => {
+    render(<VideoStage {...props} onPlay={vi.fn()} onPause={vi.fn()} onSeek={vi.fn()} />)
+    const centrePlay = screen.getByTestId('video-stage-centre-play')
+    expect(centrePlay).toHaveAttribute('aria-hidden', 'true')
+    expect(centrePlay.tabIndex).toBe(-1)
   })
 
   it('carries min, max and current value on the slider', () => {

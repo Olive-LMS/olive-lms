@@ -118,11 +118,8 @@ export function VideoStage({
 
   return (
     <div role="region" aria-label={title} className="mt-4 rounded-lg bg-card p-3.5 shadow-card-lg">
-      <div className="relative grid h-[360px] place-items-center overflow-hidden rounded-md bg-[#1C1C28] text-white">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(81,182,136,0.25),transparent_50%),radial-gradient(circle_at_80%_70%,rgba(62,123,250,0.22),transparent_55%),linear-gradient(180deg,#1C1C28,#2A2A3D)]"
-        />
+      <div className="relative grid h-[360px] place-items-center overflow-hidden rounded-md bg-video-frame text-white">
+        <div aria-hidden="true" className="absolute inset-0 bg-[image:var(--video-frame-wash)]" />
 
         {/* The centre play control is a visual duplicate of the transport
             bar's own play/pause button below — same action, same result.
@@ -133,6 +130,7 @@ export function VideoStage({
             screen-reader users actually reach. */}
         <button
           type="button"
+          data-testid="video-stage-centre-play"
           aria-hidden="true"
           tabIndex={-1}
           onClick={toggle}
