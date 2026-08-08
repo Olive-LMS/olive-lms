@@ -1,0 +1,48 @@
+import Link from 'next/link'
+import { Icon } from '@/components/olive/icon'
+import { cn } from '@/lib/utils'
+import type { ActivityRowView } from '@/server/queries/dashboard'
+
+export function ActivityFeed({
+  items,
+  className,
+}: {
+  items: readonly ActivityRowView[]
+  className?: string
+}) {
+  return (
+    <div className={cn('relative', className)}>
+      <ul role="list" className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={item.href}
+              className={cn(
+                'grid grid-cols-[56px_1fr_20px] items-start gap-2.5 rounded-sm bg-card px-3.5 py-2.5',
+                'shadow-[0_0_0_1px_var(--border)] transition-transform hover:-translate-y-px',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              )}
+            >
+              <span className="text-[10px] font-semibold leading-tight tracking-wide text-muted-foreground-subtle">
+                {item.agoLabel}
+              </span>
+              <span className="text-xs font-medium leading-relaxed text-foreground">{item.body}</span>
+              <Icon name="caret-right" size={12} className="text-accent-blue" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {/*
+        The design fades its last two rows to suggest more below. Fading text
+        is the problem: --foreground at .45 opacity measures 2.84:1 and at .25
+        measures 1.70:1, against AA's 4.5:1. The gradient lives under the list
+        instead, so it never overlaps a glyph.
+      */}
+      <div
+        data-fade
+        aria-hidden="true"
+        className="pointer-events-none h-6 bg-linear-to-b from-transparent to-card"
+      />
+    </div>
+  )
+}
