@@ -53,4 +53,10 @@ describe('remainingSeconds', () => {
     ]
     expect(remainingSeconds(lessons, progress)).toBe(110)
   })
+
+  it('does not let an overrun position push the total negative', () => {
+    const lessons = [lesson('a', 100)]
+    const progress = [partway('a', 150)]
+    expect(remainingSeconds(lessons, progress)).toBe(0)
+  })
 })
