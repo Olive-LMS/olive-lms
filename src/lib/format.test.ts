@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { REFERENCE_NOW } from '@/fixtures/now'
+import { formatClock, formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from './format'
+
+describe('formatClock', () => {
+  it('formats a duration past an hour as h:mm:ss', () => {
+    expect(formatClock(4680)).toBe('1:18:00')
+  })
+
+  it('formats a duration under an hour as m:ss', () => {
+    expect(formatClock(1260)).toBe('21:00')
+  })
+})
+
+describe('formatDurationLabel', () => {
+  it('formats a minutes-only duration as "N min"', () => {
+    expect(formatDurationLabel(2400)).toBe('40 min')
+  })
+
+  it('drops the minutes when the duration is an exact number of hours', () => {
+    expect(formatDurationLabel(3600)).toBe('1 hr')
+  })
+
+  it('rounds to the nearest minute before splitting into hours and minutes', () => {
+    // 5382s is 89.7 minutes, which rounds to 90 — 1hr 30, not 1hr 29.
+    expect(formatDurationLabel(5382)).toBe('1 hr 30 mins')
+  })
+})
+
+describe('formatRelative', () => {
+  it('reads "Just now" under a minute old', () => {
+    expect(formatRelative('2026-05-20T09:59:30.000Z', REFERENCE_NOW)).toBe('Just now')
+  })
+
+  it('counts minutes under an hour old', () => {
+    expect(formatRelative('2026-05-20T09:55:00.000Z', REFERENCE_NOW)).toBe('5 mins ago')
+  })
+
+  it('counts hours under a day old', () => {
+    expect(formatRelative('2026-05-20T08:00:00.000Z', REFERENCE_NOW)).toBe('2 hours ago')
+  })
+
+  it('reads "Yesterday" for the previous calendar day', () => {
+    expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
+  })
+
+  it('counts days for anything older than yesterday', () => {
+    expect(formatRelative('2026-05-17T10:00:00.000Z', REFERENCE_NOW)).toBe('3 days ago')
+  })
+
+  it('reads "Yesterday" the same in any timezone', () => {
+    // The calendar-day comparison is the part local getters would corrupt —
+    // this instant is less than 24 hours from REFERENCE_NOW by a wide margin,
+    // so only a getUTC*-based day comparison, not an hour count, gets here.
+    const original = process.env.TZ
+    process.env.TZ = 'Pacific/Kiritimati'
+    expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
+    process.env.TZ = original
+  })
+})
+
+describe('formatEventTime', () => {
+  it('formats an evening UTC time with the day and abbreviated month', () => {
+    expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
+  })
+
+  it('formats the same in any timezone', () => {
+    const original = process.env.TZ
+    process.env.TZ = 'Pacific/Kiritimati'
+    expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
+    process.env.TZ = original
+  })
+})
+
+describe('formatWeekLabel', () => {
+  it('labels the term week REFERENCE_NOW falls in', () => {
+    expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
+  })
+
+  it('labels the same week in any timezone', () => {
+    const original = process.env.TZ
+    process.env.TZ = 'Pacific/Kiritimati'
+    expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
+    process.env.TZ = original
+  })
+})
