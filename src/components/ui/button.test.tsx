@@ -52,7 +52,11 @@ describe('Button', () => {
   it('renders as a child element when asChild is set', () => {
     render(
       <Button asChild>
-        <a href="/courses">Courses</a>
+        {/* A plain anchor, not `next/link` — this is testing `asChild`'s
+            forwarding, not navigation, and `/courses/[course]` existing as a
+            real route now makes `@next/next/no-html-link-for-pages` treat
+            any `/courses/...` href as one to flag, including this fixture's. */}
+        <a href="/example">Courses</a>
       </Button>,
     )
     expect(screen.getByRole('link', { name: 'Courses' })).toHaveClass('rounded-full')

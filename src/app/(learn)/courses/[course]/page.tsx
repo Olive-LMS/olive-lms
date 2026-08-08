@@ -1,0 +1,129 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Breadcrumbs } from '@/components/olive/breadcrumbs'
+import { ActivityFeed } from '@/components/olive/activity-feed'
+import { CourseJourney } from '@/components/olive/course/course-journey'
+import { RightRailCard } from '@/components/olive/course/right-rail-card'
+import { Badge } from '@/components/ui/badge'
+import { REFERENCE_NOW } from '@/fixtures/now'
+import { CURRENT_USER_ID } from '@/fixtures/users'
+import { getCourseDetail } from '@/server/queries/course-detail'
+
+/**
+ * The four course sections the design tabs between. None of the four are
+ * built as ARIA tabs (`role="tablist"`/`role="tab"`): "Grade book" is a page
+ * navigation, not a panel switch — it leaves this screen for `/grades` — and
+ * a tab whose activation navigates away rather than swapping a panel in
+ * place is not what the tab pattern is for, regardless of whether the other
+ * three have anywhere to go. "Syllabus" and "Resources" have no screen built
+ * yet, the same "present but wired to nothing" placeholder `dashboard/
+ * page.tsx`'s own Filters button already uses, rather than leaving the row
+ * three items short of the design. "Overview" is marked current rather than
+ * linked: it names the page already on screen, so it renders the same way
+ * the last, non-linked crumb in `Breadcrumbs` does.
+ */
+const COURSE_TABS = [
+  { label: 'Overview', href: undefined },
+  { label: 'Syllabus', href: undefined },
+  { label: 'Grade book', href: '/grades' },
+  { label: 'Resources', href: undefined },
+] as const
+
+const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
+
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ course: string }>
+}) {
+  const { course } = await params
+  const view = await getCourseDetail(CURRENT_USER_ID, course, REFERENCE_NOW)
+  if (!view) notFound()
+
+  return (
+    <>
+      <Breadcrumbs
+        className="mb-3"
+        items={[{ label: 'My course list', href: '/courses' }, { label: view.name }]}
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{view.name}</h1>
+        <Badge variant="grey">{view.code}</Badge>
+      </div>
+
+      <nav
+        aria-label="Course sections"
+        className="mb-5 inline-flex w-max items-center gap-1 rounded-full bg-muted p-1"
+      >
+        {COURSE_TABS.map((tab) =>
+          tab.href ? (
+            <Link key={tab.label} href={tab.href} className={`${TAB_CLASS} text-muted-foreground-subtle`}>
+              {tab.label}
+            </Link>
+          ) : (
+            <span
+              key={tab.label}
+              aria-current={tab.label === 'Overview' ? 'page' : undefined}
+              className={`${TAB_CLASS} ${
+                tab.label === 'Overview'
+                  ? 'bg-card text-foreground shadow-pop'
+                  : 'text-muted-foreground-subtle'
+              }`}
+            >
+              {tab.label}
+            </span>
+          ),
+        )}
+      </nav>
+
+      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)]">
+        {/* `.journey-card`'s radius is `var(--r-xl)` in the design's own
+            token scale (20px) — this app's re-derived ladder names that
+            same 20px `rounded-lg`, not `rounded-xl` (24px, one step past
+            it). Padding is 24px top, 28px left/right, 28px bottom, not
+            uniform. */}
+        <div className="rounded-lg bg-card px-7 pt-6 pb-7 shadow-card-lg">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold text-foreground">Course journey</h2>
+            <span className="text-[11px] font-semibold text-muted-foreground-subtle">
+              {view.progress}% complete
+              {view.grade && (
+                <>
+                  {' '}
+                  · Grade <b className="text-foreground">{view.grade.letter}</b>
+                </>
+              )}
+            </span>
+          </div>
+          <CourseJourney units={view.units} courseId={view.id} />
+        </div>
+
+        <div>
+          <RightRailCard title="Teamwork">
+            <ul role="list" className="flex flex-col gap-1.5">
+              {view.teamwork.map((item) => (
+                // `.rr-item`'s radius is a literal 12px, not a --r-* token —
+                // this app's ladder names that `rounded-sm`, not `rounded-lg`
+                // (20px).
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2.5 rounded-sm bg-muted px-3 py-2.5"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-foreground">{item.body}</span>
+                    <span className="block text-[10px] text-muted-foreground-subtle">{item.agoLabel}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </RightRailCard>
+
+          <RightRailCard title="Course updates">
+            <ActivityFeed items={view.updates} />
+          </RightRailCard>
+        </div>
+      </div>
+    </>
+  )
+}

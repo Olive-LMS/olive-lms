@@ -1,8 +1,71 @@
-export default function CoursesPage() {
+import { CourseListRow } from '@/components/olive/course/course-list-row'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { REFERENCE_NOW } from '@/fixtures/now'
+import { CURRENT_USER_ID } from '@/fixtures/users'
+import { getCourseList } from '@/server/queries/course-list'
+
+/**
+ * Every course the learner is enrolled in, one expandable row apiece.
+ *
+ * Filtering is real, not a placeholder: each `TabsTrigger` names a course
+ * code and each course renders inside the matching `TabsContent`, so Radix's
+ * own (uncontrolled) tab state does the filtering — nothing here reaches for
+ * `useState` of its own, which is what lets this stay a server component
+ * that awaits `getCourseList` directly rather than a client component that
+ * re-fetches or receives the view as a prop. The header count is the total
+ * enrolled count, not the filtered one: `TabsContent` renders in an isolated
+ * subtree Radix mounts and unmounts on selection, and the count sits outside
+ * that subtree entirely, so it has no way to see which tab is active without
+ * its own client state — which would cost turning this whole page into a
+ * client component to save a number that reads the same at the page's own
+ * default, "All courses".
+ *
+ * `<h2 className="sr-only">` exists only so the heading order stays valid:
+ * `AccordionHeader` (inside `CourseListRow`, by way of `src/components/ui/
+ * accordion.tsx`) renders an actual `<h3>` around every trigger, unconditionally
+ * — Radix's own implementation, not a prop this page or `CourseListRow` can
+ * turn off. Left with nothing between it and this page's one `<h1>`, that h3
+ * would jump two levels and fail axe's heading-order rule the same way an
+ * unset `CardTitle` level would on the weekly dashboard. The label is real
+ * heading text, just not text this design shows — sighted users already see
+ * "My course list" and the filter row right above the same rows.
+ */
+export default async function CoursesPage() {
+  const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+  const courseCount = view.courses.length
+
   return (
     <>
-      <h1 className="text-[22px] font-extrabold tracking-tight">Courses</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Courses you are enrolled in.</p>
+      <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">My course list</h1>
+        <span className="text-xs font-semibold text-muted-foreground-subtle">
+          {courseCount} course{courseCount === 1 ? '' : 's'} · {view.termName}
+        </span>
+      </div>
+
+      <Tabs defaultValue="all">
+        <TabsList aria-label="Filter by course code" className="mb-5 flex-wrap">
+          <TabsTrigger value="all">All courses</TabsTrigger>
+          {view.courses.map((course) => (
+            <TabsTrigger key={course.id} value={course.id}>
+              {course.code}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <h2 className="sr-only">Enrolled courses</h2>
+
+        <TabsContent value="all" className="mt-0 flex flex-col gap-2">
+          {view.courses.map((course) => (
+            <CourseListRow key={course.id} course={course} />
+          ))}
+        </TabsContent>
+        {view.courses.map((course) => (
+          <TabsContent key={course.id} value={course.id} className="mt-0 flex flex-col gap-2">
+            <CourseListRow course={course} />
+          </TabsContent>
+        ))}
+      </Tabs>
     </>
   )
 }
