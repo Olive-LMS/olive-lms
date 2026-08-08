@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { Icon, type IconName } from '@/components/olive/icon'
+import { Icon } from '@/components/olive/icon'
+import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
@@ -12,18 +13,24 @@ const STATUS_LABEL: Record<DashboardLesson['status'], string> = {
 }
 
 /**
- * A lesson kind has no fixed icon or colour in the source design — the
- * mock data assigns `icon`/`color` per lesson by hand, not by `kind`, so
- * there is nothing there to reproduce exactly. This mapping reuses the
- * already contrast-audited pill fills (`pill-blue`, `pill-yellow`,
- * `primary`, `destructive`) rather than inventing new colours, so every
- * combination is guaranteed AA before this file exists.
+ * The disc behind a lesson kind's glyph. A lesson kind has no fixed colour in
+ * the source design — the mock data assigns `icon`/`color` per lesson by
+ * hand, not by `kind`, so there is nothing there to reproduce exactly. This
+ * mapping reuses the already contrast-audited pill fills (`pill-blue`,
+ * `pill-yellow`, `primary`, `destructive`) rather than inventing new colours,
+ * so every combination is guaranteed AA before this file exists.
+ *
+ * The glyph itself is not here. It comes from `LESSON_KIND_ICON`, which the
+ * lesson screen's stepper reads too — this card and that stepper each held
+ * their own map once, disagreed about `reading` and `quiz`, and showed a
+ * learner two glyphs for one kind across two screens. The fill stays local
+ * because only this card paints one.
  */
-const KIND_STYLE: Record<DashboardLesson['kind'], { icon: IconName; className: string }> = {
-  video: { icon: 'video', className: 'bg-pill-blue text-pill-blue-foreground' },
-  reading: { icon: 'doc', className: 'bg-pill-yellow text-pill-yellow-foreground' },
-  practice: { icon: 'puzzle', className: 'bg-primary text-primary-foreground' },
-  quiz: { icon: 'list', className: 'bg-destructive text-destructive-foreground' },
+const KIND_FILL: Record<DashboardLesson['kind'], string> = {
+  video: 'bg-pill-blue text-pill-blue-foreground',
+  reading: 'bg-pill-yellow text-pill-yellow-foreground',
+  practice: 'bg-primary text-primary-foreground',
+  quiz: 'bg-destructive text-destructive-foreground',
 }
 
 /**
@@ -74,7 +81,6 @@ export function LessonCard({
     )
   }
 
-  const kind = KIND_STYLE[lesson.kind]
   const showStatus = lesson.status === 'in-progress' || lesson.status === 'available'
 
   return (
@@ -99,8 +105,10 @@ export function LessonCard({
               {STATUS_LABEL[lesson.status]}
             </span>
           )}
-          <span className={cn('grid size-6 shrink-0 place-items-center rounded-full', kind.className)}>
-            <Icon name={kind.icon} size={12} aria-hidden />
+          <span
+            className={cn('grid size-6 shrink-0 place-items-center rounded-full', KIND_FILL[lesson.kind])}
+          >
+            <Icon name={LESSON_KIND_ICON[lesson.kind]} size={12} aria-hidden />
           </span>
         </div>
       </div>

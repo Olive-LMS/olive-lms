@@ -45,9 +45,9 @@ its query, and everything else on the page arrives in that one return value.
 Presentation components go one step further: their props are *types* from the
 query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`), and
 no component reads fixture data. The only fixture import anywhere under
-`src/components/` is a type — `lesson-progress-stepper.tsx` takes
-`LessonKind` from `@/fixtures/types` — which carries no rows and disappears
-at compile time.
+`src/components/` is a type — `lesson-kind-icon.ts` takes `LessonKind` from
+`@/fixtures/types`, to key a map by it — which carries no rows and
+disappears at compile time.
 
 Two things follow from that, and both are the reason for the rule:
 

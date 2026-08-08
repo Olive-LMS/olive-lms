@@ -1,17 +1,9 @@
 import { Fragment } from 'react'
-import { Icon, type IconName } from '@/components/olive/icon'
+import { Icon } from '@/components/olive/icon'
+import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { formatDurationLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { LessonKind } from '@/fixtures/types'
 import type { StepperStep } from '@/server/queries/lesson'
-
-/** Every lesson kind this unit can contain maps to exactly one icon. */
-const KIND_ICON: Record<LessonKind, IconName> = {
-  video: 'video',
-  reading: 'book',
-  practice: 'puzzle',
-  quiz: 'edit',
-}
 
 /**
  * Every step is preceded by a rail, including the first — the design draws
@@ -83,7 +75,7 @@ export function LessonProgressStepper({
               aria-label={`${step.label}, ${step.status}`}
               className={cn('relative grid size-6 shrink-0 place-items-center', STEP_TONE[step.status])}
             >
-              <Icon name={KIND_ICON[step.kind]} size={16} aria-hidden />
+              <Icon name={LESSON_KIND_ICON[step.kind]} size={16} aria-hidden />
               {step.status === 'current' && (
                 <span aria-hidden="true" className="absolute -bottom-2 size-[5px] rounded-full bg-olive" />
               )}

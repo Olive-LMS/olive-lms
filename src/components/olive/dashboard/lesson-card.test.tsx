@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { Icon } from '@/components/olive/icon'
+import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { LessonCard } from './lesson-card'
 import type { DashboardLesson } from '@/server/queries/dashboard'
 
@@ -37,6 +39,29 @@ describe('LessonCard', () => {
     expect(
       screen.getByRole('link', { name: /Lesson 2.*Introduction to Psychology.*In progress/i }),
     ).toBeInTheDocument()
+  })
+
+  it('draws each kind the glyph the lesson screen draws for it', () => {
+    // The card and the lesson screen's stepper held separate maps once and
+    // disagreed on `reading` and `quiz`, so the same lesson wore one glyph on
+    // the dashboard and another on the screen it linked to. They read one map
+    // now; this asserts the card actually goes through it, since a component
+    // that quietly reintroduced its own would still render *an* icon and pass
+    // every other test here. A lucide icon carries no name in its markup, so
+    // the check renders the mapped icon standalone with the card's own props
+    // and compares — the same technique lesson-progress-stepper.test.tsx uses
+    // from the other side.
+    for (const kind of ['video', 'reading', 'practice', 'quiz'] as const) {
+      const card = render(<LessonCard lesson={{ ...lesson, kind }} />)
+      // The kind's glyph is the one inside the coloured disc. The card draws
+      // three other icons — a status marker, a flag, a clock — so a query for
+      // the first `svg` on the card would compare the wrong one.
+      const disc = card.container.querySelector('[class~="grid"][class~="rounded-full"] svg')
+      const reference = render(<Icon name={LESSON_KIND_ICON[kind]} size={12} aria-hidden />)
+      expect(disc?.outerHTML, kind).toBe(reference.container.querySelector('svg')?.outerHTML)
+      card.unmount()
+      reference.unmount()
+    }
   })
 
   it('recedes with surface rather than transparency', () => {
