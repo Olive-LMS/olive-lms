@@ -108,7 +108,43 @@ test.describe('the course journey screens', () => {
     await page.goto('/dashboard')
     const strip = page.getByRole('region', { name: 'Continue learning' })
     await expect(strip).toBeVisible()
+    // This `.click()` is load-bearing beyond the dismissal it asserts. `Fab`
+    // and this strip are both right-anchored at offsets that do not change
+    // with the viewport, so the quick-add button overlaps the strip's trailing
+    // edge at every width; the strip pads its content clear of it, and if that
+    // padding is ever removed Playwright's actionability check fails right
+    // here with the FAB reported as intercepting pointer events. Replacing
+    // this with `{ force: true }` — or with a non-pointer dismissal — would
+    // remove that guard without any assertion changing.
     await strip.getByRole('button', { name: 'Dismiss' }).click()
     await expect(strip).toHaveCount(0)
+  })
+
+  test('the continue strip leaves the end of the page reachable at 375', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/dashboard')
+    await expect(page.getByRole('region', { name: 'Continue learning' })).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+
+    // Being in the DOM, visible, and in the accessibility tree says nothing
+    // about whether a control can actually be clicked — a fixed bar paints
+    // over whatever it covers without any of those changing. Only hit-testing
+    // sees it. Below `md` the strip sits 80px up to clear `MobileNav` and
+    // stands about 70px tall, which is more than the canvas's own bottom
+    // padding reserves, so the strip renders a spacer in normal flow to buy
+    // that clearance back. Without it, this page's last link ends up
+    // underneath the strip: `elementFromPoint` at its own centre returns the
+    // strip rather than the link.
+    const blockedBy = await page.evaluate(() => {
+      const link = [...document.querySelectorAll('main a')].find(
+        (a) => a.textContent?.trim() === 'More activity',
+      )
+      if (!link) return 'no "More activity" link on the page'
+      const box = link.getBoundingClientRect()
+      const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      if (at === link || link.contains(at)) return null
+      return at?.closest('[aria-label]')?.getAttribute('aria-label') ?? at?.tagName ?? 'something'
+    })
+    expect(blockedBy).toBeNull()
   })
 })
