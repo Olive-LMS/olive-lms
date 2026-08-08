@@ -10,14 +10,17 @@ import { CURRENT_USER_ID } from '@/fixtures/users'
 import { getCourseDetail } from '@/server/queries/course-detail'
 
 /**
- * The four course sections the design tabs between. Only "Grade book" goes
- * anywhere real — it is this course's own slice of the grades screen, which
- * exists. "Syllabus" and "Resources" have no screen built yet, the same
- * "present but wired to nothing" placeholder `dashboard/page.tsx`'s own
- * Filters button already uses, rather than leaving the row three items short
- * of the design. "Overview" is marked current rather than linked: it names
- * the page already on screen, so it renders the same way the last,
- * non-linked crumb in `Breadcrumbs` does.
+ * The four course sections the design tabs between. None of the four are
+ * built as ARIA tabs (`role="tablist"`/`role="tab"`): "Grade book" is a page
+ * navigation, not a panel switch — it leaves this screen for `/grades` — and
+ * a tab whose activation navigates away rather than swapping a panel in
+ * place is not what the tab pattern is for, regardless of whether the other
+ * three have anywhere to go. "Syllabus" and "Resources" have no screen built
+ * yet, the same "present but wired to nothing" placeholder `dashboard/
+ * page.tsx`'s own Filters button already uses, rather than leaving the row
+ * three items short of the design. "Overview" is marked current rather than
+ * linked: it names the page already on screen, so it renders the same way
+ * the last, non-linked crumb in `Breadcrumbs` does.
  */
 const COURSE_TABS = [
   { label: 'Overview', href: undefined },
@@ -75,7 +78,12 @@ export default async function CourseDetailPage({
       </nav>
 
       <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)]">
-        <div className="rounded-xl bg-card p-6 shadow-card-lg">
+        {/* `.journey-card`'s radius is `var(--r-xl)` in the design's own
+            token scale (20px) — this app's re-derived ladder names that
+            same 20px `rounded-lg`, not `rounded-xl` (24px, one step past
+            it). Padding is 24px top, 28px left/right, 28px bottom, not
+            uniform. */}
+        <div className="rounded-lg bg-card px-7 pt-6 pb-7 shadow-card-lg">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-foreground">Course journey</h2>
             <span className="text-[11px] font-semibold text-muted-foreground-subtle">
@@ -95,9 +103,12 @@ export default async function CourseDetailPage({
           <RightRailCard title="Teamwork">
             <ul role="list" className="flex flex-col gap-1.5">
               {view.teamwork.map((item) => (
+                // `.rr-item`'s radius is a literal 12px, not a --r-* token —
+                // this app's ladder names that `rounded-sm`, not `rounded-lg`
+                // (20px).
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-2.5 rounded-lg bg-muted px-3 py-2.5"
+                  className="flex items-center justify-between gap-2.5 rounded-sm bg-muted px-3 py-2.5"
                 >
                   <span className="min-w-0">
                     <span className="block text-xs font-semibold text-foreground">{item.body}</span>

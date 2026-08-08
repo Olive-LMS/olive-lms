@@ -92,21 +92,35 @@ function JourneyNode({ unit }: { unit: JourneyUnit }) {
  * `getCourseDetail` only ever produces this for the `current` unit, so
  * `CourseJourney` never has to decide when to show it — only whether the
  * unit it was handed has one.
+ *
+ * The bold line is the lesson's kind (`detail.badge` — "Practice", "Video",
+ * …), not its title: that is the design's own hierarchy — `.lbl` is the
+ * card's bold primary line, `.desc` beneath it is muted — and an earlier
+ * version of this component inverted it, putting the lesson title in bold
+ * and demoting the kind to a pill. The title and subtitle share the single
+ * muted line instead, dash-joined the same way the design's own `.desc`
+ * text is. `padding-bottom: 12px` on `.journey .detail-row` (`pb-3` on the
+ * wrapping row here) is load-bearing, not decorative: without it the card
+ * sits flush against the following node instead of the gap the design
+ * gives it.
+ *
+ * The design also shows an "Ungraded" pill beside the Start button here.
+ * It is not reproduced: `JourneyUnit['detail']` carries no status field, and
+ * inventing one would be presenting a fact `getCourseDetail` never derived.
  */
 function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']> }) {
   return (
-    <div className={ROW_GRID}>
+    <div className={cn(ROW_GRID, 'pb-3')}>
       <div aria-hidden="true" />
       <div
         data-testid="unit-detail"
-        className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 shadow-[0_0_0_1px_var(--border)]"
+        className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3 shadow-[0_0_0_1px_var(--border)]"
       >
         <div className="min-w-0">
-          <Badge variant="grey" className="mb-1.5">
-            {detail.badge}
-          </Badge>
-          <p className="truncate text-[13px] font-bold text-foreground">{detail.label}</p>
-          <p className="truncate text-xs text-muted-foreground-subtle">{detail.description}</p>
+          <p className="truncate text-[13px] font-bold text-foreground">{detail.badge}</p>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground-subtle">
+            {detail.label} — {detail.description}
+          </p>
         </div>
         <Button asChild variant="olive" size="sm" className="shrink-0">
           <Link href={detail.href}>
@@ -136,7 +150,10 @@ function JourneyCap({
       <div className="grid place-items-center">{illustration}</div>
       <span
         className={cn(
-          'inline-flex w-max items-center rounded-full px-3 py-1.5 text-[11px] font-bold',
+          // `.cap-label`'s padding is 5px 12px, not the 6px a Tailwind step
+          // would give the vertical side — kept as an arbitrary value so it
+          // lands on the design's literal number rather than the nearest one.
+          'inline-flex w-max items-center rounded-full px-3 py-[5px] text-[11px] font-bold',
           labelClassName,
         )}
       >
