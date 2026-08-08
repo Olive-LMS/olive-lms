@@ -21,10 +21,11 @@ describe('deriveCourseProgress', () => {
     expect(run(4, 0)).toBe(0)
   })
 
-  it('returns exactly 28 for 7 of 25, where the obvious arithmetic does not', () => {
-    // 7 / 25 * 100 is 28.000000000000004 — 0.28 has no exact binary form.
-    expect(run(25, 7)).toBe(28)
-    expect((7 / 25) * 100).not.toBe(28)
+  it('rounds 23 of 40 up, which dividing first does not', () => {
+    // (23 / 40) * 100 is 57.49999999999999 and rounds to 57; (23 * 100) / 40
+    // is exactly 57.5 and rounds to 58. Multiplying first is what makes the
+    // displayed figure match the ratio.
+    expect(run(40, 23)).toBe(58)
   })
 
   it.each([[20, 14, 70], [20, 9, 45], [25, 3, 12], [4, 0, 0], [10, 10, 100]])(

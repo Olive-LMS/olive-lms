@@ -3,10 +3,10 @@ import type { Lesson, LessonProgress } from '@/fixtures/types'
 /**
  * Completed required lessons as a percentage of required lessons.
  *
- * Multiplying before dividing is not a style choice. `7 / 25 * 100` evaluates
- * to 28.000000000000004 because 0.28 has no exact binary representation, and
- * exactly one of the six seeded courses divides that way — so the defect would
- * reach one screen out of six and read as a typo.
+ * Multiplying before dividing is not a style choice. Dividing first loses a
+ * bit to binary representation, and rounding does not always absorb it: 23 of
+ * 40 comes out as 57.49999999999999 and rounds down to 57, where multiplying
+ * first gives exactly 57.5 and rounds up to 58.
  */
 export function deriveCourseProgress(
   lessons: readonly Lesson[],
