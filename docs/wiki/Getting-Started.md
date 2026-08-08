@@ -11,7 +11,7 @@
 ## Run it
 
 ```bash
-git clone https://github.com/fsader/olive-lms.git
+git clone https://github.com/OWNER/olive-lms.git
 cd olive-lms
 pnpm install
 cp .env.example .env
@@ -19,6 +19,13 @@ docker compose up -d --wait
 pnpm db:migrate
 pnpm dev
 ```
+
+`OWNER` is whoever hosts the copy you are cloning — your own fork, or the
+account this wiki belongs to; the repository's **Code** button gives you the
+exact URL. It is a placeholder rather than a real account name because a
+wiki page naming one goes silently wrong the day the repository moves, and a
+clone command that fails at the first step is the worst place for that to
+happen.
 
 Open http://localhost:3000. The design system lives at
 http://localhost:3000/design-system.

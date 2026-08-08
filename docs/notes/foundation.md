@@ -666,13 +666,18 @@ out.
 `src/components/olive/theme-toggle.tsx`; the Playwright suite
 `e2e/design-system.spec.ts` and its config, `playwright.config.ts`; the
 `test:e2e` script; the workflow at `.github/workflows/ci.yml`.
-**What a reader must understand:** `/design-system` renders every colour
-token, every `Button` and `Badge` variant, all 50 icons, and both brand
-illustrations on one page — it is the living reference a contributor checks
-a change against, not a demo that can drift out of sync unnoticed. The icon
-gallery iterates `ICON_NAMES` rather than a list maintained on the page, so
-it always reflects the current icon map with no separate count to keep in
-sync. `ThemeToggle` is a client component that flips dark mode by toggling
+**What a reader must understand:** `/design-system` renders eight of the raw
+brand palette's colours, every `Button` and `Badge` variant, all 50 icons,
+and both brand illustrations on one page — it is the living reference a
+contributor checks a change against, not a demo that can drift out of sync
+unnoticed. The colour strip is a sample, and this sentence said "every colour
+token" for a while: `theme.css`'s `:root` declares 57 colour-valued
+properties, and the semantic, pill, note, video and chart tokens are on none
+of the eight swatches. The four counts either side of it were each derived
+from the source; that one was not, which is the whole failure — a list where
+most items are checked reads as checked throughout. The icon gallery iterates
+`ICON_NAMES` rather than a list maintained on the page, so it always reflects
+the current icon map with no separate count to keep in sync. `ThemeToggle` is a client component that flips dark mode by toggling
 the `dark` class on `<html>`; it holds no preference in storage and does
 not read the system colour scheme, because that is a deliberate later
 step, not an oversight. The Playwright suite exercises the route in a real

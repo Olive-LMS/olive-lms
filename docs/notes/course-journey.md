@@ -152,7 +152,7 @@ The per-learner filters inside `getLesson` and `getCourseDetail` were each prove
 
 **Deviation from the source design — trailing rows never fade:** The design's `.activity-row.dim` and `.activity-row.fade` classes (0.45 and 0.25 opacity, applied to its two oldest visible rows) are not reproduced. Every row `ActivityFeed` renders is styled identically regardless of its position in the list.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## The weekly dashboard: lesson cards, the continue strip, and a receded surface instead of transparency
 
@@ -176,7 +176,7 @@ The progress-rail tests were checked the same way. Forcing the rail to always re
 
 **Deviation from the source design — receded cards keep an opaque surface:** `.lesson-card.dim`'s `opacity: .7` over `#ECEDF1` is not reproduced. `LessonCard`'s `receded` variant renders every element at full opacity on `bg-muted` instead, for the contrast reasons measured above.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## The course journey: a masked track, a solid yellow node, and why the current unit's colour is never the only signal
 
@@ -210,7 +210,7 @@ Two padding values were missed in the first pass and caught in review, not by `c
 
 **Deviation from the source design — no "Ungraded" pill on the detail card:** the design shows a grey "Ungraded" pill beside the Start button. It is not reproduced: `JourneyUnit['detail']` (`src/server/queries/course-detail.ts`) carries no status field for a pill to read, and adding one here would mean this component presenting a fact `getCourseDetail` never derived rather than one it actually returned. This is a data-shape gap for whoever extends `getCourseDetail` next to close, not a rendering choice made here.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## The course list: composing Accordion, filtering through Tabs, and a `forceMount` trap
 
@@ -232,7 +232,7 @@ The two contrast figures behind the yellow-pill deviation were recomputed direct
 
 **Deviation from the source design — unit state as a pill, not bare yellow text:** The prototype renders a `current` unit's state as 11px bold text in `--accent-yellow-2`, 1.66:1 against white — far under WCAG AA's 4.5:1 floor for normal text. `CourseListRow` renders it as a `Badge` in `pill-yellow` instead (`--pill-yellow-foreground` on `--pill-yellow`, 10.98:1, already asserted in `theme.contrast.test.ts`). The source design itself uses this same pill for this same state on its course journey screen. That screen exists here too — `CourseJourney` (`src/components/olive/course/course-journey.tsx`) fills a `current` unit's node with the same `--pill-yellow` / `--pill-yellow-foreground` pair and repeats it on the "In progress" `Badge` beside the unit title — so both screens say the same state the same way rather than each inventing its own. `course-list-row.tsx`'s own file comment still describes the journey screen as unbuilt and is stale in the same way this sentence was. `done` and `available` share the pill-grey treatment and differ only by label, since neither is a state a learner needs drawn to; `locked` carries no pill at all — a lock icon plus `text-muted-foreground-subtle` reads as "nothing to act on" rather than a fourth colour competing with the other three.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## The video stage: a keyboard-operable slider behind a player-agnostic prop seam
 
@@ -262,7 +262,7 @@ The rule this codebase otherwise holds — no component declares its own `focus-
 
 **Deviation from the source design — no `backdrop-filter`:** `.video-controls`'s `backdrop-filter: blur(6px)` blurs whatever shows through the bar's translucent background. Once that background is the opaque `--video-scrim`, nothing shows through it to blur, so the filter would be a no-op; it is dropped rather than kept as dead styling.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## The lesson screen: a stepper, a transcript, a read-only notes panel, and an honest client wrapper
 
@@ -296,7 +296,7 @@ Marking complete is the one real mutation this screen has: `completed` flips fro
 
 **Deferred, not decided:** the notes panel's file comment states the load-bearing fact directly — nothing behind `getLesson` can persist a note yet, so `NotesPanel` renders no control that would silently discard one. Wiring the block editor back into this screen is unrelated future work this note does not attempt to schedule.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## Reading a composited surface's alpha, and a slider's own state, out of what actually paints them
 
@@ -312,7 +312,7 @@ Two more surfaces were investigated for this list and both were rejected, for re
 
 `paintedAlpha`'s own failure mode was proven, not assumed: calling it with a utility string no component uses (`bg-nonexistent-utility`) throws the named assertion message — `src/components/ui/dropdown-menu.tsx no longer uses bg-nonexistent-utility with an opacity suffix` — rather than crashing on a null dereference or silently returning `NaN` and passing whatever it is compared against. This is now a permanent test in "the contrast arithmetic itself", the same describe block that already proves `ratio()` and `compositeRatio()` fail loudly on translucent backgrounds, unparseable colours, and misused surfaces, so a future edit to the regex itself is held to the same standard.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md
 
 ## Scanning the four learner screens, and what a side-by-side finds that a scan cannot
 
@@ -360,4 +360,4 @@ The lesson's action row sat outside the video card, floating on the page canvas.
 
 **Verification:** all sixteen scans and the five behavioural cases pass, and the full end-to-end suite — this file plus the shell's and the design system's — is green at 44 tests. One pre-existing failure surfaced while running that suite in full for the first time since these screens were built, and is fixed here: `e2e/shell.spec.ts`'s "each persona route renders its own navigation" queried `getByRole('link', { name: 'Planner' })` across the whole page, and the learner dashboard has carried its own "Planner" button beside "Filters" since it was built, so the query resolved to two elements and failed Playwright's strict mode. The assertion is now scoped to the `Primary` navigation landmark, which is what the test is named for; a page linking the same destination from its own content is not a navigation defect. Confirmed pre-existing rather than assumed: the working tree was stashed and the dashboard at the previous commit still renders that link.
 
-**Wiki page this feeds:** Architecture-Overview.md
+**Wiki page this feeds:** Design-System.md Architecture-Overview.md

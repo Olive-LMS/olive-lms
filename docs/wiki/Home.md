@@ -19,13 +19,12 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL, Drizzle ORM.
 
 ## Contributing
 
-Every change lands through a pull request. See
-[CONTRIBUTING.md](https://github.com/fsader/olive-lms/blob/main/CONTRIBUTING.md)
-for the local setup, conventions, and checks a pull request is expected to
-pass.
+Every change lands through a pull request. See `CONTRIBUTING.md` in the
+repository root for the local setup, conventions, and checks a pull request
+is expected to pass.
 
 ## Project status
 
 Early development. Not yet ready for production use.
 
-Licensed [AGPL-3.0](https://github.com/fsader/olive-lms/blob/main/LICENSE).
+Licensed AGPL-3.0 — the full text is `LICENSE` in the repository root.
