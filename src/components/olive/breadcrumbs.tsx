@@ -31,7 +31,12 @@ export function Breadcrumbs({
               <Link
                 href={item.href}
                 aria-current={isLast ? 'page' : undefined}
-                className="text-muted-foreground-subtle hover:underline"
+                // The design colours crumb links brand green (var(--olive)).
+                // --olive itself is only 2.50:1 on white and reserved for
+                // fills and accents that carry no text (see theme.css); this
+                // is the same text-safe green mobile-nav.tsx already uses for
+                // its active item, 6.56:1 on --card.
+                className="text-primary-strong hover:underline"
               >
                 {item.label}
               </Link>

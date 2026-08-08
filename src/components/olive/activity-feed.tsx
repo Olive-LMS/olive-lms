@@ -18,9 +18,18 @@ export function ActivityFeed({
             <Link
               href={item.href}
               className={cn(
+                // No focus-visible classes here: Tailwind's utilities layer
+                // resolves after this project's `@layer base` rule, so any
+                // `focus-visible:outline-*` utility here would beat the
+                // global rule in globals.css rather than losing to it. That
+                // global rule already paints an opaque, AA-passing ring
+                // (--primary, ~4.6:1) on every focusable element — the same
+                // reason app-header.tsx and sidebar-rail.tsx declare none of
+                // their own. --ring itself is translucent (1.31:1 on --card)
+                // and is only ever meant to decorate the ring the global
+                // rule already draws, not stand in for it.
                 'grid grid-cols-[56px_1fr_20px] items-start gap-2.5 rounded-sm bg-card px-3.5 py-2.5',
                 'shadow-[0_0_0_1px_var(--border)] transition-transform hover:-translate-y-px',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               )}
             >
               <span className="text-[10px] font-semibold leading-tight tracking-wide text-muted-foreground-subtle">
