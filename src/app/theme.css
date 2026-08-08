@@ -99,6 +99,27 @@
      under .dark — those markers render identically in both modes. */
   --illustration-highlight: #FFFFFF;
 
+  /* The lesson video's transport bar. The design paints it
+     `rgba(46,46,64,0.92)` over `.video-frame`'s own dark screen — composited,
+     that is rgb(45,45,62) against the frame's darkest stop, a 1.02:1 ratio
+     from the solid colour below (computed directly, not assumed): near
+     indistinguishable, and exactly why the alpha is dropped rather than
+     carried into the component. A solid token is what lets
+     theme.contrast.test.ts measure it at all; a translucent one would need
+     the frame it sits on named as a backdrop, and unlike the surfaces that
+     motivated that composite helper, this one never changes with the app
+     theme — the video screen behind it stays dark in both. White on
+     `--video-scrim` measures 13.28:1 here; the `.dark` block below gives
+     the token its own distinct value, at 10.53:1.
+     One caveat, not fixed here: the base `:focus-visible` outline (`--primary`)
+     is tuned for light-surface use, and in the light theme it is only 2.89:1
+     against this scrim — under the 3:1 WCAG 1.4.11 floor a focus indicator
+     needs. `--primary` is a site-wide token; changing it, or giving this one
+     component its own outline colour, is out of scope for a token pair whose
+     job is the fill and text, not the focus ring. */
+  --video-scrim: #2E2E40;
+  --video-scrim-foreground: #FFFFFF;
+
   /* Hover states that keep their pairing legible — --secondary and
      --destructive both carry text, so their hover fill can't be an
      unchecked opacity blend or an unrelated token. */
@@ -158,6 +179,15 @@
   --input: var(--input-border);
   /* 2.37:1 composited over the dark surfaces — decorative, same as light. */
   --ring: rgba(110, 203, 160, 0.38);
+  /* A step lighter than the light theme's value so the bar keeps some
+     separation from the app's own dark card (#171A21) rather than
+     converging on nearly the same near-black. White text still measures
+     10.53:1, and the dark theme's own --primary (#6ECBA0, lightened for
+     dark surfaces generally) clears the focus indicator's 3:1 floor here at
+     5.37:1 — the light theme's outline shortfall noted above does not
+     recur in dark mode. */
+  --video-scrim: #3D3D54;
+  --video-scrim-foreground: #FFFFFF;
 
   --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);

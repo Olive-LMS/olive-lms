@@ -183,6 +183,7 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--pill-grey-foreground', '--pill-grey'],
   ['--pill-blue-foreground', '--pill-blue'],
   ['--pill-yellow-foreground', '--pill-yellow'],
+  ['--video-scrim-foreground', '--video-scrim'],
 ]
 
 /** Every surface a control or a focus ring can land on in this app. */
