@@ -27,6 +27,19 @@ required fields, and that every entry records its rationale.
 `.github/workflows/publish-wiki.yml` mirrors `docs/wiki/*.md` into this
 repository's GitHub wiki on every push to `main` that touches those files.
 
+**No wiki page links to a file in the code repository.** A published wiki is
+a separate git repository served from a different path, so a relative link
+out of it does not reach the code — and GitHub resolves such a path
+differently while previewing a page than it does on the saved one, so it can
+look right and still be broken. The alternative, an absolute
+`https://github.com/OWNER/REPO/blob/main/…` URL, hard-codes an account name
+into a page that outlives it: five of those had accumulated before anyone
+noticed that every one of them breaks the day the repository moves. A wiki
+page names a repository path in backticks instead — `CONTRIBUTING.md`,
+`docs/adr/0001-single-nextjs-application.md` — and links only to other wiki
+pages, where a bare relative name (`[Design System](Design-System)`) is both
+correct and portable.
+
 A GitHub wiki has no underlying git repository until the Wiki feature is
 enabled and at least one page has been created through the web UI — this
 is a property of how GitHub provisions wikis, not something a workflow can

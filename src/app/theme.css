@@ -99,6 +99,79 @@
      under .dark — those markers render identically in both modes. */
   --illustration-highlight: #FFFFFF;
 
+  /* The lesson video's own screen: an opaque base plus a decorative wash of
+     two brand-tinted radial gradients over a vertical light-to-dark linear
+     one. Both are tokens rather than literals in the component for the same
+     reason `--video-scrim` is: every colour in this product is themeable
+     and inspectable from `theme.css`, not scattered into arbitrary Tailwind
+     values. Unlike a translucent utility layered over a token that moves
+     between themes (the failure this codebase already hit once, at 1.37:1,
+     when a 15%-opacity fill sat over `--card` and `.dark` moved `--card`
+     out from under it), `--video-frame-wash` carries its own colour stops
+     baked directly into the token's value — there is no separate surface
+     for a browser to composite it against, so there is no equivalent
+     ambiguity for `.dark` to get wrong. `.dark` still gets its own values
+     below regardless, both the base and the wash's linear end lightened by
+     the same (+14,+14,+21) step the light theme's own base-to-wash-end
+     relationship uses, so the two themes read as the same screen rather
+     than one looking like a mistake next to the other. No text or icon
+     with a meaning to convey sits directly on this wash — the controls
+     that do (the transport bar, its play/pause icon) sit on the separate,
+     contrast-audited `--video-scrim` above — so nothing here is a pairing
+     for `theme.contrast.test.ts` to assert; if that ever stops being true,
+     assert it there. */
+  --video-frame: #1C1C28;
+  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
+    linear-gradient(180deg, var(--video-frame), #2A2A3D);
+
+  /* The lesson video's transport bar. The design paints it
+     `rgba(46,46,64,0.92)` over `.video-frame`'s own dark screen — composited,
+     that is rgb(45,45,62) against the frame's darkest stop, a 1.02:1 ratio
+     from the solid colour below (computed directly, not assumed): near
+     indistinguishable, and exactly why the alpha is dropped rather than
+     carried into the component. A solid token is what lets
+     theme.contrast.test.ts measure it at all; a translucent one would need
+     the frame it sits on named as a backdrop, and unlike the surfaces that
+     motivated that composite helper, this one never changes with the app
+     theme — the video screen behind it stays dark in both. White on
+     `--video-scrim` measures 13.28:1 here; the `.dark` block below gives
+     the token its own distinct value, at 10.53:1.
+     The base app-wide `:focus-visible` outline (`--primary`) is correct for
+     the surfaces it was measured against — `--background`, `--card`,
+     `--muted` — but was never audited for a component's own opaque dark
+     chrome, and it is not: `--primary` against `--video-scrim` is only
+     2.89:1 in the light theme, under the 3:1 WCAG 1.4.11 floor. A component
+     that paints its own surface like this one is responsible for measuring
+     its own focus ring against it rather than assuming the page-level one
+     still holds; `video-stage.tsx` scopes a `focus-visible:outline-*`
+     override to just its own scrim-painted controls, in this same
+     `--video-scrim-foreground` (13.28:1 light / 10.53:1 dark against this
+     surface — see that file's own doc comment and
+     `theme.contrast.test.ts`, which binds the assertion to the override
+     this file's source actually declares rather than restating the figure
+     unchecked). That is different from a component silently replacing an
+     audited page-level indicator with a worse one, which is what this
+     codebase's convention against component-level `focus-visible` styling
+     exists to prevent; this is the opposite case, a component fixing a
+     real, measured shortfall the page-level rule cannot reach. */
+  --video-scrim: #2E2E40;
+  --video-scrim-foreground: #FFFFFF;
+
+  /* The lesson screen's notes panel: a cream card fill and a paler fill for
+     each note's own body, neither of which matched an existing token, so
+     both are declared here.
+     Reproduced at the design's literal values rather than approximated,
+     because both are already light enough that --foreground clears AA
+     against them by a wide margin — measured directly with the same
+     relative-luminance arithmetic theme.contrast.test.ts runs, not assumed:
+     15.90:1 on --note-surface, 13.16:1 on --note-body. .dark does not carry
+     either forward unchanged — a cream panel this light would be the
+     brightest thing on an otherwise dark screen — so it declares its own
+     values below instead. */
+  --note-surface: #FFF8E5;
+  --note-body: #DEE3F4;
+
   /* Hover states that keep their pairing legible — --secondary and
      --destructive both carry text, so their hover fill can't be an
      unchecked opacity blend or an unrelated token. */
@@ -121,6 +194,20 @@
   --shadow-card-lg: 0 24px 40px rgba(96, 97, 112, 0.08), 0 0 0 1px rgba(218, 222, 234, 0.35);
   --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.10);
   --shadow-fab: 0 4px 16px rgba(75, 172, 128, 0.44);
+  /* The continue strip's own lift. The design writes this one as a literal
+     rather than reaching for one of its own shadow tokens, and it stayed a
+     literal in the component for a while — the only rgba() written into a
+     Tailwind class anywhere in this codebase, and therefore the only shadow
+     with no .dark value, so the strip painted a light-tuned drop on a dark
+     screen. It escaped the grep that caught the last colour written into a
+     class (`bg-[#`, `text-[#`, `border-[#`) by being neither a hex nor any
+     of those three prefixes; `theme.test.ts` now scans for the shape rather
+     than the prefix.
+     The hairline half is `var(--border)`, not the design's literal
+     rgba(218,222,234,0.6): --border already carries its own .dark value, so
+     that half needs no second declaration here and the block below restates
+     only the drop. */
+  --shadow-strip: 0 8px 32px rgba(17, 24, 40, 0.12), 0 0 0 1px var(--border);
 
   /* ---- Layout ---- */
   --sidebar-w: 88px;
@@ -158,9 +245,48 @@
   --input: var(--input-border);
   /* 2.37:1 composited over the dark surfaces — decorative, same as light. */
   --ring: rgba(110, 203, 160, 0.38);
+  /* The same base-to-wash-end step as the light theme (+14,+14,+21 per
+     channel: #1C1C28 -> #2A2A3D there), applied to a lightened base so the
+     screen reads as the same object in both themes rather than one looking
+     mistaken. The wash's two radial tints are untouched — brand accents,
+     not derived from either base colour. */
+  --video-frame: #22222E;
+  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
+    linear-gradient(180deg, var(--video-frame), #303043);
+  /* A step lighter than the light theme's value so the bar keeps some
+     separation from the app's own dark card (#171A21) rather than
+     converging on nearly the same near-black. White text still measures
+     10.53:1, and the dark theme's own --primary (#6ECBA0, lightened for
+     dark surfaces generally) clears the focus indicator's 3:1 floor here at
+     5.37:1 — the light theme's outline shortfall noted above does not
+     recur in dark mode. */
+  --video-scrim: #3D3D54;
+  --video-scrim-foreground: #FFFFFF;
+
+  /* A deep warm tint for the panel and a muted slate for a note's own body,
+     not the light theme's literal cream and pale blue — those would be the
+     brightest thing on an otherwise dark screen. The warm-panel/cool-body
+     relationship the light theme has is kept, without either value being a
+     light-mode colour rendered unchanged on a dark surface. --foreground
+     (dark theme) clears AA against both — 13.15:1 on --note-surface, 10.43:1
+     on --note-body, the same arithmetic as the :root note above — so no
+     fallback to a different text tier was needed in this theme either; that
+     was checked, not assumed, against several candidate pairs before these
+     were chosen. */
+  --note-surface: #2A2116;
+  --note-body: #2E3344;
 
   --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
   --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.5);
   --shadow-fab: 0 4px 16px rgba(0, 0, 0, 0.5);
+  /* Same geometry, and the same substitution the four above already make: a
+     light-theme drop tinted toward the surface it falls on becomes plain
+     black at a much higher alpha, because a dark screen has nothing to
+     darken and separation has to come from the drop's own density. 0.12 to
+     0.5 is the step --shadow-pop takes (0.10 to 0.5) at the nearest starting
+     alpha. Only the drop is restated: the hairline is var(--border), which
+     this block has already redefined above. */
+  --shadow-strip: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
 }

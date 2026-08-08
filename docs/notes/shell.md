@@ -564,10 +564,11 @@ colour itself. Neither the tab nor the navy label exists in this bar, so
 only `aria-current` and the icon colour carry the active state here, and the
 colour has to clear real contrast on its own: `text-primary-strong`
 measures 6.56:1 against `--card`. The content canvas's rounded top-left
-corner (`md:rounded-tl-3xl` in `app-shell.tsx`) already carried the correct
+corner (`md:rounded-tl-xl` in `app-shell.tsx`) already carried the correct
 breakpoint before this — confirmed unchanged here, and confirmed in a real
-browser to compute `border-top-left-radius: 32px` at 768px and `0px` at
-375px. `Fab` clears the bar with a `bottom-[84px]` offset below `md:`,
+browser to compute `border-top-left-radius: 24px` at 768px and `0px` at
+375px, the literal value the source design's own `.canvas` uses. `Fab`
+clears the bar with a `bottom-[84px]` offset below `md:`,
 falling back to `bottom-5` at and above it; in a real browser at 375px the
 FAB's bottom edge sits a further 20px above the bar's top edge, matching the
 64px-bar-plus-20px-clearance arithmetic exactly. `AppHeader`'s centred
