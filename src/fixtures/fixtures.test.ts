@@ -2,8 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
+import { activityEvents, calendarEvents } from './activity'
+import { gradeCategories, gradeItems, grades, gradingSchemes } from './assessment'
 import { courses, enrollments, terms } from './catalog'
 import { lessons, transcriptCues, units } from './content'
+import { lessonProgress, notes } from './progress'
 
 /**
  * Keys whose values the UI computes. A fixture carrying one has stored an
@@ -195,5 +198,87 @@ describe('catalog and content', () => {
 
   it('gives the lesson on screen a transcript', () => {
     expect(transcriptCues.filter((c) => c.lessonId === 'lsn_psy101_6_2').length).toBeGreaterThan(2)
+  })
+})
+
+describe('progress, assessment, and activity', () => {
+  it.each([
+    ['crs_psy101', 14], ['crs_soc101', 9], ['crs_mat201', 7],
+    ['crs_phy101', 3], ['crs_phi102', 0], ['crs_pol101', 0],
+  ])('records %i completed lessons for %s', (courseId, done) => {
+    const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
+    const lessonIds = lessons.filter((l) => unitIds.includes(l.unitId)).map((l) => l.id)
+    const completed = lessonProgress.filter(
+      (p) => p.userId === 'usr_donna' && lessonIds.includes(p.lessonId) && p.completedAt !== null,
+    )
+    expect(completed).toHaveLength(done)
+  })
+
+  it('leaves the lesson on screen partly watched', () => {
+    const p = lessonProgress.find((r) => r.lessonId === 'lsn_psy101_6_2' && r.userId === 'usr_donna')
+    expect(p).toMatchObject({ positionSeconds: 1638, completedAt: null })
+  })
+
+  it('gives every completed lesson a position equal to its duration', () => {
+    const byId = new Map(lessons.map((l) => [l.id, l]))
+    for (const p of lessonProgress) {
+      if (p.completedAt === null) continue
+      expect(p.positionSeconds, p.lessonId).toBe(byId.get(p.lessonId)!.durationSeconds)
+    }
+  })
+
+  it('never records a position beyond a lesson duration', () => {
+    const byId = new Map(lessons.map((l) => [l.id, l]))
+    for (const p of lessonProgress) {
+      expect(p.positionSeconds, p.lessonId).toBeLessThanOrEqual(byId.get(p.lessonId)!.durationSeconds)
+    }
+  })
+
+  it('sums each course’s category weights to 100', () => {
+    const byCourse = new Map<string, number>()
+    for (const c of gradeCategories) byCourse.set(c.courseId, (byCourse.get(c.courseId) ?? 0) + c.weight)
+    for (const [courseId, total] of byCourse) expect(total, courseId).toBe(100)
+  })
+
+  it('leaves the final exam ungraded, so renormalization has something to do', () => {
+    const finals = gradeItems.filter((i) => i.categoryId === 'gcat_psy101_final')
+    expect(finals).toHaveLength(1)
+    expect(grades.filter((g) => g.gradeItemId === finals[0].id)).toHaveLength(0)
+  })
+
+  it('gives ungraded courses no categories at all', () => {
+    for (const courseId of ['crs_phy101', 'crs_phi102', 'crs_pol101']) {
+      expect(gradeCategories.filter((c) => c.courseId === courseId), courseId).toHaveLength(0)
+    }
+  })
+
+  it('orders the grading scheme bands high to low', () => {
+    for (const s of gradingSchemes) {
+      const mins = s.bands.map((b) => b.min)
+      expect(mins, s.id).toEqual([...mins].sort((a, b) => b - a))
+    }
+  })
+
+  it('schedules this week’s events inside the term', () => {
+    expect(calendarEvents.length).toBeGreaterThan(0)
+    for (const e of calendarEvents) {
+      expect(e.startsAt >= '2026-04-06', e.id).toBe(true)
+      expect(e.endsAt > e.startsAt, e.id).toBe(true)
+    }
+  })
+
+  it('writes each activity event a distinct body', () => {
+    const bodies = activityEvents.map((e) => e.body)
+    expect(new Set(bodies).size, 'the prototype repeated one string five times').toBe(bodies.length)
+  })
+
+  it('attributes every teamwork event to an actor', () => {
+    for (const e of activityEvents.filter((e) => e.kind === 'teamwork')) {
+      expect(e.actorId, e.id).not.toBeNull()
+    }
+  })
+
+  it('gives the lesson on screen its notes', () => {
+    expect(notes.filter((n) => n.lessonId === 'lsn_psy101_6_2').length).toBeGreaterThanOrEqual(4)
   })
 })

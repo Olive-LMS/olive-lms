@@ -14,6 +14,18 @@ Written as each area lands; consolidated into the wiki once the course journey i
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Grade rollups: an ungraded category and why renormalization exists
+
+**Audience:** Contributors building the gradebook view or anything that turns grade rows into a course percentage or letter.
+
+**Public surface:** `gradeCategories`, `gradeItems`, `grades`, `gradingSchemes` in `src/fixtures/assessment`. `GradeCategory`, `GradeItem`, `Grade`, `GradingScheme` in `src/fixtures/types`.
+
+**What a reader must understand:** PSY101's Final Exam category (`gcat_psy101_final`) has a grade item — `gitm_psy101_final_1`, the comprehensive final — but no row in `grades` references it. That is not missing data; it is the fact of the matter. The exam has not happened yet, so there is nothing to average in. A course percentage that divided by all 100 weighted points regardless of what has actually been graded would under-report every ungraded student's standing until the last item closes out — every learner would look worse than they are, right up until the final category posts. Computing a course grade therefore means renormalizing: summing only the weights of categories that have at least one grade, scaling those weights back up to 100, and averaging against that adjusted total. For PSY101 that renormalizes 40/20/10 (Assignments/Quizzes/Participation) against a 70-point base instead of the full 100 — which is why the design can show a B+ for a student who has not sat the final exam at all.
+
+**Why it is this way:** A fixture that stored a precomputed course percentage or letter would have to be updated by hand every time a grade posted, and nothing would catch it going stale. Storing only categories, items, and the grade rows that actually exist keeps "what has been graded" and "what has not" a fact a query can see directly — a category with items but zero matching rows in `grades` is, by construction, ungraded. PHY101, PHI102, and POL101 go further and have no `gradeCategories` at all, which is why their course view shows an em-dash instead of a percentage: there is nothing yet to renormalize against.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
 ## Catalog and content: computing unit state from a release rule
 
 **Audience:** Contributors working on the course catalog, unit navigation, or anything that decides whether a learner can open a given unit.
