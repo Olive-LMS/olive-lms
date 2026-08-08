@@ -1,6 +1,7 @@
 export type User = {
   id: string
   name: string
+  /** Stored display preference, not derived from name. Derivation breaks on mononyms, non-Latin scripts, and people who prefer a custom value. */
   initials: string
   email: string
   program: string

@@ -26,7 +26,7 @@ export const users: readonly User[] = [
 
 /**
  * The learner every screen renders for. There is no session yet, so queries
- * take a user id and the pages pass this one. Phase 2 replaces the caller,
- * not the query.
+ * take a user id and the pages pass this one. Introducing real sessions
+ * changes the caller, not the query.
  */
 export const CURRENT_USER_ID = 'usr_donna'
