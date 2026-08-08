@@ -1,0 +1,130 @@
+export type User = {
+  id: string
+  name: string
+  initials: string
+  email: string
+  program: string
+}
+
+export type Term = { id: string; name: string; startsOn: string; endsOn: string }
+
+export type Course = {
+  id: string
+  orgId: string
+  termId: string
+  code: string
+  name: string
+  tagline: string
+}
+
+export type EnrollmentRole = 'student' | 'ta' | 'instructor'
+export type Enrollment = {
+  id: string
+  userId: string
+  courseId: string
+  role: EnrollmentRole
+  enrolledAt: string
+}
+
+/**
+ * When a unit becomes reachable. Held as a fact so unit state can be computed
+ * rather than stored — the design shows one unit available and the next locked,
+ * and this is the only thing that explains the difference.
+ */
+export type ReleaseRule =
+  | { kind: 'immediate' }
+  | { kind: 'afterUnit'; unitId: string }
+  | { kind: 'onDate'; at: string }
+
+export type Unit = {
+  id: string
+  courseId: string
+  ordinal: number
+  title: string
+  release: ReleaseRule
+}
+
+/** Drives the stepper icon on the lesson screen. */
+export type LessonKind = 'video' | 'reading' | 'practice' | 'quiz'
+
+export type Lesson = {
+  id: string
+  unitId: string
+  ordinal: number
+  title: string
+  subtitle: string
+  kind: LessonKind
+  durationSeconds: number
+  /** Optional material does not count toward course progress. */
+  required: boolean
+}
+
+export type TranscriptCue = { id: string; lessonId: string; atSeconds: number; text: string }
+
+export type LessonProgress = {
+  id: string
+  userId: string
+  lessonId: string
+  positionSeconds: number
+  completedAt: string | null
+}
+
+export type Note = {
+  id: string
+  userId: string
+  lessonId: string
+  atSeconds: number
+  body: string
+  createdAt: string
+}
+
+export type GradeCategory = { id: string; courseId: string; name: string; weight: number }
+
+export type GradeItem = {
+  id: string
+  courseId: string
+  categoryId: string
+  name: string
+  pointsPossible: number
+  dueAt: string
+}
+
+export type Grade = {
+  id: string
+  userId: string
+  gradeItemId: string
+  points: number
+  feedback: string
+  gradedAt: string
+}
+
+/** Bands are ordered high to low; the first whose `min` is met wins. */
+export type GradingScheme = {
+  id: string
+  orgId: string
+  name: string
+  bands: readonly { letter: string; min: number }[]
+}
+
+export type CalendarEventKind = 'lecture' | 'lab' | 'exam' | 'assignment-due'
+export type CalendarEvent = {
+  id: string
+  courseId: string
+  unitId: string | null
+  lessonId: string | null
+  kind: CalendarEventKind
+  title: string
+  startsAt: string
+  endsAt: string
+}
+
+export type ActivityKind = 'cohort' | 'feedback' | 'overdue' | 'teamwork'
+export type ActivityEvent = {
+  id: string
+  userId: string
+  courseId: string | null
+  actorId: string | null
+  kind: ActivityKind
+  body: string
+  occurredAt: string
+}
