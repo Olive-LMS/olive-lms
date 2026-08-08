@@ -187,6 +187,12 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['--video-scrim-foreground', '--video-scrim'],
   ['--foreground', '--note-surface'],
   ['--foreground', '--note-body'],
+  // notes-panel.tsx: each note's timestamp label is text-primary-strong on
+  // the panel's own bg-note-surface. --note-surface and --note-body are both
+  // opaque (theme.css declares them as plain hex, no component ever applies
+  // a Tailwind opacity suffix to either) — they belong here, in the ordinary
+  // opaque-token-pair check, not in COMPOSITE_PAIRS below.
+  ['--primary-strong', '--note-surface'],
 ]
 
 /** Every surface a control or a focus ring can land on in this app. */
@@ -208,11 +214,48 @@ const SURFACE_SAFE_PAIRS = SURFACE_SAFE_TEXT.flatMap((token) =>
 )
 
 /**
+ * The alpha a component actually paints, read from its source.
+ *
+ * A hardcoded alpha here measures a surface nobody renders: reverting the
+ * component to a failing value would leave this suite green, which is the
+ * one thing a contrast suite must never do.
+ */
+function paintedAlpha(file: string, utility: string): number {
+  const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+  const match = source.match(new RegExp(`${utility}/(\\d{1,3})\\b`))
+  expect(match, `${file} no longer uses ${utility} with an opacity suffix`).not.toBeNull()
+  return Number(match![1]) / 100
+}
+
+/**
  * Every composited surface in the codebase: an opaque token used at less
  * than full alpha (a Tailwind `bg-<token>/<pct>` utility) over a named
  * backdrop, with the foreground token that actually sits on it. `ratio()`
  * cannot measure any of these — the background is translucent by
  * construction — which is exactly why they went unaudited until now.
+ *
+ * Two more surfaces were weighed for this list and both were rejected —
+ * recorded here so neither gets re-added on the same reasoning that
+ * excluded it the first time. `video-stage.tsx`'s centre play button
+ * (`bg-white/12`) is the only other translucent-and-visible surface in this
+ * codebase with something painted on it, but it fails on two independent
+ * grounds: it is `aria-hidden` and pulled out of tab order — a visual
+ * duplicate of the transport bar's own play/pause button, and `theme.css`'s
+ * own comment on `--video-frame-wash` already excludes it as carrying no
+ * meaning to convey — and what sits behind it is `--video-frame-wash`, a
+ * multi-stop gradient `parseColor()` cannot parse and this file has no
+ * business approximating as a flat token just to force a number out of it.
+ * That would be the exact failure mode this list exists to remove, dressed
+ * as a composite instead of a hardcoded alpha. Its seek rail (`bg-white/15`)
+ * has a clean opaque backdrop (`--video-scrim`) but no text or icon painted
+ * on it at all — nothing for a foreground/surface pair to check. See the
+ * "video stage seek rail state" describe block below for what the rail
+ * actually needs (a 3:1 non-text check on its fill and thumb, not a 4.5:1
+ * text check on the track). `--note-surface` and `--note-body` were also
+ * considered: both are opaque hex values in `theme.css`, no component ever
+ * applies a Tailwind opacity suffix to either, so every pairing on them
+ * (including notes-panel.tsx's `--primary-strong` timestamp label) is a
+ * plain token pair in `TEXT_PAIRS` above, not a composite.
  */
 const COMPOSITE_PAIRS: ReadonlyArray<{
   readonly name: string
@@ -228,7 +271,7 @@ const COMPOSITE_PAIRS: ReadonlyArray<{
     name: 'DropdownMenuItem destructive focus fill over --popover',
     foreground: '--destructive',
     surface: '--destructive',
-    alpha: 0.05,
+    alpha: paintedAlpha('src/components/ui/dropdown-menu.tsx', 'bg-destructive'),
     backdrop: '--popover',
   },
   {
@@ -239,7 +282,7 @@ const COMPOSITE_PAIRS: ReadonlyArray<{
     name: 'TableFooter bg-muted/50 over --card',
     foreground: '--card-foreground',
     surface: '--muted',
-    alpha: 0.5,
+    alpha: paintedAlpha('src/components/ui/table.tsx', 'bg-muted'),
     backdrop: '--card',
   },
 ]
@@ -376,6 +419,47 @@ describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s th
   })
 })
 
+/**
+ * The seek rail is `role="slider"` — a non-text UI component under WCAG
+ * 1.4.11, which needs 3:1 for the visual information that identifies the
+ * control and its state, not the 4.5:1 `TEXT_PAIRS`/`COMPOSITE_PAIRS` check
+ * above for text. What identifies this slider is its filled portion
+ * (`bg-olive`) and its thumb (`bg-accent-yellow`), both opaque tokens
+ * against the opaque `--video-scrim` they sit on — `ratio()` measures both
+ * directly, the same as `--input-border`'s own 3:1 checks above.
+ *
+ * The track itself (`bg-white/15`, the rail's own resting fill before either
+ * the olive portion or the thumb are counted) is deliberately not asserted
+ * here. Composited over `--video-scrim` and measured against that same
+ * `--video-scrim` backdrop, it is 1.60:1 in the light theme and 1.57:1 in
+ * dark — both recomputed directly against this file's own arithmetic, not
+ * assumed — far under 3:1. It is left unaudited on purpose rather than
+ * fixed or silently ignored: the track alone does not identify the control
+ * or its state, since the olive fill and the thumb both already do and both
+ * clear 3:1 comfortably (5.31:1 / 4.21:1 and 8.57:1 / 6.80:1). The track's
+ * own low figure is recorded in `docs/notes/course-journey.md` as a decision
+ * on record, not an oversight, for whoever next runs an accessibility sweep
+ * over this screen — an automated scan will not catch it either way, since
+ * it is non-text.
+ */
+describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s theme', (theme) => {
+  it('the filled portion (--olive) clears 3:1 against --video-scrim', () => {
+    const measured = ratio(theme, '--olive', '--video-scrim')
+    expect(
+      measured,
+      `--olive on --video-scrim is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the thumb (--accent-yellow) clears 3:1 against --video-scrim', () => {
+    const measured = ratio(theme, '--accent-yellow', '--video-scrim')
+    expect(
+      measured,
+      `--accent-yellow on --video-scrim is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe.each(THEMES)('WCAG contrast — composited surfaces — %s theme', (theme) => {
   it.each(COMPOSITE_PAIRS)(
     '$name clears AA for normal text (4.5:1)',
@@ -433,6 +517,19 @@ describe('the contrast arithmetic itself', () => {
     // as `surface` is a misuse of the helper, not a real composite.
     expect(() => compositeRatio('root', '--foreground', '--ring', 0.5, '--card')).toThrow(
       /already carries its own alpha/,
+    )
+  })
+
+  it('paintedAlpha fails loudly, not silently, when the utility it looks for is gone', () => {
+    // If a component drops the opacity utility a COMPOSITE_PAIRS entry reads
+    // its alpha from, that entry must not fall back to some default and pass
+    // by construction — it has to fail with a message that says what went
+    // missing and where, the same standard focusIndicatorToken() already
+    // holds itself to.
+    expect(() =>
+      paintedAlpha('src/components/ui/dropdown-menu.tsx', 'bg-nonexistent-utility'),
+    ).toThrow(
+      /src\/components\/ui\/dropdown-menu\.tsx no longer uses bg-nonexistent-utility with an opacity suffix/,
     )
   })
 })
