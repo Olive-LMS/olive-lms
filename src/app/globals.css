@@ -47,6 +47,9 @@
   --color-pill-yellow: var(--pill-yellow);
   --color-pill-yellow-foreground: var(--pill-yellow-foreground);
 
+  --color-video-scrim: var(--video-scrim);
+  --color-video-scrim-foreground: var(--video-scrim-foreground);
+
   /* The whole ladder is derived from --radius the way shadcn derives it, so
      it stays monotonic. Remapping --radius-lg alone left the Tailwind
      defaults in place either side of it, which made rounded-xl (12px)
