@@ -194,6 +194,20 @@
   --shadow-card-lg: 0 24px 40px rgba(96, 97, 112, 0.08), 0 0 0 1px rgba(218, 222, 234, 0.35);
   --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.10);
   --shadow-fab: 0 4px 16px rgba(75, 172, 128, 0.44);
+  /* The continue strip's own lift. The design writes this one as a literal
+     rather than reaching for one of its own shadow tokens, and it stayed a
+     literal in the component for a while — the only rgba() written into a
+     Tailwind class anywhere in this codebase, and therefore the only shadow
+     with no .dark value, so the strip painted a light-tuned drop on a dark
+     screen. It escaped the grep that caught the last colour written into a
+     class (`bg-[#`, `text-[#`, `border-[#`) by being neither a hex nor any
+     of those three prefixes; `theme.test.ts` now scans for the shape rather
+     than the prefix.
+     The hairline half is `var(--border)`, not the design's literal
+     rgba(218,222,234,0.6): --border already carries its own .dark value, so
+     that half needs no second declaration here and the block below restates
+     only the drop. */
+  --shadow-strip: 0 8px 32px rgba(17, 24, 40, 0.12), 0 0 0 1px var(--border);
 
   /* ---- Layout ---- */
   --sidebar-w: 88px;
@@ -267,4 +281,12 @@
   --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
   --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.5);
   --shadow-fab: 0 4px 16px rgba(0, 0, 0, 0.5);
+  /* Same geometry, and the same substitution the four above already make: a
+     light-theme drop tinted toward the surface it falls on becomes plain
+     black at a much higher alpha, because a dark screen has nothing to
+     darken and separation has to come from the drop's own density. 0.12 to
+     0.5 is the step --shadow-pop takes (0.10 to 0.5) at the nearest starting
+     alpha. Only the drop is restated: the hairline is var(--border), which
+     this block has already redefined above. */
+  --shadow-strip: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
 }

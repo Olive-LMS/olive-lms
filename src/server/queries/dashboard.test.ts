@@ -54,6 +54,16 @@ describe('getDashboard', () => {
     expect(view.continueLesson?.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
   })
 
+  it("reports continueLesson's progress through that lesson, not through its course", async () => {
+    // 1638 of lsn_psy101_6_2's 4680 seconds is 35%. PSY101 as a whole is at
+    // 70% — the figure parity.test.ts pins and the course card shows — so the
+    // two are far enough apart that a query filling this field from course
+    // progress instead would be obvious here. The strip that renders it
+    // announces this number, and once announced it as the course's.
+    const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
+    expect(view.continueLesson?.progress).toBe(35)
+  })
+
   it('returns view models, not fixture rows', async () => {
     const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
     const lesson = view.columns[0]!.lessons[0]!

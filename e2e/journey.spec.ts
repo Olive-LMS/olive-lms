@@ -120,6 +120,32 @@ test.describe('the course journey screens', () => {
     await expect(strip).toHaveCount(0)
   })
 
+  test('the continue strip paints a different shadow in each theme', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/dashboard')
+    await freezeAnimation(page)
+    const shadowOf = () =>
+      page.evaluate(() => {
+        const strip = document.querySelector('[aria-label="Continue learning"]')
+        return strip ? getComputedStyle(strip).boxShadow : null
+      })
+
+    // A misspelled utility produces no rule at all rather than an error, so
+    // the first assertion is that `shadow-strip` resolves to something.
+    const light = await shadowOf()
+    expect(light).not.toBeNull()
+    expect(light).not.toBe('none')
+
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    const dark = await shadowOf()
+    // The strip's shadow lived as a literal rgba() in the component, which
+    // meant it had no dark value and painted a light-tuned drop on a dark
+    // screen. It is a token now, and this is the assertion that would notice
+    // it going back: both halves of the value move — the drop because .dark
+    // restates it, the hairline because it reads --border.
+    expect(dark).not.toBe(light)
+  })
+
   test('the continue strip leaves the end of the page reachable at 375', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/dashboard')

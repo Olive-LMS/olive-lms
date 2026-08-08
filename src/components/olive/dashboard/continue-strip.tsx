@@ -66,7 +66,7 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
         aria-label="Continue learning"
         className={cn(
           'fixed z-20 flex items-center gap-3 rounded-[14px] bg-card py-2.5 pl-4 pr-[60px]',
-          'shadow-[0_8px_32px_rgba(17,24,40,0.12),0_0_0_1px_var(--border)]',
+          'shadow-strip',
           'left-4 right-4 bottom-20 md:bottom-4 md:left-[calc(var(--sidebar-w)+1rem)]',
         )}
       >
@@ -78,9 +78,17 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
           </p>
         </div>
         <div className="hidden items-center gap-2 sm:flex">
+          {/* `ContinueView.progress` is `deriveLessonProgress` over the one
+              lesson this strip resumes — how far into *that lesson* the
+              learner is, not how far through the course. This rail once
+              announced it as "Course progress", which told a screen-reader
+              user the course was 35% done while `LessonCard` called the same
+              number "Lesson 35% complete" on the same page. The name below
+              is `LessonCard`'s, word for word, because it is the same
+              quantity and there is no reason for two phrasings of it. */}
           <Progress
             value={lesson.progress}
-            aria-label={`Course progress ${lesson.progress}%`}
+            aria-label={`Lesson ${lesson.progress}% complete`}
             className="h-1 w-24"
           />
           {/* Progress already carries the accessible name above; this is a

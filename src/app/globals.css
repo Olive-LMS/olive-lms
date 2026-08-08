@@ -74,6 +74,7 @@
   --shadow-card-lg: var(--shadow-card-lg);
   --shadow-pop: var(--shadow-pop);
   --shadow-fab: var(--shadow-fab);
+  --shadow-strip: var(--shadow-strip);
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
