@@ -106,4 +106,44 @@ describe('deriveUnitStates', () => {
       'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
     ])
   })
+
+  it('handles a multi-level release chain: u1 -> u2 -> u3 -> u4', () => {
+    const units = [
+      unit('u1', 1),
+      unit('u2', 2, { kind: 'afterUnit', unitId: 'u1' }),
+      unit('u3', 3, { kind: 'afterUnit', unitId: 'u2' }),
+      unit('u4', 4, { kind: 'afterUnit', unitId: 'u3' }),
+    ]
+    const lessons = units.map((u) => lesson(`l_${u.id}`, u.id))
+
+    // Only u1 complete
+    let states = deriveUnitStates(units, lessons, [done('l_u1')], NOW)
+    expect(Object.values(states)).toEqual(['done', 'available', 'locked', 'locked'])
+
+    // u1 and u2 complete
+    states = deriveUnitStates(units, lessons, [done('l_u1'), done('l_u2')], NOW)
+    expect(Object.values(states)).toEqual(['done', 'done', 'available', 'locked'])
+  })
+
+  it('allows a diamond: multiple paths converging on the same unit', () => {
+    const units = [
+      unit('u1', 1),
+      unit('u2', 2, { kind: 'afterUnit', unitId: 'u1' }),
+      unit('u3', 3, { kind: 'afterUnit', unitId: 'u1' }),
+      unit('u4', 4, { kind: 'afterUnit', unitId: 'u2' }),
+    ]
+    const lessons = units.map((u) => lesson(`l_${u.id}`, u.id))
+
+    const states = deriveUnitStates(units, lessons, [done('l_u1')], NOW)
+    expect(Object.values(states)).toEqual(['done', 'available', 'available', 'locked'])
+  })
+
+  it('treats a unit as current when an optional lesson is started', () => {
+    const units = [unit('u1', 1)]
+    const lessons = [lesson('required', 'u1', true), lesson('optional', 'u1', false)]
+    const progress = [partway('optional', 10)]
+
+    const states = deriveUnitStates(units, lessons, progress, NOW)
+    expect(states.u1).toBe('current')
+  })
 })
