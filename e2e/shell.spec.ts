@@ -55,7 +55,17 @@ test.describe('application shell', () => {
   test('each persona route renders its own navigation', async ({ page }) => {
     for (const shell of SHELLS) {
       await page.goto(shell.path)
-      await expect(page.getByRole('link', { name: shell.nav })).toBeVisible()
+      // Scoped to the rail, not the whole page: this asserts that the route
+      // renders *its own navigation*, and a page is free to link the same
+      // destination from its own content. The learner dashboard does exactly
+      // that — its header carries a "Planner" button beside "Filters" — so an
+      // unscoped query resolves to two elements and fails strict mode without
+      // anything being wrong with the navigation the test is named for.
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Primary', exact: true })
+          .getByRole('link', { name: shell.nav }),
+      ).toBeVisible()
     }
   })
 

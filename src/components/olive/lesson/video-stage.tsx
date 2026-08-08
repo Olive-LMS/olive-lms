@@ -12,6 +12,17 @@ export type VideoStageProps = {
   onPlay(): void
   onPause(): void
   onSeek(seconds: number): void
+  /**
+   * The row of controls that belongs to this video but sits outside its
+   * frame — back, mark complete, whatever a caller puts there. It renders
+   * inside this component's own card because that is where the design puts
+   * it: the surface wraps the frame *and* its actions, and buttons left
+   * outside would float on the page canvas instead of the card they act on.
+   * A slot rather than a prop list, because none of it is player state:
+   * nothing here reads `currentTime`, `duration` or `playing`, so the seam a
+   * real playback engine plugs into is unchanged by it.
+   */
+  actions?: React.ReactNode
 }
 
 const SMALL_STEP_SECONDS = 5
@@ -64,6 +75,7 @@ export function VideoStage({
   onPlay,
   onPause,
   onSeek,
+  actions,
 }: VideoStageProps) {
   const toggle = playing ? onPause : onPlay
 
@@ -176,6 +188,8 @@ export function VideoStage({
           <span className="shrink-0 text-[11px] font-bold">{formatClock(duration)}</span>
         </div>
       </div>
+
+      {actions}
     </div>
   )
 }

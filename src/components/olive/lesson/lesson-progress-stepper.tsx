@@ -14,6 +14,11 @@ const KIND_ICON: Record<LessonKind, IconName> = {
 }
 
 /**
+ * Every step is preceded by a rail, including the first — the design draws
+ * one rail per step, not one per gap, so the track runs the full width of
+ * the bar and the leading rail reads as the approach into step one rather
+ * than the bar starting abruptly at an icon.
+ *
  * A connecting rail is coloured by the step it leads *into*, not the one it
  * leaves: a rail into a `complete` step reads as fully travelled, and a
  * rail into `current` marks the boundary of progress. Both read the
@@ -46,8 +51,8 @@ const STEP_TONE: Record<StepperStep['status'], string> = {
 
 /**
  * The pill above the video stage: how much of the unit is left to watch, and
- * one icon per lesson in it, current one marked and every gap between them
- * a decorative rail. A step's accessible name is `${label}, ${status}` with
+ * one icon per lesson in it, the current one marked, each preceded by a
+ * decorative rail. A step's accessible name is `${label}, ${status}` with
  * `status` spelled exactly as `StepperStep['status']` does (`complete` /
  * `current` / `upcoming`) — not a friendlier synonym — so the name a screen
  * reader announces can never drift from the value the query actually
@@ -70,11 +75,9 @@ export function LessonProgressStepper({
       </div>
 
       <ul role="list" className="flex flex-1 items-center gap-3.5">
-        {steps.map((step, index) => (
+        {steps.map((step) => (
           <Fragment key={step.id}>
-            {index > 0 && (
-              <li aria-hidden="true" className={cn('h-1 flex-1 rounded-full', RAIL_FILL[step.status])} />
-            )}
+            <li aria-hidden="true" className={cn('h-1 flex-1 rounded-full', RAIL_FILL[step.status])} />
             <li
               aria-current={step.status === 'current' ? 'step' : undefined}
               aria-label={`${step.label}, ${step.status}`}
