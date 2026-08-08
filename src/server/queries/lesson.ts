@@ -4,7 +4,7 @@ import { lessonProgress, notes } from '@/fixtures/progress'
 import type { LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
 import { deriveUnitStates } from '@/server/derive/unit-state'
-import { formatClock } from '@/lib/format'
+import { formatCueTime } from '@/lib/format'
 import { courseHref } from '@/lib/routes'
 
 export type StepperStep = {
@@ -107,7 +107,7 @@ export async function getLesson(
     .map((cue) => ({
       id: cue.id,
       atSeconds: cue.atSeconds,
-      timeLabel: formatClock(cue.atSeconds),
+      timeLabel: formatCueTime(cue.atSeconds),
       text: cue.text,
     }))
 
@@ -122,7 +122,7 @@ export async function getLesson(
     .map((note) => ({
       id: note.id,
       atSeconds: note.atSeconds,
-      timeLabel: formatClock(note.atSeconds),
+      timeLabel: formatCueTime(note.atSeconds),
       body: note.body,
     }))
 

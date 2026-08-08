@@ -47,6 +47,16 @@ describe('getCourseDetail', () => {
     expect(view).toBeNull()
   })
 
+  it('returns null for a real course a learner is not enrolled in', async () => {
+    // `enrollments` in src/fixtures/catalog.ts is built only from CURRENT_USER_ID
+    // (Donna) — usr_anisha and usr_carl have no enrollment rows at all, even
+    // though crs_psy101 is a real, otherwise-visible course. Without the
+    // enrollment gate this would return Donna's PSY101 view for a learner who
+    // was never enrolled in it.
+    const view = await getCourseDetail('usr_anisha', 'crs_psy101', REFERENCE_NOW)
+    expect(view).toBeNull()
+  })
+
   it("does not leak another learner's activity into this course's updates", async () => {
     // act_anisha_overdue_1 belongs to usr_anisha, not CURRENT_USER_ID, but
     // shares crs_soc101 with a real row of Donna's — so a query that filtered

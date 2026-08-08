@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
-import { formatClock, formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from './format'
+import {
+  formatClock,
+  formatCueTime,
+  formatDurationLabel,
+  formatEventTime,
+  formatRelative,
+  formatWeekLabel,
+} from './format'
 
 /**
  * Runs `fn` with `process.env.TZ` set to `tz`, restoring the original value
@@ -34,6 +41,34 @@ describe('formatClock', () => {
 
   it('formats a duration under an hour as m:ss', () => {
     expect(formatClock(1260)).toBe('21:00')
+  })
+})
+
+describe('formatCueTime', () => {
+  it('zero-pads minutes under an hour, unlike formatClock at the same input', () => {
+    expect(formatCueTime(12)).toBe('00:12')
+    expect(formatCueTime(75)).toBe('01:15')
+    // The two functions diverge only below the hour mark: formatClock drops
+    // the leading zero from minutes (built for a player's scrubber), while
+    // formatCueTime keeps it (built for a column of stacked timestamps).
+    expect(formatClock(12)).toBe('0:12')
+    expect(formatCueTime(12)).not.toBe(formatClock(12))
+  })
+
+  it('pads seconds under a minute', () => {
+    expect(formatCueTime(59)).toBe('00:59')
+  })
+
+  it('stays mm:ss one second below the hour boundary', () => {
+    expect(formatCueTime(3599)).toBe('59:59')
+  })
+
+  it('switches to h:mm:ss at the hour boundary', () => {
+    expect(formatCueTime(3600)).toBe('1:00:00')
+  })
+
+  it('keeps padded minutes and seconds past an hour', () => {
+    expect(formatCueTime(4680)).toBe('1:18:00')
   })
 })
 

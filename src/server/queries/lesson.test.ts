@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { CURRENT_USER_ID } from '@/fixtures/users'
-import { formatClock } from '@/lib/format'
+import { formatCueTime } from '@/lib/format'
 import { getLesson } from './lesson'
 
 describe('getLesson', () => {
@@ -68,24 +68,27 @@ describe('getLesson', () => {
     expect(view!.completed).toBe(false)
   })
 
-  it('orders the transcript by atSeconds and labels each cue with a clock time', async () => {
+  it('orders the transcript by atSeconds and labels each cue with a zero-padded timestamp', async () => {
     const view = await getLesson(
       CURRENT_USER_ID, 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
     )
     expect(view!.transcript.map((c) => c.atSeconds)).toEqual([12, 34, 62])
-    // formatClock does not zero-pad minutes below an hour (it pads only
-    // seconds), so twelve seconds in reads '0:12', not '00:12' — asserted
-    // here against the real helper rather than a hand-typed literal so this
-    // test cannot drift from what formatClock actually produces.
-    expect(view!.transcript[0]!.timeLabel).toBe(formatClock(12))
-    expect(view!.transcript[0]!.timeLabel).toBe('0:12')
+    // `formatCueTime` zero-pads minutes below an hour, unlike `formatClock` —
+    // twelve seconds in reads '00:12'. Asserted against the real helper
+    // rather than a hand-typed literal so this test cannot drift from what
+    // formatCueTime actually produces, and also pinned to the literal so a
+    // change to the helper's own behaviour still shows up here.
+    expect(view!.transcript[0]!.timeLabel).toBe(formatCueTime(12))
+    expect(view!.transcript[0]!.timeLabel).toBe('00:12')
   })
 
-  it('orders notes by atSeconds', async () => {
+  it('orders notes by atSeconds and labels each with a zero-padded timestamp', async () => {
     const view = await getLesson(
       CURRENT_USER_ID, 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
     )
     expect(view!.notes.map((n) => n.atSeconds)).toEqual([1, 75, 95, 127, 165, 195])
+    expect(view!.notes[0]!.timeLabel).toBe('00:01')
+    expect(view!.notes[1]!.timeLabel).toBe('01:15')
   })
 
   it('carries course and unit context alongside the lesson', async () => {
