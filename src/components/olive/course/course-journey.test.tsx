@@ -34,6 +34,40 @@ const units: readonly JourneyUnit[] = [
   { id: 'unit_psy101_8', ordinal: 8, title: 'Final Exam', state: 'locked', detail: null },
 ]
 
+/**
+ * The 44px circle at the start of a unit's row. It is `aria-hidden`, so there
+ * is no role or name to query it by — but it is the row's own first
+ * aria-hidden span, and the only other one inside a row is the `current`
+ * node's progress dot, nested inside it. `querySelector` returns the outer
+ * one, which is the node.
+ */
+function nodeFor(ordinal: number): Element {
+  const row = screen.getByRole('listitem', { name: new RegExp(`^Unit ${ordinal},`) })
+  const node = row.querySelector('span[aria-hidden="true"]')
+  if (!node) throw new Error(`unit ${ordinal}'s row renders no node`)
+  return node
+}
+
+/**
+ * `NODE_STYLE`'s four entries, restated. Only "In progress" was pinned before
+ * — the pill beside the unit title, not the node — so swapping `done` and
+ * `available` in the component left all 496 tests green while every finished
+ * unit rendered as a hollow circle and every unfinished one as a filled
+ * check. `course-list-row.tsx` had this exact gap closed for it once already;
+ * this is the same closure on the journey's own node.
+ *
+ * Two of these deviate from the design's literal `var(--olive)` for contrast
+ * reasons the component's own comment records, which is the other reason to
+ * name them here: a well-meaning revert to the brand token would restore a
+ * 2.50:1 fill, and that should have to break something.
+ */
+const NODE_FILL = {
+  done: ['border-primary', 'bg-primary', 'text-primary-foreground'],
+  current: ['border-pill-yellow', 'bg-pill-yellow', 'text-pill-yellow-foreground'],
+  available: ['border-olive-mint', 'bg-card', 'text-primary-strong'],
+  locked: ['border-border', 'bg-card', 'text-muted-foreground-subtle'],
+} as const
+
 describe('CourseJourney', () => {
   it('climbs, so unit one sits at the bottom', () => {
     render(<CourseJourney units={units} courseId="crs_psy101" />)
@@ -81,5 +115,29 @@ describe('CourseJourney', () => {
     const pill = within(screen.getByRole('listitem', { name: /unit 6/i })).getByText('In progress')
     expect(pill).toHaveClass('bg-pill-yellow')
     expect(pill).toHaveClass('text-pill-yellow-foreground')
+  })
+
+  it('fills each unit’s node from that unit’s own state', () => {
+    render(<CourseJourney units={units} courseId="crs_psy101" />)
+    // One unit per state, taken from the real PSY101 sequence above: 5 done,
+    // 6 current, 7 available, 8 locked.
+    const byState = { done: 5, current: 6, available: 7, locked: 8 } as const
+    for (const [state, ordinal] of Object.entries(byState)) {
+      const node = nodeFor(ordinal)
+      for (const className of NODE_FILL[state as keyof typeof NODE_FILL]) {
+        expect(node.getAttribute('class') ?? '', `unit ${ordinal} (${state})`).toContain(className)
+      }
+    }
+  })
+
+  it('gives no two states the same node', () => {
+    // The per-state assertion above would still pass if two entries of
+    // NODE_STYLE were made identical *and* this file's copy was updated to
+    // match. A state that cannot be told from another by looking is the thing
+    // the node exists to prevent, so it is asserted separately from the
+    // values.
+    render(<CourseJourney units={units} courseId="crs_psy101" />)
+    const fills = [5, 6, 7, 8].map((ordinal) => nodeFor(ordinal).getAttribute('class'))
+    expect(new Set(fills).size).toBe(4)
   })
 })
