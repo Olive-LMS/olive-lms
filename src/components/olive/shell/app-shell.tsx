@@ -26,7 +26,7 @@ export function AppShell({ nav, children }: { nav: readonly NavItem[]; children:
       </div>
       <AppHeader />
       <main id="main" role="main" className="relative col-start-1 min-w-0 md:col-start-2">
-        <div className="min-h-[calc(100vh-var(--header-h))] bg-muted px-5 py-6 pb-24 shadow-card md:rounded-tl-3xl md:px-9 md:py-7">
+        <div className="min-h-[calc(100vh-var(--header-h))] bg-muted px-5 py-6 pb-24 shadow-card md:rounded-tl-xl md:px-9 md:py-7">
           {children}
         </div>
       </main>
