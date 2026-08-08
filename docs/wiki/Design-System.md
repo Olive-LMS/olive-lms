@@ -101,8 +101,9 @@ same composite lands on `rgb(58,52,35)`, and the same navy measures 1.37:1.
 The numeral was unreadable, and no amount of light-theme arithmetic could
 have seen it. The node now fills solid with the `--pill-yellow` pair.
 
-Reach for these through `Badge`, which has one variant per pill colour, and
-never as a raw palette value plus an ad-hoc text colour.
+Reach for these through `Badge`: four of its variants — `dark`, `grey`,
+`blue`, `yellow` — are exactly these four pairs. Never assemble a pill from a
+raw palette value plus an ad-hoc text colour.
 
 `--pill-blue` reuses the design's deeper blue (`--accent-blue-deep`,
 `#0050A3`) rather than `--accent-blue` (`#3E7BFA`), which is 3.88:1 against
@@ -386,10 +387,14 @@ paired beside an `olive` action), `default` (neutral, filled), `outline`
 (neutral, bordered), `ghost` (lowest emphasis, e.g. "Cancel"), and
 `destructive` (irreversible actions).
 
-`Badge` has eight variants — one per pill colour in the design — read
-conventionally as status: `green` complete, `red` error or overdue, `yellow`
-pending, `blue` informational, `mint` a lighter positive state, `dark` and
-`grey` neutral, `default` no status meaning.
+`Badge` has eight variants, one per pill colour in the source design. That is
+more than the four dedicated `--pill-*` pairs above, because only `dark`,
+`grey`, `blue` and `yellow` use those; `green`, `red` and `mint` reuse the
+`--primary`, `--destructive` and `--secondary` pairs, and `default` is plain
+`--foreground` on `--muted`. Read them conventionally as status: `green`
+complete, `red` error or overdue, `yellow` pending, `blue` informational,
+`mint` a lighter positive state, `dark` and `grey` neutral, `default` no
+status meaning.
 
 ```tsx
 import { Button } from '@/components/ui/button'
@@ -433,7 +438,8 @@ naming it with `aria-label` drops that and adds `role="img"` instead.
 
 `CourseSummit` and `CourseStart`, from
 `src/components/olive/illustrations/`, are brand assets, not icons —
-multi-colour SVGs rendering at 48–140px that mark the two ends of the
-course-journey track. They are the only hand-authored SVGs in the repository
+multi-colour SVGs marking the two ends of the course-journey track, where
+they render at 48px and 50px; on `/design-system` they render at their own
+88px and 100px defaults. They are the only hand-authored SVGs in the repository
 and deliberately sit outside the icon layer; adding a third is a decision,
 not a continuation of a pattern.

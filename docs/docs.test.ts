@@ -171,6 +171,13 @@ describe('engineering notes', () => {
     // that states what it is about; matching bodies too would let a renamed
     // entry keep satisfying this list on an incidental mention elsewhere,
     // which is how a coverage check ends up certifying nothing.
+    //
+    // Proving this can fail means retitling an entry, not deleting an area
+    // from the list below: the list *is* the set of assertions, so removing
+    // an entry removes a check rather than breaking one, and no arrangement
+    // of `toContain` could make that go red. Renaming the contrast entry
+    // fails this test with the missing area named — that is the proof, and
+    // there is no subtractive one to add alongside it.
     const covered = entries('docs/notes/course-journey.md')
       .map((e) => e.title.toLowerCase())
       .join(' | ')

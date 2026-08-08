@@ -42,9 +42,12 @@ comes back.
 function.** Each of the four learner screens imports precisely two constants
 from `src/fixtures/` — `CURRENT_USER_ID` and `REFERENCE_NOW` — hands them to
 its query, and everything else on the page arrives in that one return value.
-Presentation components go one step further: they import *types* from the
-query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`) and
-never touch a fixture module at all.
+Presentation components go one step further: their props are *types* from the
+query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`), and
+no component reads fixture data. The only fixture import anywhere under
+`src/components/` is a type — `lesson-progress-stepper.tsx` takes
+`LessonKind` from `@/fixtures/types` — which carries no rows and disappears
+at compile time.
 
 Two things follow from that, and both are the reason for the rule:
 
@@ -54,12 +57,13 @@ Two things follow from that, and both are the reason for the rule:
   query layer, the same percentage would end up derived in two places, and
   the two would eventually disagree without anything failing.
 
-Queries return view models, not rows. `DashboardLesson` is a `Lesson` plus
-what a lesson card actually needs — a computed `href`, a formatted duration
-and schedule label, a derived progress percentage and status — and minus
-`unitId` and `durationSeconds`, which no template uses. Shaping the return
-value for the template rather than for the table is what lets the storage
-underneath change without the template noticing.
+Queries return view models, not rows. `DashboardLesson` keeps four fields of
+a `Lesson` (`id`, `ordinal`, `title`, `kind`), adds the five a lesson card
+actually needs (a computed `href`, a formatted `durationLabel` and
+`scheduledLabel`, a derived `progress` and `status`), and drops the four no
+template uses (`unitId`, `subtitle`, `durationSeconds`, `required`). Shaping
+the return value for the template rather than for the table is what lets the
+storage underneath change without the template noticing.
 
 ## Nothing stores what it can derive
 
