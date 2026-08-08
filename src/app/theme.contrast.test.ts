@@ -20,6 +20,7 @@ const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const themeCss = stripComments(read('src/app/theme.css'))
 const globalsCss = stripComments(read('src/app/globals.css'))
+const videoStageTsx = stripComments(read('src/components/olive/lesson/video-stage.tsx'))
 
 // ---------------------------------------------------------------- parsing
 
@@ -266,6 +267,29 @@ function focusIndicatorToken(): string {
   return token[1]
 }
 
+/**
+ * The colour token(s) `video-stage.tsx` actually declares in its own scoped
+ * `focus-visible:outline-*` overrides, read out of the component's source
+ * rather than restated here. `video-stage.tsx` paints its own transport bar
+ * (`--video-scrim`) and is responsible for its own focus ring on top of it,
+ * the same way `focusIndicatorToken()` above binds the page-level check to
+ * whatever `globals.css` actually declares — so if this component's
+ * override colour changes, drifts between its two controls, or is removed
+ * entirely, this fails instead of continuing to assert a scenario the
+ * component has moved past.
+ */
+function videoStageFocusOutlineTokens(): readonly string[] {
+  const matches = [...videoStageTsx.matchAll(/focus-visible:outline-([a-z][a-z0-9-]*)/g)]
+  if (matches.length === 0) {
+    throw new Error('video-stage.tsx declares no scoped focus-visible outline override')
+  }
+  // Tailwind's `outline-<name>` utility reads the theme colour registered as
+  // `--color-<name>`, which globals.css aliases straight through to the
+  // theme.css token of the same base name (see --color-video-scrim-foreground
+  // there) — so the utility's own name segment is the real token, `--`-prefixed.
+  return matches.map((m) => `--${m[1]}`)
+}
+
 // ------------------------------------------------------------------ tests
 
 describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
@@ -316,6 +340,37 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
     // conflated again.
     expect(parseColor(tokenValue(theme, '--ring'))[3]).toBeLessThan(1)
     expect(focusIndicatorToken()).not.toBe('--ring')
+  })
+})
+
+/**
+ * `video-stage.tsx` paints its own opaque `--video-scrim` transport bar,
+ * a surface the page-level `:focus-visible` check above never measures
+ * against — `SURFACES` is `--background`/`--card`/`--muted`, the app's
+ * ordinary page surfaces, not a component's own chrome. The component
+ * scopes its own `focus-visible:outline-*` override there instead of
+ * relying on the page-level indicator, and this section holds that
+ * override to the same 3:1 floor, bound to the override's actual source
+ * rather than a hardcoded token name.
+ */
+describe('the video stage scopes one consistent focus outline', () => {
+  it('applies the same override colour to every control it scopes', () => {
+    const tokens = videoStageFocusOutlineTokens()
+    expect(
+      new Set(tokens).size,
+      `expected every scoped focus-visible override in video-stage.tsx to agree; found: ${tokens.join(', ')}`,
+    ).toBe(1)
+  })
+})
+
+describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s theme', (theme) => {
+  it('clears 3:1 against --video-scrim', () => {
+    const [token] = videoStageFocusOutlineTokens()
+    const measured = ratio(theme, token, '--video-scrim')
+    expect(
+      measured,
+      `${token} (video-stage.tsx's scoped focus outline) on --video-scrim is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
   })
 })
 
