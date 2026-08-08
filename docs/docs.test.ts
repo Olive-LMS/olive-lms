@@ -24,6 +24,47 @@ const noteFiles = readdirSync(resolve(process.cwd(), 'docs/notes')).filter((f) =
   f.endsWith('.md'),
 )
 
+/**
+ * The wiki pages an entry names, or `null` when it declares it feeds none.
+ *
+ * A value may carry prose after its answer — `none — the contribution
+ * workflow lives in …` — so only `.md` names are collected, and a leading
+ * `none` settles the line whatever follows it.
+ */
+function wikiTargets(body: string): string[] | null {
+  const value = body.split('**Wiki page this feeds:**')[1]?.split('\n')[0]?.trim() ?? ''
+  if (value.startsWith('none')) return null
+  return value.split(/[\s,]+/).filter((token) => token.endsWith('.md'))
+}
+
+/**
+ * Every page an entry names has to resolve — all of them, not just the first.
+ *
+ * Reading only the first token was enough while a target was always a single
+ * name, and it is also why eighteen entries could all name one page while
+ * seven of them fed another: existence is all this can check, and existence
+ * was never the thing in doubt. It still cannot verify that an entry feeds
+ * the page it claims to — no test reads intent — so what it adds is narrow
+ * and worth being honest about. A second target now gets checked instead of
+ * silently ignored, which is what makes naming two pages a usable answer
+ * rather than a way to smuggle an unchecked name past the first one; and an
+ * entry that names nothing has to say `none` rather than leaving the line
+ * blank, so "no page" stays a decision someone made.
+ */
+function expectEveryTargetToResolve(notes: Array<{ title: string; body: string }>) {
+  const pages = new Set(
+    readdirSync(resolve(process.cwd(), 'docs/wiki')).filter((f) => f.endsWith('.md')),
+  )
+  for (const { title, body } of notes) {
+    const targets = wikiTargets(body)
+    if (targets === null) continue
+    expect(targets, `"${title}" names no wiki page and does not say "none"`).not.toHaveLength(0)
+    for (const target of targets) {
+      expect(pages, `"${title}" points at ${target}, which is not in docs/wiki/`).toContain(target)
+    }
+  }
+}
+
 describe.each(noteFiles)('engineering notes — %s', (file) => {
   const notes = entries(`docs/notes/${file}`)
 
@@ -47,16 +88,8 @@ describe.each(noteFiles)('engineering notes — %s', (file) => {
     }
   })
 
-  it('points every entry at a wiki page that exists', () => {
-    const pages = new Set(
-      readdirSync(resolve(process.cwd(), 'docs/wiki')).filter((f) => f.endsWith('.md')),
-    )
-    for (const { title, body } of notes) {
-      const value = body.split('**Wiki page this feeds:**')[1]?.split('\n')[0]?.trim() ?? ''
-      const target = value.split(/\s+/)[0]
-      if (target === 'none') continue
-      expect(pages, `"${title}" points at ${target}, which is not in docs/wiki/`).toContain(target)
-    }
+  it('points every entry at wiki pages that exist', () => {
+    expectEveryTargetToResolve(notes)
   })
 })
 
@@ -98,21 +131,13 @@ describe('engineering notes', () => {
     }
   })
 
-  it('points every entry at a wiki page that exists', () => {
+  it('points every entry at wiki pages that exist', () => {
     // Nine of the ten pointers once named pages nobody had written
     // (Contributing.md, Theming.md, Components.md, …). A pointer to a
     // missing page is worse than none: it reads as "the public docs cover
     // this" when they do not. `none` stays legal — some entries have no
     // public counterpart — but a name has to resolve.
-    const pages = new Set(
-      readdirSync(resolve(process.cwd(), 'docs/wiki')).filter((f) => f.endsWith('.md')),
-    )
-    for (const { title, body } of notes) {
-      const value = body.split('**Wiki page this feeds:**')[1]?.split('\n')[0]?.trim() ?? ''
-      const target = value.split(/\s+/)[0]
-      if (target === 'none') continue
-      expect(pages, `"${title}" points at ${target}, which is not in docs/wiki/`).toContain(target)
-    }
+    expectEveryTargetToResolve(notes)
   })
 
   it('records an ADR for each foundational architectural decision', () => {

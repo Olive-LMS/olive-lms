@@ -1,15 +1,44 @@
 # Design System
 
-Olive's visual language is token-driven. Every colour, radius and shadow is
-a CSS custom property in `src/app/theme.css`. Tailwind picks them up through
-the `@theme inline` block in `src/app/globals.css`, and the shadcn/ui
-primitives under `src/components/ui/` read them through their semantic
-names — so they render as Olive without being forked.
+Olive's visual language is token-driven. `src/app/theme.css` is the one place
+a colour is defined, and the one place a radius or shadow *value* is defined.
+Tailwind picks them up through the `@theme inline` block in
+`src/app/globals.css`, and the shadcn/ui primitives under
+`src/components/ui/` read them through their semantic names — so they render
+as Olive without being forked.
 
-Browse it live at `/design-system`: every colour token, every `Button` and
-`Badge` variant, one working example of each of the fourteen component
-families in `src/components/ui/`, all 50 icons, and both brand
-illustrations, in either theme.
+Token-driven is not token-only, and the three exceptions are worth knowing
+before you go looking for a token that is not there:
+
+- **A radius the ladder has no rung for** is written as an arbitrary value
+  rather than rounded to the nearest step: `rounded-[14px]` on the quick-add
+  button, the continue strip and the course list row, `rounded-[3px]` on the
+  video seek rail. See [the radius ladder](#the-radius-ladder) for why
+  matching the number beats matching the name.
+- **A one-pixel ring drawn as a shadow** — `shadow-[0_0_0_1px_var(--border)]`
+  and its four siblings — carries its geometry in the class and reads its
+  colour from a token. Every colour inside a `shadow-[…]` here resolves
+  through `var(…)`; `src/app/theme.test.ts` fails the build on any colour
+  literal written into a Tailwind arbitrary value, whatever utility carries
+  it.
+- **Tailwind's own `white` and `black`**, in `Sheet`'s overlay scrim
+  (upstream shadcn's `bg-black/50`) and in `video-stage.tsx`'s controls. That
+  component paints its own screen, which is dark in both themes, so its
+  hairlines and translucent fills are not app colours with a semantic name to
+  reach for. The contrast consequences of that are measured — see
+  [what the contrast suite guarantees](#what-the-contrast-suite-guarantees-and-what-it-does-not).
+
+Browse it live at `/design-system`: eight colours from the raw brand palette,
+every `Button` and `Badge` variant (six and eight), one working example of
+each of the fourteen component families in `src/components/ui/`, all 50
+icons, and both brand illustrations, in either theme.
+
+The colour strip there is a sample of the palette, not the token list.
+`theme.css`'s `:root` declares 57 colour-valued custom properties; the eight
+on the page are brand and accent values, and every semantic, pill, note,
+video and chart token — along with `--olive-2`, `--accent-yellow-2`,
+`--accent-orange`, `--accent-blue-deep` and `--accent-purple` — is defined
+only in `theme.css`. Read that file for the full set.
 
 ## The short version
 
@@ -17,8 +46,11 @@ If you are about to add a component, these are the eight rules that will
 bite you. Each has a section below with the reasoning and the measured
 figures.
 
-1. **Never hard-code a colour.** Use a token, or add one. A hex value in a
-   component is a review defect.
+1. **Never write a colour value into a class.** Use a token, or add one.
+   `src/app/theme.test.ts` fails the build on a hex or an `rgb()`/`rgba()`
+   inside any Tailwind arbitrary value — `bg-[#…]` and
+   `shadow-[…rgba(…)…]` alike, since both have shipped here once. The
+   `white`/`black` exceptions above are on the record, not a precedent.
 2. **Text takes an ink tier; fills take a fill token.** `--primary` is a
    fill. Primary-coloured *text* is `--primary-strong`.
 3. **De-emphasis comes from the surface, never from opacity.** No component
@@ -264,13 +296,16 @@ anyone measured them, in components whose tests assert structure and text
 and therefore cannot see a computed style at all.
 
 Values with no rung on this ladder are written as arbitrary values rather
-than rounded to the nearest step: `rounded-[14px]` appears on the quick-add
-button, the continue strip and the course list row, all of which the design
-specifies as a literal 14px.
+than rounded to the nearest step: `rounded-[14px]` on the quick-add button,
+the continue strip and the course list row, all of which the design specifies
+as a literal 14px, and `rounded-[3px]` on the video seek rail.
 
 The reliable way to check one is to read `getComputedStyle(el)
 .borderTopLeftRadius` in a real browser against the design's own value, not
-to compare class names.
+to compare class names. `e2e/geometry.spec.ts` does exactly that for the ten
+radius and padding values that have been wrong here — jsdom applies no
+stylesheet, so a component test cannot see geometry at all, which is how
+every one of them shipped past a green suite.
 
 ## The `data-slot` convention
 

@@ -3,8 +3,7 @@
 Olive is a single Next.js application backed by PostgreSQL — deliberately
 one deployable unit rather than a separate API service and frontend, so
 self-hosting is one container plus a database. See
-[docs/adr/0001-single-nextjs-application.md](https://github.com/fsader/olive-lms/blob/main/docs/adr/0001-single-nextjs-application.md)
-for why.
+`docs/adr/0001-single-nextjs-application.md` in the repository for why.
 
 Reads happen in React Server Components, mutations through Server Actions,
 both reaching Postgres through Drizzle ORM. Every external service — email
@@ -364,8 +363,7 @@ row in it (there is no seed script yet, so creating that row is a manual
 step today). Every tenant-scoped table added from here on carries an
 `org_id` column referencing it, from that table's first migration rather
 than retrofitted later. See
-[docs/adr/0004-org-id-from-first-migration.md](https://github.com/fsader/olive-lms/blob/main/docs/adr/0004-org-id-from-first-migration.md)
-for why.
+`docs/adr/0004-org-id-from-first-migration.md` in the repository for why.
 
 ## Continuous integration
 
@@ -377,8 +375,11 @@ persona shells at 1280 and 375 in both themes (twelve scans), and the four
 learner screens at the same two widths and both themes (sixteen more). It
 also covers behaviour a scan cannot see — the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
-link by keyboard alone, and the absence of horizontal scroll at 375px. It
-is a real gate, not a report. See `.github/workflows/ci.yml`.
+link by keyboard alone, the absence of horizontal scroll at 375px, whether a
+fixed bar is hit-testing over a control that looks reachable, and the radii
+and padding in `e2e/geometry.spec.ts`, which need a real browser because
+jsdom applies no stylesheet. It is a real gate, not a report. See
+`.github/workflows/ci.yml`.
 
 Note what those scans cannot see: axe's `color-contrast` rule evaluates text
 only, so non-text contrast under WCAG 1.4.11 — focus indicators, control
