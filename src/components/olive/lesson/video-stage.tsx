@@ -36,6 +36,25 @@ const LARGE_STEP_SECONDS = 60
  * `aria-valuenow` is the raw seconds a screen reader would read as a bare
  * number ("1638") — `aria-valuetext` overrides that with the same clock
  * reading (`27:18 of 1:18:00`) the visible labels show.
+ *
+ * The transport bar's own controls (the play/pause button and the seek
+ * rail) carry `focus-visible:outline-video-scrim-foreground`, a scoped
+ * override of the app's base focus ring. That base rule paints its outline
+ * in `--primary`, a colour measured and audited for the app's ordinary
+ * light surfaces (`--background`, `--card`, `--muted`) — never for a
+ * component's own opaque dark chrome, which `--video-scrim` is. `--primary`
+ * against `--video-scrim` measures 2.89:1 in the light theme, under the 3:1
+ * WCAG 1.4.11 floor a focus indicator needs; `--video-scrim-foreground`
+ * against the same surface measures 13.28:1 light / 10.53:1 dark (see
+ * `theme.contrast.test.ts`, which reads this override's colour back out of
+ * this file rather than assuming it). The override changes only
+ * `outline-color` — width and offset still come from the base rule, since
+ * Tailwind's utility only sets the one property it names — so the ring
+ * looks like the rest of the product everywhere except its colour. Nothing
+ * outside the scrim is touched: this is not the same thing the rest of the
+ * codebase avoids, which is a component silently *replacing* an audited
+ * indicator with a worse one; this is a component measuring its own
+ * surface and scoping a fix to exactly the controls that sit on it.
  */
 export function VideoStage({
   title,
@@ -127,7 +146,7 @@ export function VideoStage({
             type="button"
             aria-label={playing ? 'Pause' : 'Play'}
             onClick={toggle}
-            className="grid shrink-0 place-items-center bg-transparent p-0 text-inherit"
+            className="grid shrink-0 place-items-center bg-transparent p-0 text-inherit focus-visible:outline-video-scrim-foreground"
           >
             <Icon name={playing ? 'pause' : 'play'} size={14} aria-hidden />
           </button>
@@ -144,7 +163,7 @@ export function VideoStage({
             aria-valuetext={`${formatClock(currentTime)} of ${formatClock(duration)}`}
             onKeyDown={handleKeyDown}
             onClick={handleRailClick}
-            className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15"
+            className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15 focus-visible:outline-video-scrim-foreground"
           >
             <div
               className="absolute inset-y-0 left-0 rounded-[3px] bg-olive"

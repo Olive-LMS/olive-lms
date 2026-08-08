@@ -111,12 +111,24 @@
      theme — the video screen behind it stays dark in both. White on
      `--video-scrim` measures 13.28:1 here; the `.dark` block below gives
      the token its own distinct value, at 10.53:1.
-     One caveat, not fixed here: the base `:focus-visible` outline (`--primary`)
-     is tuned for light-surface use, and in the light theme it is only 2.89:1
-     against this scrim — under the 3:1 WCAG 1.4.11 floor a focus indicator
-     needs. `--primary` is a site-wide token; changing it, or giving this one
-     component its own outline colour, is out of scope for a token pair whose
-     job is the fill and text, not the focus ring. */
+     The base app-wide `:focus-visible` outline (`--primary`) is correct for
+     the surfaces it was measured against — `--background`, `--card`,
+     `--muted` — but was never audited for a component's own opaque dark
+     chrome, and it is not: `--primary` against `--video-scrim` is only
+     2.89:1 in the light theme, under the 3:1 WCAG 1.4.11 floor. A component
+     that paints its own surface like this one is responsible for measuring
+     its own focus ring against it rather than assuming the page-level one
+     still holds; `video-stage.tsx` scopes a `focus-visible:outline-*`
+     override to just its own scrim-painted controls, in this same
+     `--video-scrim-foreground` (13.28:1 light / 10.53:1 dark against this
+     surface — see that file's own doc comment and
+     `theme.contrast.test.ts`, which binds the assertion to the override
+     this file's source actually declares rather than restating the figure
+     unchecked). That is different from a component silently replacing an
+     audited page-level indicator with a worse one, which is what this
+     codebase's convention against component-level `focus-visible` styling
+     exists to prevent; this is the opposite case, a component fixing a
+     real, measured shortfall the page-level rule cannot reach. */
   --video-scrim: #2E2E40;
   --video-scrim-foreground: #FFFFFF;
 
