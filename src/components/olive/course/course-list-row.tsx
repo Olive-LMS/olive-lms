@@ -23,10 +23,12 @@ const UNIT_STATE_LABEL: Record<CourseListUnit['state'], string> = {
  * 11px bold text in `--accent-yellow-2` (#F0C419) — 1.66:1 against white,
  * nowhere near WCAG AA's 4.5:1 floor for text. It becomes the design's own
  * yellow pill instead: `--pill-yellow-foreground` on `--pill-yellow`,
- * already contrast-audited in `theme.contrast.test.ts`, and already the
- * pairing the course-journey stepper reaches for when a unit is `current`
- * (`src/server/queries/course-detail.ts`'s `pill-yellow` "In progress"
- * badge) — so both screens say the same state the same way.
+ * already contrast-audited in `theme.contrast.test.ts`. The source design
+ * itself reaches for this same `pill pill-yellow` treatment for an
+ * in-progress unit on its course journey screen — no journey screen exists
+ * in this codebase yet (`src/server/queries/course-detail.ts` is a data
+ * module with no UI consumer) — so once one is built here, both will say
+ * the same state the same way, rather than each inventing its own.
  */
 function UnitState({ state }: { state: CourseListUnit['state'] }) {
   if (state === 'locked') {

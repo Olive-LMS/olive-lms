@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CourseListRow } from './course-list-row'
 import type { CourseListCourse } from '@/server/queries/course-list'
@@ -40,6 +40,20 @@ async function renderOpen() {
   await userEvent.click(screen.getByRole('button', { name: /psychology 101/i }))
 }
 
+/**
+ * The row for a given unit, found by its title. `done` and `available` both
+ * render the identical grey `Badge`, differing only by label text — so
+ * `screen.getByText('Complete')` alone finds *a* pill somewhere on the page,
+ * not necessarily the one the `done` unit actually produced. Scoping to the
+ * unit's own row binds the assertion to the unit whose state is under test,
+ * not merely to whichever element happens to contain the expected string.
+ */
+function unitRow(title: string) {
+  const row = screen.getByText(title).closest('li')
+  if (!row) throw new Error(`no <li> row found for a unit titled "${title}"`)
+  return within(row)
+}
+
 describe('CourseListRow', () => {
   it('never renders state as bare yellow text', async () => {
     const { container } = render(<CourseListRow course={course} />)
@@ -49,7 +63,7 @@ describe('CourseListRow', () => {
 
   it('carries the in-progress state on a pill whose pair is contrast-audited', async () => {
     await renderOpen()
-    const badge = screen.getByText('In progress')
+    const badge = unitRow('Neuroscience').getByText('In progress')
     expect(badge).toHaveClass('bg-pill-yellow')
     expect(badge).toHaveClass('text-pill-yellow-foreground')
   })
@@ -80,21 +94,21 @@ describe('CourseListRow', () => {
 
   it('renders a done unit as a grey pill labelled Complete', async () => {
     await renderOpen()
-    const badge = screen.getByText('Complete')
+    const badge = unitRow('The History and Methods of Psychology').getByText('Complete')
     expect(badge).toHaveClass('bg-pill-grey')
     expect(badge).toHaveClass('text-pill-grey-foreground')
   })
 
   it('renders an available unit as a grey pill labelled Available', async () => {
     await renderOpen()
-    const badge = screen.getByText('Available')
+    const badge = unitRow('Sensation and Perception').getByText('Available')
     expect(badge).toHaveClass('bg-pill-grey')
     expect(badge).toHaveClass('text-pill-grey-foreground')
   })
 
   it('renders a locked unit as muted text with a lock icon, never a pill', async () => {
     await renderOpen()
-    const locked = screen.getByText('Locked')
+    const locked = unitRow('Learning and Memory').getByText('Locked')
     expect(locked).toHaveClass('text-muted-foreground-subtle')
     expect(locked.closest('[data-slot="badge"]')).toBeNull()
     expect(locked.querySelector('svg')).not.toBeNull()
