@@ -6,39 +6,337 @@ self-hosting is one container plus a database. See
 [docs/adr/0001-single-nextjs-application.md](https://github.com/fsader/olive-lms/blob/main/docs/adr/0001-single-nextjs-application.md)
 for why.
 
-## The decided shape
+Reads happen in React Server Components, mutations through Server Actions,
+both reaching Postgres through Drizzle ORM. Every external service — email
+today, identity, storage, video and search as they are built — is reached
+through an adapter interface in `src/server/adapters/`, never a vendor SDK
+imported directly into application code.
 
-Reads happen in React Server Components, mutations through Server
-Actions, both reaching Postgres through Drizzle ORM. Every external
-service — email today, identity, storage, video, and search as they are
-built — is reached through an adapter interface in
-`src/server/adapters/`, never a vendor SDK imported directly into
-application code.
+The database is wired up — schema, migrations, a client, a Postgres service
+in CI — but only the `organizations` table exists so far. Everything the
+learner screens display comes from a fixture set instead, read through the
+same query layer a database will be read through. The rest of this page is
+mostly about that layer, because it is the part of the codebase a
+contributor has to understand before changing anything a screen shows.
+
+## The read path
 
 ```
-Browser
-  │
-  ├─ React Server Components ── reads ──┐
-  ├─ Server Actions ──────────── writes ┤
-  │                                     ▼
-  │                              Drizzle ORM
-  │                                     ▼
-  │                               PostgreSQL
-  │
-  └─ external services ── src/server/adapters
-       ── email (implemented) · identity · storage · video · search (declared)
+src/fixtures/         facts — courses, units, lessons, progress, grades,
+      │               activity, and the reference instant they are dated from
+      ▼
+src/server/derive/    unit state, course progress, lesson progress
+src/server/grading/   the course percentage and its letter
+      │
+      ▼
+src/server/queries/   four view-model builders, one per screen
+      │
+      ▼
+src/app/(learn)/…     React Server Components — render, and nothing else
 ```
 
-## Where things live today
+Everything flows one way. A screen calls exactly one query and renders what
+comes back.
+
+**No screen imports fixture data and no screen calls a derivation
+function.** Each of the four learner screens imports precisely two constants
+from `src/fixtures/` — `CURRENT_USER_ID` and `REFERENCE_NOW` — hands them to
+its query, and everything else on the page arrives in that one return value.
+Presentation components go one step further: they import *types* from the
+query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`) and
+never touch a fixture module at all.
+
+Two things follow from that, and both are the reason for the rule:
+
+- **There is one seam to replace.** When a database arrives, four function
+  bodies change. Nothing above them does — see below.
+- **A computed value is computed once.** If a screen could reach past the
+  query layer, the same percentage would end up derived in two places, and
+  the two would eventually disagree without anything failing.
+
+Queries return view models, not rows. `DashboardLesson` is a `Lesson` plus
+what a lesson card actually needs — a computed `href`, a formatted duration
+and schedule label, a derived progress percentage and status — and minus
+`unitId` and `durationSeconds`, which no template uses. Shaping the return
+value for the template rather than for the table is what lets the storage
+underneath change without the template noticing.
+
+## Nothing stores what it can derive
+
+A fixture row holds facts. It never holds a value the UI is responsible for
+computing.
+
+The concrete case: PSY101 has 20 required lessons, 14 of which this learner
+has completed, so its course card reads **70%**. That number is written down
+nowhere. Suppose it were — a `progress: 70` field on the course row. The
+moment the learner finished one more lesson, the lesson records would say
+75% and the stored field would still say 70. The screen would show 70,
+because a stored value looks like ground truth, and nothing anywhere would
+be failing. The disagreement is invisible precisely when it matters.
+
+The same reasoning runs through the fixture set:
+
+- A grade row carries the **score** (a fact) and never the **letter**
+  (computed by matching that score against a scheme's bands).
+- A unit carries a **release rule** — `immediate`, `afterUnit`, or
+  `onDate` — and never a stored `locked` / `available` / `done` label.
+  Whether a gate is open is a question the rule answers *together with*
+  the learner's completions, at read time.
+- A grade category with items but no matching rows in `grades` is, by
+  construction, ungraded. There is no "is this graded yet" flag to go stale.
+
+`src/fixtures/fixtures.test.ts` enforces this rather than trusting the
+convention. It parses every file in `src/fixtures/` with the TypeScript
+compiler and fails the build on any property named `progress`, `percent`,
+`grade`, `pct`, `passed`, `dim`, `fade` or `state` — the first five being
+values a computation owns, the last three being presentation state stored as
+data.
+It reads the real syntax tree, so a key written as `{ 'progress': … }` or
+`{ ['progress']: … }` is caught the same as a plain one, and a key built at
+runtime is rejected outright because it cannot be checked. `letter` is
+deliberately *not* on the list: a grading scheme's band letters are facts
+the scheme owns.
+
+The scanner can only catch what it names, so the list is scoped to derived
+values the screens have actually surfaced. Add to it when you add a
+computation, rather than assuming a convention will hold.
+
+`src/server/derive/parity.test.ts` closes the other half of the gap. Every
+other derivation test builds its own small inputs by hand, so none of them
+would notice a fixture drifting. That one loads the real fixture data, runs
+it through the real derivation functions, and pins the results to the
+figures the design actually displays — 70 / 45 / 28 / 12 / 0 / 0 percent
+across the six courses, the letters B+, A− and B, `null` for the three
+courses with no grade categories at all, PSY101's unrounded 88.43, and the
+exact `done` / `current` / `available` / `locked` sequence each course's
+stepper draws. A change on either side that would alter what a learner sees
+now has to break a test to land.
+
+## The reference clock
+
+Nothing in the application code reads the system clock. There is no
+`Date.now()` and no zero-argument `new Date()` anywhere in `src/`.
+
+Every function that needs to know "when" takes the instant as a parameter,
+named `now`, threaded from the screen down. The screens pass `REFERENCE_NOW`
+from `src/fixtures/now.ts`:
+
+```ts
+export const REFERENCE_NOW = '2026-05-20T10:00:00.000Z'
+```
+
+That is a Wednesday inside the spring term's seventh week — which is why the
+dashboard header reads `Week 7 · May 18–24`. The whole fixture set is dated
+around it.
+
+Two problems this avoids:
+
+- **Tests that rot.** Date-gated content release and the dashboard's
+  current-week window both depend on when the code speaks from. A test
+  pinned to "right now" passes today and fails next month for no reason a
+  reader can see.
+- **Answers that depend on where the reader is.** Every calendar field is
+  read back through a `getUTC*` accessor, never its local-time equivalent.
+  A formatter reading local time puts "Yesterday" on a different real day
+  depending on which side of midnight a reader's timezone sits — a bug that
+  is invisible on the machine that introduced it.
+
+`src/lib/format.test.ts` proves the second point rather than asserting it:
+three tests set `process.env.TZ` to `Pacific/Kiritimati` mid-test and
+re-assert the same expected output. If you write one, restore the timezone
+in a `finally` and *delete* the key when it was unset to begin with —
+assigning `undefined` to `process.env.TZ` stores the literal string
+`"undefined"`, which is not a zone, and every later test in the file then
+runs under whatever Node falls back to.
+
+When real data arrives, `now` comes from the request instead of a constant.
+No signature changes.
+
+## The four queries
+
+| Route | Query | Returns |
+|---|---|---|
+| `/dashboard` | `getDashboard(userId, now)` | `DashboardView` |
+| `/courses` | `getCourseList(userId, now)` | `CourseListView` |
+| `/courses/[course]` | `getCourseDetail(userId, courseId, now)` | `CourseDetailView \| null` |
+| `/courses/[course]/units/[unit]/lessons/[lesson]` | `getLesson(userId, courseId, unitId, lessonId, now)` | `LessonView \| null` |
+
+Four properties they share, all of which matter once storage changes:
+
+- **Each is `async`**, even though every fixture read inside is synchronous.
+  A caller already writing `await getCourseList(…)` does not change when the
+  body starts doing I/O.
+- **Each filters per-learner data by the requesting user** rather than
+  assuming a fixture is already scoped to one. The fixtures are
+  catalog-wide, and they deliberately carry rows belonging to other learners
+  so that a query which forgot to filter would have something real to
+  wrongly return. `getCourseList` and `getCourseDetail` go further and gate
+  on an enrollment row, so a course that exists but that this learner is not
+  enrolled in resolves the same way an unknown id does.
+- **Each takes `now` explicitly** rather than reading a clock.
+- **The two that resolve a dynamic URL segment return `null`** rather than a
+  partial view, and their routes call `notFound()`.
+
+`getLesson` is the one to read if you are adding a route with more than one
+segment. It takes the course, unit and lesson ids and checks each against
+the one above it — the unit against the course, then the lesson against the
+unit — because a lesson id is unique on its own, so a signature accepting
+only the lesson id would happily render a real lesson underneath whatever
+course and unit a stale or hand-edited URL named. That page looks internally
+consistent and is entirely wrong. It also refuses a unit whose release has
+not opened, which is the only reason it needs `now` at all.
+
+## Where a real database lands
+
+In four function bodies, and nowhere else.
+
+The layer above them is already shaped for it: the signatures return
+promises, the return types are view models rather than rows, and the screens
+already `await`. The layer below is already shaped for it too — every
+derivation function takes plain arrays of rows and returns a number, a map,
+or `null`, so it does not care whether those rows came from a fixture module
+or a `SELECT`.
+
+What changes at the same time:
+
+- `userId` comes from a session rather than `CURRENT_USER_ID`.
+- `now` comes from the request rather than `REFERENCE_NOW`.
+- Reading a fixture array becomes a query with a `where` clause; the
+  in-memory `Map` lookups those bodies build become joins.
+
+What does not change: the rule that a derived value stays derived. A
+database is a reason to store *facts* durably, not a reason to add a
+`progress` column. The scanner in `src/fixtures/fixtures.test.ts` guards the
+fixture set; the same judgement applies to a schema.
+
+## The derivations
+
+Small, pure, and each testable on hand-built inputs.
+
+| Function | Answers |
+|---|---|
+| `deriveUnitStates(units, lessons, progress, now)` | every unit's `done` / `current` / `available` / `locked`, for one whole course at once |
+| `deriveCourseProgress(lessons, progress)` | completed required lessons as an integer percentage |
+| `deriveLessonProgress(lesson, progress)` | how far into one lesson the learner is, 0–100 |
+| `remainingSeconds(lessons, progress)` | seconds of unwatched material left across a set of lessons |
+| `computeCourseGrade(categories, items, grades, scheme)` | `{ percent, letter }`, or `null` when nothing is graded |
+
+Four rules inside them that are not obvious from the signatures:
+
+**Unit state resolves per course, never per unit.** An `afterUnit` release
+rule has to know whether the unit it names is complete, and that is itself
+derived — and those dependencies chain. Taking a unit's state as a parameter
+would let the caller and the function disagree about the same fact. A cycle
+in the release rules throws immediately rather than recursing forever.
+
+**Optional lessons never move a percentage.** `deriveCourseProgress` counts
+completed required lessons against the required count only, on both sides of
+the ratio, so adding optional material to a course cannot change its number.
+
+**A completion timestamp beats a playhead position.** `deriveLessonProgress`
+returns 100 for any lesson with a `completedAt`, whatever `positionSeconds`
+says — a learner can mark a video done without scrubbing to its final
+second. With no progress row, or a duration of zero, it returns 0 rather
+than dividing by a duration that is not there, and it clamps the result to
+0–100 because a recorded position can genuinely run past the end.
+
+**A grade renormalizes against what has actually been graded.**
+`computeCourseGrade` keeps only the items in a category that have a matching
+row in `grades`, skips any category with none, and rescales the surviving
+categories' weights against each other rather than against the full 100 the
+scheme declares. Weighting against the declared total would drag every
+learner down by the weight of every exam that has not happened yet: PSY101's
+final exam category has an item and no grades, so the rollup renormalizes
+40/20/10 against a 70-point base — which is how a learner who has not sat
+the final can honestly read B+. It returns `null`, not zero, when nothing at
+all is graded, and the screen renders that as an em-dash rather than a
+number implying a score exists. The letter is derived from the *unrounded*
+percentage, so a course sitting at 89.6 lands in the band 89.6 belongs to
+rather than the one its displayed 90 would suggest.
+
+One arithmetic convention worth copying: both percentage calculations
+multiply before dividing — `complete * 100 / total`, not
+`complete / total * 100`. Dividing first introduces a binary floating-point
+remainder that the later multiplication carries forward, and rounding does
+not always absorb it. 23 of 40 is the plain case: `23 * 100 / 40` is exactly
+57.5 and rounds to 58, while `23 / 40 * 100` is 57.49999999999999 and rounds
+to 57. There is no way to know in advance which of a catalog's lesson counts
+lands on a diverging ratio, so the safer order is used unconditionally.
+
+## Routes: three persona groups, one shell
+
+`src/app/` has three route groups — `(learn)`, `(teach)`, `(admin)` — and
+each one's `layout.tsx` does nothing but hand the shell its navigation:
+
+```tsx
+export default function LearnLayout({ children }: { children: React.ReactNode }) {
+  return <AppShell nav={NAV_BY_PERSONA.learn}>{children}</AppShell>
+}
+```
+
+Route groups rather than a dynamic `/[persona]/…` segment, so each persona's
+URLs stay plain — `/teaching`, not `/teach/teaching` — while all three share
+one `AppShell`. `src/app/page.tsx` redirects to `/dashboard`.
+
+`AppShell` is a **server** component and takes its navigation as a prop, so
+it holds no notion of who is signed in. Both halves of that are the same
+decision: there is no authentication in this codebase yet, and a session
+lookup or role check living in the shell would work today and then have to
+be found and removed once real authentication exists. A prop that three
+static layouts each supply once has nothing to remove. Keeping it a server
+component is also what keeps `children` server-rendered — the rail, header,
+compact bottom bar, quick-add button and toaster are the client components
+it composes, and it is not one of them.
+
+Navigation itself is plain TypeScript in
+`src/components/olive/shell/nav-config.ts`, with no dependency on React,
+Next.js or the DOM, so its route matching can be exercised without rendering
+anything. `activeNavId(nav, pathname)` returns the id of the longest prefix
+that is a genuine ancestor of `pathname` — longest, not first declared,
+which is what makes `/admin/people/42` resolve to People rather than Org.
+"Ancestor" means `pathname` equals the prefix or continues past it with a
+`/`, so `/administration` cannot light up the `/admin` item. It expects a
+bare path with no query string or hash; that is a stated precondition, not a
+case it defends against, because its only real caller is Next.js's
+`usePathname()`.
+
+A nav item may list extra `matches` prefixes. Several screens — the profile
+page, notifications, support, search — have no nav entry of their own, and
+without an alias list those routes would leave every item unmarked instead
+of falling back to the destination a user would call "where I actually am".
+
+`mobileNav(nav)` truncates to `MOBILE_NAV_LIMIT` (5) for the compact bottom
+bar, keeping declared order. The learner nav has six items, so Settings
+drops there and stays reachable from the header's account menu.
+
+## Where things live
 
 | Path | Holds |
 |---|---|
-| `src/app/` | Routes (Next.js App Router) — currently the homepage and `/design-system`; more are added as features are built |
-| `src/components/ui/` | shadcn/ui primitives, Olive-themed: `Button`, `Badge`, `Card` |
-| `src/components/olive/` | Composites with no shadcn equivalent: the icon wrapper, the two brand illustrations, the theme toggle |
+| `src/app/(learn)/`, `(teach)/`, `(admin)/` | Routes, one group per persona, each with its own layout |
+| `src/app/theme.css`, `globals.css` | The token layer and the base stylesheet — see [Design System](Design-System) |
+| `src/components/ui/` | shadcn/ui primitives, Olive-themed — fourteen families |
+| `src/components/olive/` | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations |
+| `src/fixtures/` | Facts, plus `REFERENCE_NOW` and `CURRENT_USER_ID`. No derived values, no presentation state |
+| `src/server/derive/`, `src/server/grading/` | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing |
+| `src/server/queries/` | The four view-model builders. The seam a database replaces |
 | `src/server/adapters/` | External service interfaces; email is the one with real implementations |
 | `src/db/schema/` | Drizzle schema, one file per bounded area — `organizations` today |
-| `src/lib/` | Cross-cutting utilities: environment validation (`env.ts`), the `cn()` class-merge helper |
+| `src/lib/` | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper |
+
+Two of those are worth calling out for a new contributor.
+
+`src/lib/routes.ts` is two functions, and exists so a URL is written once
+rather than assembled by hand at each call site. Every course and lesson
+link in the app goes through `courseHref` or `lessonHref`; a hand-written
+template string at even one call site could drift without any test noticing
+until a link broke in a browser.
+
+`src/lib/format.ts` holds every user-facing string conversion. Two of its
+functions look interchangeable and are not: `formatClock` renders `0:12` for
+a player's scrubber, where a ragged single digit beside a duration is
+normal, and `formatCueTime` renders `00:12` for a transcript, where a column
+of stacked timestamps makes the ragged edge read as a defect.
 
 ## Tenancy
 
@@ -54,8 +352,19 @@ for why.
 ## Continuous integration
 
 Every push and pull request runs `typecheck`, `lint`, the unit suite, a
-database migration against a real Postgres service container, and a
-Playwright suite that builds a production build and scans
-`/design-system` for accessibility violations with
-`@axe-core/playwright`, in both light and dark mode — a real gate, not a
-report. See `.github/workflows/ci.yml`.
+migration against a real Postgres service container, and a Playwright suite
+that makes a production build and drives it. That suite scans with
+`@axe-core/playwright`: the design-system page in both themes, the three
+persona shells at 1280 and 375 in both themes (twelve scans), and the four
+learner screens at the same two widths and both themes (sixteen more). It
+also covers behaviour a scan cannot see — the root redirect, the rail /
+bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
+link by keyboard alone, and the absence of horizontal scroll at 375px. It
+is a real gate, not a report. See `.github/workflows/ci.yml`.
+
+Note what those scans cannot see: axe's `color-contrast` rule evaluates text
+only, so non-text contrast under WCAG 1.4.11 — focus indicators, control
+boundaries, state indicators — passes straight through every one of them.
+`src/app/theme.contrast.test.ts` exists to cover that gap; the
+[Design System](Design-System) page describes exactly what it does and does
+not guarantee.

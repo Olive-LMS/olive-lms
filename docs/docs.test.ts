@@ -164,4 +164,26 @@ describe('engineering notes', () => {
       expect(covered, `no notes entry covers "${area}"`).toContain(area)
     }
   })
+
+  it('covers every area of the course journey', () => {
+    // Matched against entry *titles* only, the same as the two blocks above.
+    // Notes are titled by subject, so a title is the one part of an entry
+    // that states what it is about; matching bodies too would let a renamed
+    // entry keep satisfying this list on an incidental mention elsewhere,
+    // which is how a coverage check ends up certifying nothing.
+    const covered = entries('docs/notes/course-journey.md')
+      .map((e) => e.title.toLowerCase())
+      .join(' | ')
+    for (const area of [
+      'fixtures',
+      'derivation',
+      'grading',
+      'queries',
+      'journey',
+      'lesson',
+      'contrast',
+    ]) {
+      expect(covered, `no notes entry covers "${area}"`).toContain(area)
+    }
+  })
 })
