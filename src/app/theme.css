@@ -99,6 +99,32 @@
      under .dark — those markers render identically in both modes. */
   --illustration-highlight: #FFFFFF;
 
+  /* The lesson video's own screen: an opaque base plus a decorative wash of
+     two brand-tinted radial gradients over a vertical light-to-dark linear
+     one. Both are tokens rather than literals in the component for the same
+     reason `--video-scrim` is: every colour in this product is themeable
+     and inspectable from `theme.css`, not scattered into arbitrary Tailwind
+     values. Unlike a translucent utility layered over a token that moves
+     between themes (the failure this codebase already hit once, at 1.37:1,
+     when a 15%-opacity fill sat over `--card` and `.dark` moved `--card`
+     out from under it), `--video-frame-wash` carries its own colour stops
+     baked directly into the token's value — there is no separate surface
+     for a browser to composite it against, so there is no equivalent
+     ambiguity for `.dark` to get wrong. `.dark` still gets its own values
+     below regardless, both the base and the wash's linear end lightened by
+     the same (+14,+14,+21) step the light theme's own base-to-wash-end
+     relationship uses, so the two themes read as the same screen rather
+     than one looking like a mistake next to the other. No text or icon
+     with a meaning to convey sits directly on this wash — the controls
+     that do (the transport bar, its play/pause icon) sit on the separate,
+     contrast-audited `--video-scrim` above — so nothing here is a pairing
+     for `theme.contrast.test.ts` to assert; if that ever stops being true,
+     assert it there. */
+  --video-frame: #1C1C28;
+  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
+    linear-gradient(180deg, var(--video-frame), #2A2A3D);
+
   /* The lesson video's transport bar. The design paints it
      `rgba(46,46,64,0.92)` over `.video-frame`'s own dark screen — composited,
      that is rgb(45,45,62) against the frame's darkest stop, a 1.02:1 ratio
@@ -191,6 +217,15 @@
   --input: var(--input-border);
   /* 2.37:1 composited over the dark surfaces — decorative, same as light. */
   --ring: rgba(110, 203, 160, 0.38);
+  /* The same base-to-wash-end step as the light theme (+14,+14,+21 per
+     channel: #1C1C28 -> #2A2A3D there), applied to a lightened base so the
+     screen reads as the same object in both themes rather than one looking
+     mistaken. The wash's two radial tints are untouched — brand accents,
+     not derived from either base colour. */
+  --video-frame: #22222E;
+  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
+    linear-gradient(180deg, var(--video-frame), #303043);
   /* A step lighter than the light theme's value so the bar keeps some
      separation from the app's own dark card (#171A21) rather than
      converging on nearly the same near-black. White text still measures
