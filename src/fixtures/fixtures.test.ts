@@ -13,7 +13,21 @@ import ts from 'typescript'
  */
 const BANNED = ['progress', 'percent', 'grade', 'pct', 'passed', 'dim', 'fade', 'state']
 
-/** Every property name declared in `source`, however it is written. */
+/** Extract a property name or throw if it is not a literal. */
+const nameOf = (name: ts.PropertyName): string => {
+  if (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) {
+    return name.text
+  }
+  if (ts.isComputedPropertyName(name) && ts.isStringLiteralLike(name.expression)) {
+    return name.expression.text
+  }
+  throw new Error(
+    `fixtures may only declare literal property names, so that every key can be checked; ` +
+      `found one built at runtime: ${name.getText()}`,
+  )
+}
+
+/** Every property name declared in `source`, however it is written. Rejects dynamic keys. */
 function keysIn(source: string): string[] {
   const file = ts.createSourceFile('probe.ts', source, ts.ScriptTarget.Latest, true)
   const keys: string[] = []
@@ -21,13 +35,16 @@ function keysIn(source: string): string[] {
   const visit = (node: ts.Node): void => {
     if (ts.isShorthandPropertyAssignment(node)) {
       keys.push(node.name.text)
-    } else if (ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) {
-      const name = node.name
-      if (ts.isIdentifier(name) || ts.isStringLiteralLike(name)) {
-        keys.push(name.text)
-      } else if (ts.isComputedPropertyName(name) && ts.isStringLiteralLike(name.expression)) {
-        keys.push(name.expression.text)
-      }
+    } else if (
+      ts.isPropertyAssignment(node) ||
+      ts.isPropertySignature(node) ||
+      ts.isPropertyDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isMethodSignature(node)
+    ) {
+      keys.push(nameOf(node.name))
     }
     ts.forEachChild(node, visit)
   }
@@ -38,6 +55,16 @@ function keysIn(source: string): string[] {
 
 function bannedKeysIn(source: string): string[] {
   return [...new Set(keysIn(source).filter((k) => BANNED.includes(k)))].sort()
+}
+
+/** Scan a fixture file and throw with context if the scan fails. */
+function scanFixtureFile(filename: string, source: string): string[] {
+  try {
+    return bannedKeysIn(source)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    throw new Error(`${filename}: ${message}`)
+  }
 }
 
 describe('the key scanner', () => {
@@ -74,6 +101,21 @@ describe('the key scanner', () => {
   it('does not match member access like x.y', () => {
     expect(bannedKeysIn('const obj = {}; obj.progress: unknown')).toEqual([])
   })
+
+  it.each([
+    ['a getter', 'const x = { get progress() { return 70 } }'],
+    ['a setter', 'const x = { set progress(v: number) {} }'],
+    ['a method', 'const x = { progress() { return 70 } }'],
+  ])('finds a banned key declared as %s', (_form, source) => {
+    expect(bannedKeysIn(source)).toEqual(['progress'])
+  })
+
+  it.each([
+    ['a template expression', 'const x = { [`${"progress"}`]: 70 }'],
+    ['a variable', 'const k = "progress"; const x = { [k]: 70 }'],
+  ])('refuses to scan a key built at runtime — %s', (_form, source) => {
+    expect(() => bannedKeysIn(source)).toThrow(/literal property names/)
+  })
 })
 
 const FIXTURE_DIR = resolve(process.cwd(), 'src/fixtures')
@@ -92,7 +134,7 @@ describe('fixtures store facts', () => {
   })
 
   it.each(fixtureFiles)('%s stores no derived value', (file) => {
-    const found = bannedKeysIn(readFileSync(`${FIXTURE_DIR}/${file}`, 'utf8'))
+    const found = scanFixtureFile(file, readFileSync(`${FIXTURE_DIR}/${file}`, 'utf8'))
     expect(found, `${file} carries derived keys: ${found.join(', ')}`).toEqual([])
   })
 })
