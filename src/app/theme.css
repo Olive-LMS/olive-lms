@@ -159,7 +159,8 @@
   --video-scrim-foreground: #FFFFFF;
 
   /* The lesson screen's notes panel: a cream card fill and a paler fill for
-     each note's own body, neither of which has an equivalent token yet.
+     each note's own body, neither of which matched an existing token, so
+     both are declared here.
      Reproduced at the design's literal values rather than approximated,
      because both are already light enough that --foreground clears AA
      against them by a wide margin — measured directly with the same
