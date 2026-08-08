@@ -1,4 +1,4 @@
-import { courses } from '@/fixtures/catalog'
+import { courses, enrollments } from '@/fixtures/catalog'
 import { lessons, transcriptCues, units } from '@/fixtures/content'
 import { lessonProgress, notes } from '@/fixtures/progress'
 import type { LessonKind } from '@/fixtures/types'
@@ -50,6 +50,13 @@ export type LessonView = {
  * checked against the one above it (the lesson against the unit, the unit
  * against the course) and any mismatch returns `null` instead of a page that
  * lies about where it is.
+ *
+ * Those checks only prove the three ids agree with each other, which is a
+ * different question from whether this learner may read them. Enrollment is
+ * the check that answers that one, and it is the same gate `getCourseList`
+ * and `getCourseDetail` apply — without it, a learner refused the course's
+ * own journey screen could still open every lesson underneath it by URL, and
+ * read the whole unit's lesson titles out of the stepper on the way past.
  */
 export async function getLesson(
   userId: string,
@@ -60,6 +67,8 @@ export async function getLesson(
 ): Promise<LessonView | null> {
   const course = courses.find((c) => c.id === courseId)
   if (!course) return null
+
+  if (!enrollments.some((e) => e.userId === userId && e.courseId === course.id)) return null
 
   const unit = units.find((u) => u.id === unitId)
   if (!unit || unit.courseId !== course.id) return null
@@ -112,9 +121,12 @@ export async function getLesson(
     }))
 
   // Notes are per-learner data, so they are filtered by userId as well as by
-  // lessonId — the same guard `getDashboard` applies to activityEvents, kept
-  // here even though the current fixture set holds notes for one learner
-  // only, so this stays correct the day a second learner's notes exist.
+  // lessonId — the same guard `getDashboard` applies to activityEvents. The
+  // enrollment gate above does not cover this: two learners enrolled in the
+  // same course both resolve past it and then read the same lesson, so the
+  // owner check is the only thing standing between one learner's private
+  // notes and the other's screen. `notes` carries a row belonging to another
+  // learner on this very lesson so that stays provable rather than incidental.
   const myNotes: NoteView[] = notes
     .filter((note) => note.lessonId === lesson.id && note.userId === userId)
     .slice()

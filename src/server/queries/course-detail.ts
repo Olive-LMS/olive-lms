@@ -119,7 +119,10 @@ export async function getCourseDetail(
 
   // Team activity is the learner's own teamwork notifications across every
   // course they are enrolled in, not just this one — filtered by userId,
-  // never by courseId. An event whose actor cannot be resolved is dropped
+  // never by courseId. That makes userId the only thing scoping this list to
+  // one person, so `activityEvents` carries a teamwork row owned by another
+  // learner (`act_carl_teamwork_1`) purely so dropping the check has a
+  // visible consequence. An event whose actor cannot be resolved is dropped
   // rather than shown with a placeholder name.
   const teamwork: TeamworkView[] = activityEvents
     .filter((e) => e.userId === userId && e.kind === 'teamwork')
@@ -137,8 +140,12 @@ export async function getCourseDetail(
     }))
 
   // Updates are this course's own activity feed, excluding teamwork rows
-  // (already shown above) — filtered by both userId and courseId, since
-  // activityEvents is a catalog-wide fixture, not pre-scoped to one learner.
+  // (already shown above). Both clauses of the filter carry their own weight
+  // and the fixtures make each one visible: `activityEvents` is catalog-wide
+  // rather than pre-scoped to one learner, so dropping `userId` lets
+  // `act_anisha_overdue_1` through; and a learner's rows span every course
+  // they are enrolled in, so dropping `courseId` renders Donna's SOC101
+  // overdue notice (`act_donna_overdue_1`) inside PSY101's updates rail.
   const updates: ActivityRowView[] = activityEvents
     .filter((e) => e.userId === userId && e.courseId === course.id && e.kind !== 'teamwork')
     .slice()

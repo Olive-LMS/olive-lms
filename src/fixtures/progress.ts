@@ -71,7 +71,16 @@ export const lessonProgress: readonly LessonProgress[] = [
   },
 ]
 
-/** Donna's notes on the lesson currently on screen, at the prototype's six timestamps. */
+/**
+ * Notes on the lesson currently on screen: Donna's six, at the prototype's
+ * six timestamps, plus one belonging to another learner. Notes are the most
+ * private thing a learner leaves behind, and the lesson screen reads them
+ * from a catalog-wide array — so the foreign row exists for the same reason
+ * `activity.ts` carries two of its own: a query that filtered by lesson and
+ * forgot to filter by owner has something real to wrongly surface, instead of
+ * being accidentally correct because every note in the fixture set happened
+ * to belong to the same person.
+ */
 export const notes: readonly Note[] = [
   {
     id: 'note_donna_1',
@@ -120,5 +129,15 @@ export const notes: readonly Note[] = [
     atSeconds: 195,
     body: 'Compare this to Freud on dream interpretation for the unit 6 essay.',
     createdAt: '2026-05-19T19:07:00.000Z',
+  },
+  // Not Donna's, on the same lesson, at a timestamp none of hers uses so a
+  // leak shows up in the ordering assertion as well as in a count.
+  {
+    id: 'note_carl_1',
+    userId: 'usr_carl',
+    lessonId: 'lsn_psy101_6_2',
+    atSeconds: 42,
+    body: 'Ask in the study group whether the shadow counts as an archetype.',
+    createdAt: '2026-05-19T20:15:00.000Z',
   },
 ]

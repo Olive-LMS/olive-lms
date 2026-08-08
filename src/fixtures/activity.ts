@@ -59,10 +59,14 @@ export const calendarEvents: readonly CalendarEvent[] = [
 ]
 
 /**
- * The activity feed. Mostly `usr_donna`'s, plus one row for `usr_anisha` so a
- * query that reads this fixture has another learner's data to wrongly leak
- * if it forgets to filter by user. Every body is distinct — the prototype
- * repeated one string five times.
+ * The activity feed. Mostly `usr_donna`'s, plus two rows belonging to other
+ * learners so a query that reads this fixture has another learner's data to
+ * wrongly leak if it forgets to filter by user. The two foreign rows carry
+ * different `kind`s on purpose: a feed built from every row regardless of
+ * owner and a teamwork list built from every row regardless of owner are two
+ * separate mistakes, and one foreign row of a single kind can only ever catch
+ * one of them. Every body is distinct — the prototype repeated one string
+ * five times.
  */
 export const activityEvents: readonly ActivityEvent[] = [
   {
@@ -122,5 +126,20 @@ export const activityEvents: readonly ActivityEvent[] = [
     kind: 'overdue',
     body: 'OVERDUE - SOC101 - Reading Response',
     occurredAt: '2026-05-19T09:00:00.000Z',
+  },
+  // Also not Donna's, and `teamwork` rather than `overdue`: the course
+  // screen's teamwork list is filtered by userId alone, with no courseId
+  // clause, so `act_anisha_overdue_1` above never reaches it — its `kind`
+  // excludes it first, whether or not the owner check is there. This row is
+  // the one that makes that check provable, and it names a course Donna is
+  // enrolled in so nothing else would keep it out.
+  {
+    id: 'act_carl_teamwork_1',
+    userId: 'usr_carl',
+    courseId: 'crs_psy101',
+    actorId: 'usr_anisha',
+    kind: 'teamwork',
+    body: 'Anisha Bowes answered your question in the PSY101 study group',
+    occurredAt: '2026-05-20T09:40:00.000Z',
   },
 ]

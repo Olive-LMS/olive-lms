@@ -32,6 +32,24 @@ describe('getCourseDetail', () => {
     expect(withDetail[0]!.detail!.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
   })
 
+  it("does not leak another learner's teamwork into this learner's rail", async () => {
+    // act_carl_teamwork_1 belongs to usr_carl and names crs_psy101. `teamwork`
+    // is deliberately not filtered by courseId — a learner's team activity
+    // spans every course they are in — so userId is the only clause keeping
+    // this row out, and it is `kind: 'teamwork'` so the kind clause does not
+    // do the work instead.
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.teamwork.map((r) => r.id)).not.toContain('act_carl_teamwork_1')
+  })
+
+  it("keeps another course's updates out of this course's rail", async () => {
+    // act_donna_overdue_1 is Donna's own row, so the userId clause passes it;
+    // it names crs_soc101 and is not teamwork, so only the courseId clause
+    // stops SOC101's overdue notice rendering inside PSY101's updates.
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.updates.map((row) => row.id)).not.toContain('act_donna_overdue_1')
+  })
+
   it('lists two teamwork entries, each with a resolved actor name', async () => {
     const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
     expect(view!.teamwork).toHaveLength(2)

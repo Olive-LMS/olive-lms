@@ -43,7 +43,8 @@ describe('getDashboard', () => {
   it('does not leak another learner\'s activity onto this one\'s dashboard', async () => {
     // act_anisha_overdue_1 belongs to usr_anisha, not CURRENT_USER_ID. If
     // getDashboard ever stopped filtering activityEvents by userId, this row
-    // would appear alongside Donna's five and push the count to six.
+    // and act_carl_teamwork_1 would both appear alongside Donna's five and
+    // push the count to seven.
     const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
     expect(view.activity.some((row) => row.id === 'act_anisha_overdue_1')).toBe(false)
   })
