@@ -12,8 +12,9 @@ before you go looking for a token that is not there:
 
 - **A radius the ladder has no rung for** is written as an arbitrary value
   rather than rounded to the nearest step: `rounded-[14px]` on the quick-add
-  button, the continue strip and the course list row, `rounded-[3px]` on the
-  video seek rail. See [the radius ladder](#the-radius-ladder) for why
+  button, the continue strip and the course list row, `rounded-l-[14px]` on
+  the sidebar rail's active tab, and `rounded-[3px]` on the video seek rail.
+  See [the radius ladder](#the-radius-ladder) for why
   matching the number beats matching the name.
 - **A one-pixel ring drawn as a shadow** — `shadow-[0_0_0_1px_var(--border)]`
   and its four siblings — carries its geometry in the class and reads its
@@ -297,8 +298,9 @@ and therefore cannot see a computed style at all.
 
 Values with no rung on this ladder are written as arbitrary values rather
 than rounded to the nearest step: `rounded-[14px]` on the quick-add button,
-the continue strip and the course list row, all of which the design specifies
-as a literal 14px, and `rounded-[3px]` on the video seek rail.
+the continue strip and the course list row, and `rounded-l-[14px]` on the
+sidebar rail's active tab — all of which the design specifies as a literal
+14px — and `rounded-[3px]` on the video seek rail.
 
 The reliable way to check one is to read `getComputedStyle(el)
 .borderTopLeftRadius` in a real browser against the design's own value, not

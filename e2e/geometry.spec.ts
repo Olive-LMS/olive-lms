@@ -3,8 +3,8 @@ import { test, expect, type Locator } from '@playwright/test'
 /**
  * A regression guard for geometry, not a snapshot of it.
  *
- * Every value asserted here was wrong once. Ten of them: eight radii and two
- * paddings. Four of the radii were translated from the source design by token
+ * Every value asserted here was wrong once. Eleven of them: eight radii and
+ * three paddings. Four of the radii were translated from the source design by token
  * name rather than by pixel value — this app's radius ladder and the design's
  * are offset by one step from `--r-md` upward, so `var(--r-lg)` is 16px and
  * reading across by name renders 20. The other four are values the design
@@ -128,5 +128,19 @@ test.describe('geometry the design specifies', () => {
     const card = page.getByTestId('unit-detail')
     expect(await px(card, 'border-top-left-radius')).toBe(16)
     expect(await px(card.locator('xpath=..'), 'padding-bottom')).toBe(12)
+  })
+
+  test("both journey caps pad their label to the design's 5px", async ({ page }) => {
+    // `.cap-label`'s padding is a literal `5px 12px`. No Tailwind step lands
+    // on 5 — `py-1.5` is 6 — so it stays an arbitrary value, and it rendered
+    // at 6 before. Both caps share one component, so asserting each of them
+    // is what catches a caller overriding the padding for one and not the
+    // other through `labelClassName`.
+    await page.goto('/courses/crs_psy101')
+    for (const label of ['Course complete', 'Course start']) {
+      const cap = page.getByText(label, { exact: true })
+      expect(await px(cap, 'padding-top'), label).toBe(5)
+      expect(await px(cap, 'padding-bottom'), label).toBe(5)
+    }
   })
 })
