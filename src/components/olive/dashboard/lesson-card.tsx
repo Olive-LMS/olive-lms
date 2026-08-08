@@ -40,6 +40,13 @@ const KIND_STYLE: Record<DashboardLesson['kind'], { icon: IconName; className: s
  * element in this variant carries an `opacity-` utility, proved directly in
  * `lesson-card.test.tsx` by walking the whole rendered tree, not just this
  * component's own top-level element.
+ *
+ * Both variants round to `rounded-md`, matched by pixel value rather than by
+ * token name: `.lesson-card`'s radius is `var(--r-lg)` in the source design's
+ * scale, which is 16px there, and 16px is what this app's own ladder calls
+ * `rounded-md`. The two ladders are offset by a step past `xs`, so carrying
+ * the name across renders 20px — visibly rounder than the design's card and
+ * indistinguishable from the `Card` surface it sits inside.
  */
 export function LessonCard({
   lesson,
@@ -55,7 +62,7 @@ export function LessonCard({
       <Link
         href={lesson.href}
         aria-label={accessibleName}
-        className="flex items-center gap-2.5 rounded-lg bg-muted px-3.5 py-2.5 transition-transform hover:-translate-y-px"
+        className="flex items-center gap-2.5 rounded-md bg-muted px-3.5 py-2.5 transition-transform hover:-translate-y-px"
       >
         <Badge variant="dark" className="shrink-0">
           Lesson {lesson.ordinal}
@@ -74,7 +81,7 @@ export function LessonCard({
     <Link
       href={lesson.href}
       aria-label={accessibleName}
-      className="relative block rounded-lg bg-card px-3.5 py-3 shadow-[0_0_0_1px_var(--border)] transition-transform hover:-translate-y-px"
+      className="relative block rounded-md bg-card px-3.5 py-3 shadow-[0_0_0_1px_var(--border)] transition-transform hover:-translate-y-px"
     >
       {lesson.progress > 0 && (
         <Progress

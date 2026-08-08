@@ -92,9 +92,10 @@ describe('LessonProgressStepper', () => {
 
   it('hides the connecting rails from assistive technology', () => {
     const { container } = render(<LessonProgressStepper steps={steps} remainingSeconds={5382} />)
-    // Three steps share two connecting rails.
+    // One rail per step, not one per gap: the leading rail is the approach
+    // into step one, so three steps carry three rails.
     const rails = container.querySelectorAll('li[aria-hidden="true"]')
-    expect(rails).toHaveLength(2)
+    expect(rails).toHaveLength(3)
     for (const rail of rails) {
       expect(rail).toHaveAttribute('aria-hidden', 'true')
     }

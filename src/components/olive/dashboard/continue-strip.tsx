@@ -21,50 +21,87 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * the same 16px gap used everywhere else) keeps the strip clear of it
  * rather than stacking on top of it — the same clearance `fab.tsx` already
  * gives the bar for the quick-add button.
+ *
+ * `.continue-strip`'s radius is a literal 14px, not one of the design's own
+ * `--r-*` tokens, and 14px has no step on this app's radius ladder (8, 12,
+ * 16, 20, 24, 28, 32) — so it is written as an arbitrary value rather than
+ * rounded to whichever step is nearest, the same way `fab.tsx` already
+ * carries the design's literal 14px for its own button.
+ *
+ * The 60px trailing pad is what keeps this strip's own controls reachable.
+ * `Fab` is fixed at `right-5` and is 48px wide, so it occupies the rightmost
+ * 68px of the viewport at every width, and paints above this strip; this
+ * strip's own right edge sits 16px in, which leaves the button overlapping
+ * its last 52px. Anything inside that band is unclickable — `document.
+ * elementFromPoint` at the dismiss button's own centre returned the quick-add
+ * icon, not the button. Padding the content clear of it (52px of overlap plus
+ * the 8px gap used between the strip's other controls) fixes that without
+ * moving the strip's box, which stays exactly on the inset the design gives
+ * it. Widening the pad rather than restacking the two is deliberate: the
+ * quick-add button is reachable from every screen and this strip is dismissible
+ * from one, so the strip is the element that yields.
  */
 export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
   const [dismissed, setDismissed] = useState(false)
   if (dismissed) return null
 
   return (
-    <div
-      role="region"
-      aria-label="Continue learning"
-      className={cn(
-        'fixed z-20 flex items-center gap-3 rounded-2xl bg-card px-4 py-2.5',
-        'shadow-[0_8px_32px_rgba(17,24,40,0.12),0_0_0_1px_var(--border)]',
-        'left-4 right-4 bottom-20 md:bottom-4 md:left-[calc(var(--sidebar-w)+1rem)]',
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-bold text-foreground">{lesson.courseName}</p>
-        <p className="truncate text-xs text-muted-foreground-subtle">{lesson.lessonTitle}</p>
-        <p className="text-[10px] font-semibold text-muted-foreground-subtle">{lesson.lessonLabel}</p>
-      </div>
-      <div className="hidden items-center gap-2 sm:flex">
-        <Progress
-          value={lesson.progress}
-          aria-label={`Course progress ${lesson.progress}%`}
-          className="h-1 w-24"
-        />
-        {/* Progress already carries the accessible name above; this is a
+    <>
+      {/* A fixed bar cannot push anything, so the page has to be told to end
+          above it. Below `md` the strip sits 80px up (clearing `MobileNav`)
+          and stands about 70px tall, which is more than the canvas's own
+          bottom padding reserves — measured on the dashboard at 375px, the
+          last link on the page ("More activity") had the strip painted over
+          it and `document.elementFromPoint` at its centre returned the strip,
+          not the link. This spacer restores the clearance, and because it is
+          rendered by the strip itself it goes away the moment the strip is
+          dismissed. At and above `md` the strip drops to a 16px inset, which
+          the canvas's existing padding already clears, so there is nothing to
+          reserve. The design solves the same problem the same way, with a
+          taller canvas padding while its strip is showing. */}
+      <div aria-hidden="true" className="h-20 md:hidden" />
+
+      <div
+        role="region"
+        aria-label="Continue learning"
+        className={cn(
+          'fixed z-20 flex items-center gap-3 rounded-[14px] bg-card py-2.5 pl-4 pr-[60px]',
+          'shadow-[0_8px_32px_rgba(17,24,40,0.12),0_0_0_1px_var(--border)]',
+          'left-4 right-4 bottom-20 md:bottom-4 md:left-[calc(var(--sidebar-w)+1rem)]',
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-bold text-foreground">{lesson.courseName}</p>
+          <p className="truncate text-xs text-muted-foreground-subtle">{lesson.lessonTitle}</p>
+          <p className="text-[10px] font-semibold text-muted-foreground-subtle">
+            {lesson.lessonLabel}
+          </p>
+        </div>
+        <div className="hidden items-center gap-2 sm:flex">
+          <Progress
+            value={lesson.progress}
+            aria-label={`Course progress ${lesson.progress}%`}
+            className="h-1 w-24"
+          />
+          {/* Progress already carries the accessible name above; this is a
             decorative duplicate of the same number, the same pattern
             app-header.tsx uses for its badge counts. */}
-        <span aria-hidden="true" className="text-xs font-bold text-primary-strong">
-          {lesson.progress}%
-        </span>
+          <span aria-hidden="true" className="text-xs font-bold text-primary-strong">
+            {lesson.progress}%
+          </span>
+        </div>
+        <Button asChild variant="olive" size="sm">
+          <Link href={lesson.href}>Continue</Link>
+        </Button>
+        <button
+          type="button"
+          aria-label="Dismiss"
+          onClick={() => setDismissed(true)}
+          className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground-subtle hover:bg-muted"
+        >
+          <Icon name="x" size={14} aria-hidden />
+        </button>
       </div>
-      <Button asChild variant="olive" size="sm">
-        <Link href={lesson.href}>Continue</Link>
-      </Button>
-      <button
-        type="button"
-        aria-label="Dismiss"
-        onClick={() => setDismissed(true)}
-        className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground-subtle hover:bg-muted"
-      >
-        <Icon name="x" size={14} aria-hidden />
-      </button>
-    </div>
+    </>
   )
 }

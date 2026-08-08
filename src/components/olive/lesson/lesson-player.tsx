@@ -64,35 +64,36 @@ export function LessonPlayer({
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onSeek={setCurrentTime}
+        actions={
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <Button asChild variant="default" size="sm">
+              <Link href={courseHref}>
+                <Icon name="caret-left" size={12} aria-hidden />
+                Back to unit
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant={completed ? 'mint' : 'olive'}
+              size="sm"
+              disabled={completed}
+              onClick={markComplete}
+            >
+              {completed ? (
+                <>
+                  <Icon name="check" size={14} aria-hidden />
+                  Completed
+                </>
+              ) : (
+                <>
+                  Mark complete
+                  <Icon name="caret-right" size={12} aria-hidden />
+                </>
+              )}
+            </Button>
+          </div>
+        }
       />
-
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <Button asChild variant="default" size="sm">
-          <Link href={courseHref}>
-            <Icon name="caret-left" size={12} aria-hidden />
-            Back to unit
-          </Link>
-        </Button>
-        <Button
-          type="button"
-          variant={completed ? 'mint' : 'olive'}
-          size="sm"
-          disabled={completed}
-          onClick={markComplete}
-        >
-          {completed ? (
-            <>
-              <Icon name="check" size={14} aria-hidden />
-              Completed
-            </>
-          ) : (
-            <>
-              Mark complete
-              <Icon name="caret-right" size={12} aria-hidden />
-            </>
-          )}
-        </Button>
-      </div>
     </div>
   )
 }

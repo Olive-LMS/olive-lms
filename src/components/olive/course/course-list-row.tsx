@@ -84,13 +84,26 @@ function UnitState({ state }: { state: CourseListUnit['state'] }) {
  * has no `animation-fill-mode: forwards`, so the height it animates to
  * reverts once the animation ends, which is invisible only because the
  * non-`forceMount` path unmounts the node before that would ever show.
+ *
+ * The row's radius is the design's literal 14px — `.course-list-row`, and the
+ * matching `0 0 14px 14px` on the unit list that opens beneath it, which one
+ * radius on this shared wrapper covers for both. 14px has no step on this
+ * app's radius ladder (8, 12, 16, 20, 24, 28, 32), so it is written as an
+ * arbitrary value rather than rounded to whichever step sits nearest.
  */
 export function CourseListRow({ course }: { course: CourseListCourse }) {
   return (
-    <Accordion type="single" collapsible className="rounded-lg bg-card shadow-card">
+    <Accordion type="single" collapsible className="rounded-[14px] bg-card shadow-card">
       <AccordionItem value={course.id} className="group px-4 sm:px-5">
         <div className="flex items-center gap-3 py-1">
-          <AccordionTrigger className="min-w-0 flex-1 gap-3 py-3">
+          {/* `[&>svg]:order-first` puts the disclosure caret at the row's
+              leading edge, where the design's own `.course-list-row .caret`
+              sits — before the course code, not after the tagline. The
+              chevron itself comes from `AccordionTrigger`, which appends it
+              after whatever children it is given; reordering it in flex is
+              what keeps the position right without this row rebuilding a
+              disclosure the shared primitive already owns. */}
+          <AccordionTrigger className="min-w-0 flex-1 gap-3 py-3 [&>svg]:order-first">
             <Badge variant="grey" className="shrink-0">
               {course.code}
             </Badge>
@@ -103,7 +116,14 @@ export function CourseListRow({ course }: { course: CourseListCourse }) {
               {course.tagline}
             </span>
           </AccordionTrigger>
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground-subtle">
+          {/* `ml-auto` is load-bearing, not cosmetic. `AccordionHeader` — the
+              `<h3>` the shared `AccordionTrigger` wraps every trigger in — is
+              a flex item with no grow of its own, so it sizes to its content
+              no matter what `flex-1` the trigger inside it carries. Without
+              this, the progress figure and the link land wherever the course
+              name happens to end rather than at the row's right edge, which
+              is where the design puts them (`margin-left: auto`). */}
+          <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground-subtle">
             {course.progress}%
           </span>
           <Button asChild variant="olive" size="sm" className="shrink-0">
