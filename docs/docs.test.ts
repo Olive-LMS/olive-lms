@@ -41,7 +41,7 @@ function wikiTargets(body: string): string[] | null {
  * Every page an entry names has to resolve — all of them, not just the first.
  *
  * Reading only the first token was enough while a target was always a single
- * name, and it is also why eighteen entries could all name one page while
+ * name, and it is also why seventeen entries could all name one page while
  * seven of them fed another: existence is all this can check, and existence
  * was never the thing in doubt. It still cannot verify that an entry feeds
  * the page it claims to — no test reads intent — so what it adds is narrow
