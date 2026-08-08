@@ -158,6 +158,19 @@
   --video-scrim: #2E2E40;
   --video-scrim-foreground: #FFFFFF;
 
+  /* The lesson screen's notes panel: a cream card fill and a paler fill for
+     each note's own body, neither of which has an equivalent token yet.
+     Reproduced at the design's literal values rather than approximated,
+     because both are already light enough that --foreground clears AA
+     against them by a wide margin — measured directly with the same
+     relative-luminance arithmetic theme.contrast.test.ts runs, not assumed:
+     15.90:1 on --note-surface, 13.16:1 on --note-body. .dark does not carry
+     either forward unchanged — a cream panel this light would be the
+     brightest thing on an otherwise dark screen — so it declares its own
+     values below instead. */
+  --note-surface: #FFF8E5;
+  --note-body: #DEE3F4;
+
   /* Hover states that keep their pairing legible — --secondary and
      --destructive both carry text, so their hover fill can't be an
      unchecked opacity blend or an unrelated token. */
@@ -235,6 +248,19 @@
      recur in dark mode. */
   --video-scrim: #3D3D54;
   --video-scrim-foreground: #FFFFFF;
+
+  /* A deep warm tint for the panel and a muted slate for a note's own body,
+     not the light theme's literal cream and pale blue — those would be the
+     brightest thing on an otherwise dark screen. The warm-panel/cool-body
+     relationship the light theme has is kept, without either value being a
+     light-mode colour rendered unchanged on a dark surface. --foreground
+     (dark theme) clears AA against both — 13.15:1 on --note-surface, 10.43:1
+     on --note-body, the same arithmetic as the :root note above — so no
+     fallback to a different text tier was needed in this theme either; that
+     was checked, not assumed, against several candidate pairs before these
+     were chosen. */
+  --note-surface: #2A2116;
+  --note-body: #2E3344;
 
   --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
