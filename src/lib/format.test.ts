@@ -2,6 +2,31 @@ import { describe, expect, it } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { formatClock, formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from './format'
 
+/**
+ * Runs `fn` with `process.env.TZ` set to `tz`, restoring the original value
+ * whether `fn` returns or throws. Without the `finally`, a failed assertion
+ * inside `fn` would skip the restore and leak the timezone into whatever
+ * test vitest runs next — a failure that would land on an innocent test and
+ * look unrelated to its real cause.
+ *
+ * When `TZ` was unset beforehand, the restore deletes it rather than
+ * assigning `undefined` back: `process.env` coerces an assigned `undefined`
+ * into the literal string `"undefined"`, which is not unset and is not a
+ * timezone either — it would leave later tests running against whatever
+ * Node falls back to for an unrecognized zone, not against the original
+ * environment.
+ */
+function withTimezone(tz: string, fn: () => void): void {
+  const original = process.env.TZ
+  process.env.TZ = tz
+  try {
+    fn()
+  } finally {
+    if (original === undefined) delete process.env.TZ
+    else process.env.TZ = original
+  }
+}
+
 describe('formatClock', () => {
   it('formats a duration past an hour as h:mm:ss', () => {
     expect(formatClock(4680)).toBe('1:18:00')
@@ -52,10 +77,9 @@ describe('formatRelative', () => {
     // The calendar-day comparison is the part local getters would corrupt —
     // this instant is less than 24 hours from REFERENCE_NOW by a wide margin,
     // so only a getUTC*-based day comparison, not an hour count, gets here.
-    const original = process.env.TZ
-    process.env.TZ = 'Pacific/Kiritimati'
-    expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
-    process.env.TZ = original
+    withTimezone('Pacific/Kiritimati', () => {
+      expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
+    })
   })
 })
 
@@ -65,10 +89,9 @@ describe('formatEventTime', () => {
   })
 
   it('formats the same in any timezone', () => {
-    const original = process.env.TZ
-    process.env.TZ = 'Pacific/Kiritimati'
-    expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
-    process.env.TZ = original
+    withTimezone('Pacific/Kiritimati', () => {
+      expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
+    })
   })
 })
 
@@ -78,9 +101,8 @@ describe('formatWeekLabel', () => {
   })
 
   it('labels the same week in any timezone', () => {
-    const original = process.env.TZ
-    process.env.TZ = 'Pacific/Kiritimati'
-    expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
-    process.env.TZ = original
+    withTimezone('Pacific/Kiritimati', () => {
+      expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
+    })
   })
 })

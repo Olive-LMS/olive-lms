@@ -58,7 +58,12 @@ export const calendarEvents: readonly CalendarEvent[] = [
   },
 ]
 
-/** The activity feed for `usr_donna`. Every body is distinct — the prototype repeated one string five times. */
+/**
+ * The activity feed. Mostly `usr_donna`'s, plus one row for `usr_anisha` so a
+ * query that reads this fixture has another learner's data to wrongly leak
+ * if it forgets to filter by user. Every body is distinct — the prototype
+ * repeated one string five times.
+ */
 export const activityEvents: readonly ActivityEvent[] = [
   {
     id: 'act_donna_cohort_1',
@@ -106,5 +111,16 @@ export const activityEvents: readonly ActivityEvent[] = [
     kind: 'teamwork',
     body: "Anisha Bowes shared an update on this week's SOC101 reading group",
     occurredAt: '2026-05-20T09:55:00.000Z',
+  },
+  // Not Donna's. Exists so a query that reads activityEvents without
+  // filtering by userId has something real to wrongly include.
+  {
+    id: 'act_anisha_overdue_1',
+    userId: 'usr_anisha',
+    courseId: 'crs_soc101',
+    actorId: null,
+    kind: 'overdue',
+    body: 'OVERDUE - SOC101 - Reading Response',
+    occurredAt: '2026-05-19T09:00:00.000Z',
   },
 ]
