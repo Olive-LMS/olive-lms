@@ -1,0 +1,217 @@
+import Link from 'next/link'
+import { Icon } from '@/components/olive/icon'
+import { CourseStart } from '@/components/olive/illustrations/course-start'
+import { CourseSummit } from '@/components/olive/illustrations/course-summit'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import type { JourneyUnit } from '@/server/queries/course-detail'
+
+const STATE_LABEL: Record<JourneyUnit['state'], string> = {
+  done: 'Complete',
+  current: 'In progress',
+  available: 'Available',
+  locked: 'Locked',
+}
+
+/**
+ * Every row shares this geometry: a 44px node column and a 1fr label column
+ * with an 18px gap between them, so the node's centre lands at a fixed 21px
+ * from the row's left edge — the line the dashed track is drawn along below.
+ */
+const ROW_GRID = 'grid grid-cols-[44px_1fr] items-center gap-[18px]'
+
+/**
+ * Node fill per state. `done` and `available` both deviate from the source
+ * design's literal `background: var(--olive)` / `color: var(--olive)`:
+ * `--olive` (#51B688) is a fills-only brand token, 2.50:1 against white —
+ * under both the 4.5:1 AA text floor and the 3:1 non-text floor a filled
+ * check icon still has to clear, and under 4.5:1 for the numeral, which
+ * stays visible to sighted low-vision readers even though it is
+ * `aria-hidden`. `done` swaps to `--primary` (#178654, the same brand green
+ * one step darker, 4.59:1 on white — the fill `Button`'s own `olive` variant
+ * already reaches for). `available` swaps its numeral to `--primary-strong`
+ * (#0F6B42, 6.56:1), the text-safe green `breadcrumbs.tsx` already
+ * documents for exactly this reason.
+ *
+ * `current` does not reproduce the design's literal `#FFF7DC` pale fill: an
+ * early version approximated it as `--accent-yellow` at 15% over `--card`,
+ * which composites to within a rounding error of that hex in light mode —
+ * but `--card` is one of the tokens `.dark` redefines (`#171A21`, not
+ * white), so the same utility composites to a dark, muddy yellow there,
+ * under `--accent-navy` text with no contrast to speak of. Rendering both
+ * themes and looking, not just computing the light-mode ratio, is what
+ * caught it. `--pill-yellow` / `--pill-yellow-foreground` is what this
+ * becomes instead: the same solid fill `current`'s "In progress" pill and
+ * the bottom cap already use, brand-fixed and unchanged under `.dark`
+ * because the pair is self-contained rather than composited over a surface
+ * that moves. No component in this codebase reaches for a `dark:` utility
+ * variant anywhere — every one instead resolves automatically through
+ * either a semantic token `.dark` redefines or a brand-fixed pair like this
+ * one, and this stays inside that discipline rather than becoming the first
+ * exception to it.
+ */
+const NODE_STYLE: Record<JourneyUnit['state'], string> = {
+  done: 'border-primary bg-primary text-primary-foreground',
+  current: 'border-pill-yellow bg-pill-yellow text-pill-yellow-foreground',
+  available: 'border-olive-mint bg-card text-primary-strong',
+  locked: 'border-border bg-card text-muted-foreground-subtle',
+}
+
+/**
+ * The 44px circle at the start of a row. Its contents duplicate what the
+ * row's own `aria-label` already says — a digit, a checkmark, or a lock —
+ * so the whole node is `aria-hidden` rather than announced a second time.
+ * The 4px ring, painted in the card's own colour, is what makes the dashed
+ * track behind it read as passing *behind* the node instead of through it.
+ */
+function JourneyNode({ unit }: { unit: JourneyUnit }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'relative z-[2] grid size-11 shrink-0 place-items-center rounded-full border-2',
+        'text-sm font-bold shadow-[0_0_0_4px_var(--card)]',
+        NODE_STYLE[unit.state],
+      )}
+    >
+      {unit.state === 'done' ? (
+        <Icon name="check" size={16} strokeWidth={3} />
+      ) : unit.state === 'locked' ? (
+        <Icon name="lock" size={14} />
+      ) : (
+        unit.ordinal
+      )}
+    </span>
+  )
+}
+
+/**
+ * The card the design inserts directly beneath the unit a learner is
+ * currently working through, pointing at their next incomplete lesson.
+ * `getCourseDetail` only ever produces this for the `current` unit, so
+ * `CourseJourney` never has to decide when to show it — only whether the
+ * unit it was handed has one.
+ */
+function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']> }) {
+  return (
+    <div className={ROW_GRID}>
+      <div aria-hidden="true" />
+      <div
+        data-testid="unit-detail"
+        className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 shadow-[0_0_0_1px_var(--border)]"
+      >
+        <div className="min-w-0">
+          <Badge variant="grey" className="mb-1.5">
+            {detail.badge}
+          </Badge>
+          <p className="truncate text-[13px] font-bold text-foreground">{detail.label}</p>
+          <p className="truncate text-xs text-muted-foreground-subtle">{detail.description}</p>
+        </div>
+        <Button asChild variant="olive" size="sm" className="shrink-0">
+          <Link href={detail.href}>
+            Start
+            <Icon name="caret-right" size={12} aria-hidden />
+          </Link>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** The summit and start-flag markers that bookend the track. */
+function JourneyCap({
+  illustration,
+  label,
+  labelClassName,
+  className,
+}: {
+  illustration: React.ReactNode
+  label: string
+  labelClassName: string
+  className?: string
+}) {
+  return (
+    <div className={cn(ROW_GRID, 'relative z-[2]', className)}>
+      <div className="grid place-items-center">{illustration}</div>
+      <span
+        className={cn(
+          'inline-flex w-max items-center rounded-full px-3 py-1.5 text-[11px] font-bold',
+          labelClassName,
+        )}
+      >
+        {label}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The course journey: a climbing track from a start flag at the bottom to a
+ * summit at the top, one node per unit.
+ *
+ * Units render in reverse — unit one sits at the bottom, next to the start
+ * flag, and the highest-ordinal unit sits at the top, next to the summit —
+ * because the journey climbs. `courseId` names which course this track
+ * belongs to (`data-course-id`), a hook the page composing several of these
+ * would otherwise have no way to tell apart; every unit's own link already
+ * carries its full course-scoped path from `getCourseDetail`; this component
+ * never rebuilds one.
+ */
+export function CourseJourney({
+  units,
+  courseId,
+}: {
+  units: readonly JourneyUnit[]
+  courseId: string
+}) {
+  const climbing = units.slice().reverse()
+
+  return (
+    <div className="relative mt-3" data-course-id={courseId}>
+      <div
+        data-track
+        aria-hidden="true"
+        className="absolute left-[21px] top-3 bottom-3 z-0 border-l-2 border-dashed border-olive-mint"
+      />
+
+      <JourneyCap
+        illustration={<CourseSummit size={48} />}
+        label="Course complete"
+        labelClassName="bg-primary text-primary-foreground"
+        className="pb-1"
+      />
+
+      <ul role="list" className="relative">
+        {climbing.map((unit) => (
+          <li key={unit.id} aria-label={`Unit ${unit.ordinal}, ${unit.title}, ${STATE_LABEL[unit.state]}`}>
+            <div className={cn(ROW_GRID, 'py-2.5')}>
+              <JourneyNode unit={unit} />
+              <span
+                className={cn(
+                  'text-[15px] font-bold leading-[1.3]',
+                  unit.state === 'locked' ? 'text-muted-foreground-subtle' : 'text-foreground',
+                )}
+              >
+                {unit.title}
+                {unit.state === 'current' && (
+                  <Badge variant="yellow" className="ml-2.5 align-middle">
+                    {STATE_LABEL.current}
+                  </Badge>
+                )}
+              </span>
+            </div>
+            {unit.state === 'current' && unit.detail && <UnitDetailCard detail={unit.detail} />}
+          </li>
+        ))}
+      </ul>
+
+      <JourneyCap
+        illustration={<CourseStart size={50} />}
+        label="Course start"
+        labelClassName="bg-pill-yellow text-pill-yellow-foreground"
+        className="pt-1"
+      />
+    </div>
+  )
+}
