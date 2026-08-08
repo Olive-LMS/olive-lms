@@ -20,6 +20,46 @@ const REQUIRED_FIELDS = [
   '**Wiki page this feeds:**',
 ] as const
 
+const noteFiles = readdirSync(resolve(process.cwd(), 'docs/notes')).filter((f) =>
+  f.endsWith('.md'),
+)
+
+describe.each(noteFiles)('engineering notes — %s', (file) => {
+  const notes = entries(`docs/notes/${file}`)
+
+  it('has at least one entry', () => {
+    expect(notes.length).toBeGreaterThan(0)
+  })
+
+  it('gives every entry the full field set, including its rationale', () => {
+    for (const { title, body } of notes) {
+      for (const field of REQUIRED_FIELDS) {
+        expect(body, `"${title}" is missing ${field}`).toContain(field)
+      }
+    }
+  })
+
+  it('titles entries by subject, never by internal task number', () => {
+    for (const { title } of notes) {
+      expect(title, `"${title}" leaks the internal build process`).not.toMatch(
+        /^(task|step|phase)\s*\d/i,
+      )
+    }
+  })
+
+  it('points every entry at a wiki page that exists', () => {
+    const pages = new Set(
+      readdirSync(resolve(process.cwd(), 'docs/wiki')).filter((f) => f.endsWith('.md')),
+    )
+    for (const { title, body } of notes) {
+      const value = body.split('**Wiki page this feeds:**')[1]?.split('\n')[0]?.trim() ?? ''
+      const target = value.split(/\s+/)[0]
+      if (target === 'none') continue
+      expect(pages, `"${title}" points at ${target}, which is not in docs/wiki/`).toContain(target)
+    }
+  })
+})
+
 describe('engineering notes', () => {
   const notes = entries('docs/notes/foundation.md')
 
@@ -100,6 +140,28 @@ describe('engineering notes', () => {
     const pages = readdirSync(resolve(process.cwd(), 'docs/wiki'))
     for (const page of pages) {
       expect(page, `"${page}" contains a space`).not.toMatch(/\s/)
+    }
+  })
+
+  it('covers every area of the shell', () => {
+    const covered = entries('docs/notes/shell.md')
+      .map((e) => e.title.toLowerCase())
+      .join(' | ')
+    for (const area of [
+      'ink tiers',
+      'form controls',
+      'avatars',
+      'tabs',
+      'progress',
+      'table',
+      'sheet',
+      'navigation config',
+      'rail',
+      'header',
+      'shell',
+      'responsive',
+    ]) {
+      expect(covered, `no notes entry covers "${area}"`).toContain(area)
     }
   })
 })
