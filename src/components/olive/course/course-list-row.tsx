@@ -24,11 +24,12 @@ const UNIT_STATE_LABEL: Record<CourseListUnit['state'], string> = {
  * nowhere near WCAG AA's 4.5:1 floor for text. It becomes the design's own
  * yellow pill instead: `--pill-yellow-foreground` on `--pill-yellow`,
  * already contrast-audited in `theme.contrast.test.ts`. The source design
- * itself reaches for this same `pill pill-yellow` treatment for an
- * in-progress unit on its course journey screen — no journey screen exists
- * in this codebase yet (`src/server/queries/course-detail.ts` is a data
- * module with no UI consumer) — so once one is built here, both will say
- * the same state the same way, rather than each inventing its own.
+ * itself reaches for that same `pill pill-yellow` treatment for an
+ * in-progress unit on its course journey screen, and so does this codebase:
+ * `CourseJourney` (`src/components/olive/course/course-journey.tsx`) fills a
+ * `current` unit's node from that pair and repeats it on the "In progress"
+ * badge beside the unit title. Both screens say the same state the same way
+ * rather than each inventing its own.
  */
 function UnitState({ state }: { state: CourseListUnit['state'] }) {
   if (state === 'locked') {
