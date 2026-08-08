@@ -1,4 +1,5 @@
 import { lessons, units } from './content'
+import { REFERENCE_NOW } from './now'
 import { CURRENT_USER_ID } from './users'
 import type { LessonProgress, Note } from './types'
 
@@ -32,7 +33,8 @@ const COMPLETED_PER_UNIT: Readonly<Record<string, number>> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const TERM_START_MS = new Date('2026-04-06T15:00:00.000Z').getTime()
-const COMPLETION_CUTOFF_MS = new Date('2026-05-17T18:00:00.000Z').getTime()
+// Derived from REFERENCE_NOW rather than a second frozen literal: this fixture set is authored around one instant, and a cap that drifted from it would be a second clock.
+const COMPLETION_CUTOFF_MS = new Date(REFERENCE_NOW).getTime() - 3 * DAY_MS
 
 /** A unit's material lands roughly a week after the one before it, never later than a few days before the reference instant. */
 function completedAtFor(unitOrdinal: number): string {

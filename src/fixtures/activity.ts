@@ -78,6 +78,8 @@ export const activityEvents: readonly ActivityEvent[] = [
     body: 'You received a response to your submitted assignment - PSY101 - Week 3',
     occurredAt: '2026-05-17T14:00:00.000Z',
   },
+  // The source design's overdue notice names a course this catalog doesn't
+  // have; this one points at a course Donna is actually enrolled in instead.
   {
     id: 'act_donna_overdue_1',
     userId: 'usr_donna',

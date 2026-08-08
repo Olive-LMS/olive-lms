@@ -24,6 +24,8 @@ Written as each area lands; consolidated into the wiki once the course journey i
 
 **Why it is this way:** A fixture that stored a precomputed course percentage or letter would have to be updated by hand every time a grade posted, and nothing would catch it going stale. Storing only categories, items, and the grade rows that actually exist keeps "what has been graded" and "what has not" a fact a query can see directly — a category with items but zero matching rows in `grades` is, by construction, ungraded. PHY101, PHI102, and POL101 go further and have no `gradeCategories` at all, which is why their course view shows an em-dash instead of a percentage: there is nothing yet to renormalize against.
 
+**Deviation from the source design — the overdue notice's course:** `src/fixtures/activity.ts`'s `activityEvents` reproduces the source design's overdue-notice copy, but the design names a course code that has no entry in this catalog. Inventing a course to match it, or leaving the notice pointing at nothing, would both be worse than the alternative taken here: the notice now names SOC101, a course Donna is actually enrolled in, with an inline comment at the row explaining the substitution.
+
 **Wiki page this feeds:** Architecture-Overview.md
 
 ## Catalog and content: computing unit state from a release rule
