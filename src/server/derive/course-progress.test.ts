@@ -39,6 +39,11 @@ describe('deriveCourseProgress', () => {
     expect(deriveCourseProgress(lessons, [done('a')])).toBe(50)
   })
 
+  it('does not let a completed optional lesson move the percentage', () => {
+    const lessons = [lesson('a'), lesson('b'), lesson('c', false)]
+    expect(deriveCourseProgress(lessons, [done('a'), done('c')])).toBe(50)
+  })
+
   it('does not count a started-but-unfinished lesson', () => {
     const lessons = [lesson('a'), lesson('b')]
     const partway: LessonProgress = { id: 'p', userId: 'u', lessonId: 'a', positionSeconds: 99, completedAt: null }
