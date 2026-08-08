@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { REFERENCE_NOW } from '@/fixtures/now'
+import { CURRENT_USER_ID } from '@/fixtures/users'
+import { lessonHref } from '@/lib/routes'
+import { getCourseDetail } from './course-detail'
+
+describe('getCourseDetail', () => {
+  it('reports PSY101 at 70% complete with a B+ grade', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.progress).toBe(70)
+    expect(view!.grade).toEqual({ percent: 88, letter: 'B+' })
+  })
+
+  it('reports PHY101 with no grade at all', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_phy101', REFERENCE_NOW)
+    expect(view!.grade).toBeNull()
+  })
+
+  it('lists PSY101’s eight units in ascending ordinal order with the parity states', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.units.map((u) => u.ordinal)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(view!.units.map((u) => u.state)).toEqual([
+      'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
+    ])
+  })
+
+  it('gives exactly one unit a detail card, the current unit, pointing at its first incomplete lesson', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    const withDetail = view!.units.filter((u) => u.detail != null)
+    expect(withDetail).toHaveLength(1)
+    expect(withDetail[0]!.id).toBe('unit_psy101_6')
+    expect(withDetail[0]!.detail!.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
+  })
+
+  it('lists two teamwork entries, each with a resolved actor name', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.teamwork).toHaveLength(2)
+    for (const row of view!.teamwork) {
+      expect(row.actorName).toEqual(expect.any(String))
+      expect(row.actorName.length).toBeGreaterThan(0)
+    }
+    expect(view!.teamwork.map((r) => r.actorName).sort()).toEqual(['Anisha Bowes', 'Carl Winkel'])
+  })
+
+  it('returns null for an unknown course id', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_does_not_exist', REFERENCE_NOW)
+    expect(view).toBeNull()
+  })
+
+  it("does not leak another learner's activity into this course's updates", async () => {
+    // act_anisha_overdue_1 belongs to usr_anisha, not CURRENT_USER_ID, but
+    // shares crs_soc101 with a real row of Donna's — so a query that filtered
+    // `updates` by courseId alone, without also filtering by userId, would
+    // wrongly let it through.
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_soc101', REFERENCE_NOW)
+    expect(view!.updates.some((row) => row.id === 'act_anisha_overdue_1')).toBe(false)
+  })
+
+  it('returns view models, not fixture rows', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    expect(view!.units[0]).not.toHaveProperty('release')
+    expect(view!.teamwork[0]).not.toHaveProperty('actorId')
+    expect(view!.teamwork[0]).not.toHaveProperty('userId')
+    expect(view!.updates[0]).not.toHaveProperty('courseId')
+  })
+})
