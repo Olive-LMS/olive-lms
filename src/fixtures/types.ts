@@ -129,3 +129,23 @@ export type ActivityEvent = {
   body: string
   occurredAt: string
 }
+
+/**
+ * What a notification is about. Drives the icon and the circle colour in the
+ * row component; neither is stored here. The source design carries a `color`
+ * field per row, which is a styling decision written into the data — two rows
+ * of the same kind could disagree about their own colour.
+ */
+export type NotificationKind = 'due' | 'lesson' | 'grade' | 'message'
+
+export type Notification = {
+  id: string
+  userId: string
+  kind: NotificationKind
+  body: string
+  /** Where the row navigates. Stored, because only the author knows what it is about. */
+  href: string
+  occurredAt: string
+  /** Null until read. "Unread" is derived from this, never stored alongside it. */
+  readAt: string | null
+}

@@ -6,6 +6,8 @@ import { activityEvents, calendarEvents } from './activity'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from './assessment'
 import { courses, enrollments, terms } from './catalog'
 import { lessons, transcriptCues, units } from './content'
+import { notifications } from './notifications'
+import { REFERENCE_NOW } from './now'
 import { lessonProgress, notes } from './progress'
 
 /**
@@ -280,5 +282,38 @@ describe('progress, assessment, and activity', () => {
 
   it('gives the lesson on screen its notes', () => {
     expect(notes.filter((n) => n.lessonId === 'lsn_psy101_6_2').length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('notifications', () => {
+  it('gives the learner both unread and read rows, so neither state is unreachable', () => {
+    const mine = notifications.filter((n) => n.userId === 'usr_donna')
+    expect(mine.some((n) => n.readAt === null)).toBe(true)
+    expect(mine.some((n) => n.readAt !== null)).toBe(true)
+  })
+
+  it('carries an unread row belonging to someone else', () => {
+    const foreign = notifications.filter((n) => n.userId !== 'usr_donna')
+    expect(foreign.length).toBeGreaterThan(0)
+    expect(foreign.some((n) => n.readAt === null)).toBe(true)
+  })
+
+  it('covers every kind, so no icon or colour branch is unreachable', () => {
+    expect(new Set(notifications.map((n) => n.kind))).toEqual(
+      new Set(['due', 'lesson', 'grade', 'message']),
+    )
+  })
+
+  it('never occurs after the reference clock', () => {
+    for (const n of notifications) {
+      expect(Date.parse(n.occurredAt), n.id).toBeLessThanOrEqual(Date.parse(REFERENCE_NOW))
+    }
+  })
+
+  it('reads a notification no earlier than it occurred', () => {
+    for (const n of notifications) {
+      if (n.readAt === null) continue
+      expect(Date.parse(n.readAt), n.id).toBeGreaterThanOrEqual(Date.parse(n.occurredAt))
+    }
   })
 })
