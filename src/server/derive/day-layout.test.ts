@@ -47,16 +47,19 @@ describe('layoutDayEvents', () => {
     expect(laid.every((e) => e.columnCount === 2)).toBe(true)
   })
 
-  it('keeps a transitive chain in one group, so a reused column still reserves width', () => {
-    // A and C do not touch. B overlaps both. All three must agree on width,
-    // or C renders full-width straight through B.
+  it("keeps a long event's group open through a short middle one, so a later overlap is not split off", () => {
+    // b ends (10:00) well before a does (12:00). Grouping that compares each
+    // event only to the one immediately before it — instead of tracking the
+    // group's running-max end — would close the group right after b and give
+    // c a group of its own, even though c (10:30-11:00) still sits inside a.
+    // b's end has to stop mattering once a's later end is on the table.
     const laid = layoutDayEvents(
-      [at('a', '09:00', '10:00'), at('b', '09:30', '11:00'), at('c', '10:30', '12:00')],
+      [at('a', '09:00', '12:00'), at('b', '09:30', '10:00'), at('c', '10:30', '11:00')],
       WINDOW,
     )
     expect(byId(laid, 'a').column).toBe(0)
     expect(byId(laid, 'b').column).toBe(1)
-    expect(byId(laid, 'c').column).toBe(0)
+    expect(byId(laid, 'c').column).toBe(1)
     expect(laid.every((e) => e.columnCount === 2)).toBe(true)
   })
 
