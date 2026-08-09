@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { GradeWeek } from '@/components/olive/grades/grade-week'
+import { Accordion } from '@/components/ui/accordion'
+import { GradeWeek, gradeWeekAccordionValue } from '@/components/olive/grades/grade-week'
 import { ProgressChain } from '@/components/olive/grades/progress-chain'
 import { ScoreRing } from '@/components/olive/grades/score-ring'
 import { REFERENCE_NOW } from '@/fixtures/now'
@@ -77,15 +78,23 @@ export default async function GradesPage({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        {view.weeks.map((week, index) => (
-          <GradeWeek
-            key={week.weekNumber}
-            week={week}
-            defaultOpen={index === 0 || index === view.weeks.length - 1}
-          />
+      {/* One shared root, not one per week: Radix's roving tabindex — the
+          ArrowUp/ArrowDown/Home/End keyboard pattern the ARIA APG accordion
+          spec expects — only works across headers that share a root. The
+          first and last weeks are named directly by value rather than by
+          building a `defaultOpen` per item, since a `value`/`defaultValue`
+          array is the only vocabulary a shared root understands. */}
+      <Accordion
+        type="multiple"
+        defaultValue={view.weeks
+          .filter((_, index) => index === 0 || index === view.weeks.length - 1)
+          .map((week) => gradeWeekAccordionValue(week.weekNumber))}
+        className="flex flex-col gap-2.5"
+      >
+        {view.weeks.map((week) => (
+          <GradeWeek key={week.weekNumber} week={week} />
         ))}
-      </div>
+      </Accordion>
     </>
   )
 }

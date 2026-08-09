@@ -193,6 +193,14 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // a Tailwind opacity suffix to either) — they belong here, in the ordinary
   // opaque-token-pair check, not in COMPOSITE_PAIRS below.
   ['--primary-strong', '--note-surface'],
+  // grade-week.tsx: the week header's own verdict word is plain --foreground,
+  // painted directly on the week's own container, which is --muted closed and
+  // --border open. --border is elsewhere only ever a 1px hairline — theme.css's
+  // own comment on it says WCAG 1.4.11 doesn't apply there — but here it is a
+  // full painted surface with real text on it, which does need the ordinary
+  // 4.5:1 text floor this pair checks.
+  ['--foreground', '--muted'],
+  ['--foreground', '--border'],
 ]
 
 /** Every surface a control or a focus ring can land on in this app. */
@@ -461,6 +469,42 @@ describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s them
       measured,
       `--accent-yellow on --video-scrim is ${measured.toFixed(2)}:1`,
     ).toBeGreaterThanOrEqual(3)
+  })
+})
+
+/**
+ * `grade-week.tsx`'s pass/fail badge — both `WeekVerdict`'s header circle
+ * and `ItemVerdict`'s table-row one — fills a circle `--primary` or
+ * `--destructive` and paints a check or cross glyph on it. The glyph itself
+ * is `--primary-foreground`/`--destructive-foreground` on that fill, already
+ * covered by the first two `TEXT_PAIRS` entries above; what this block
+ * checks is the fill's own contrast against whatever sits behind it. That is
+ * a WCAG 1.4.11 non-text case, not 1.4.3 text — the circle is a UI
+ * indicator, not a glyph carrying text of its own — so it needs 3:1, not
+ * 4.5:1, against `--muted` and `--border`, the week container's own closed
+ * and open backgrounds. Both tokens fail 4.5:1 as text there (see the
+ * `WeekVerdict` doc comment in `grade-week.tsx`, which is why the badge's
+ * word is `--foreground` instead) but both clear 3:1 comfortably as a fill.
+ */
+describe.each(THEMES)('WCAG contrast — grade week verdict badge — %s theme', (theme) => {
+  it('the pass fill (--primary) clears 3:1 against the week container closed (--muted)', () => {
+    const measured = ratio(theme, '--primary', '--muted')
+    expect(measured, `--primary on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the pass fill (--primary) clears 3:1 against the week container open (--border)', () => {
+    const measured = ratio(theme, '--primary', '--border')
+    expect(measured, `--primary on --border is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the fail fill (--destructive) clears 3:1 against the week container closed (--muted)', () => {
+    const measured = ratio(theme, '--destructive', '--muted')
+    expect(measured, `--destructive on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the fail fill (--destructive) clears 3:1 against the week container open (--border)', () => {
+    const measured = ratio(theme, '--destructive', '--border')
+    expect(measured, `--destructive on --border is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
   })
 })
 
