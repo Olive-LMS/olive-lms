@@ -67,3 +67,45 @@ not get a second, hand-authored copy sitting beside the fact it's computed
 from.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## Passing floor: a fact the grading scheme owns, not a guess from band order
+
+**Audience:** Contributors building the gradebook screen, or anything else
+that needs to say whether a result passed.
+
+**Public surface:** `passingFloor` from `src/server/derive/grade-weeks.ts`.
+Consumes `GradingScheme` from `src/fixtures/types.ts`, whose `bands` now
+carry `isPassing: boolean` alongside `letter` and `min`.
+
+**What a reader must understand:** Each band in a `GradingScheme` declares
+whether it passes — `isPassing` — as a fact of the band itself, the same
+standing as `letter` and `min`. `passingFloor(scheme)` reads that fact
+directly: it is the lowest `min` among the bands with `isPassing: true`, or
+`Number.POSITIVE_INFINITY` if no band passes at all. A caller checks
+`percent >= passingFloor(scheme)`; with no passing band that comparison can
+never be true, so nothing is credited by accident. The function does not
+look at band order to decide where "passing" starts — `bands` happens to
+run high to low elsewhere in this codebase, but `passingFloor` does not rely
+on that arrangement, and reversing the array does not change its answer.
+
+**Why it is this way:** The alternative — reading off the last band in the
+ordered list and calling everything above it passing — is a guess dressed
+up as a computation. It happens to work for the one scheme these fixtures
+define, where `F` is both the lowest band and the only failing one, but nothing
+about a `GradingScheme` guarantees that shape: a scheme with separate `F` and
+`F+` bands, or one whose lowest band is a `D`, would both be read wrongly by
+that guess, and neither is an unusual grading policy. Making `isPassing` a
+field the scheme declares removes the guess entirely. `isPassing` is
+deliberately not on `fixtures.test.ts`'s banned-key list, and `passed` is:
+the distinction the scanner enforces is that a band's own properties are
+facts the scheme owns, while a stored `passed` would be a cached answer
+about one learner's one result — exactly the kind of derived value that list
+exists to keep out. Confirmed by mutation: changing `passingFloor`'s empty-set
+case from `Number.POSITIVE_INFINITY` to `0` and rerunning
+`grade-weeks.test.ts` failed the "is unreachable when nothing passes" case
+with `expected +0 to be Infinity`; restoring the guard returned the suite to
+green. `letterFor` and `computeCourseGrade` in `src/server/grading/compute.ts`
+do not read `isPassing`, so the letter and percent a course resolves to are
+unaffected by this addition.
+
+**Wiki page this feeds:** Architecture-Overview.md
