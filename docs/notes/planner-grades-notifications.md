@@ -170,22 +170,42 @@ both "numbers weeks from the term start" and "orders weeks by number,
 whatever order the items arrive in" — `.sort()` compares weeks as strings,
 so week 11 sorts before week 3.
 
-One gap mutation testing surfaced rather than closed: every PSY101 week in
-the fixtures holds exactly one graded item, so nothing here can tell a
-points-ratio week percentage apart from an arithmetic mean of the week's item
-percentages — the two formulas agree whenever a week has one item, and no
-PSY101 week has more than one. Confirmed by mutation: replacing the
-points-ratio percent with
-`graded.reduce((sum, i) => sum + i.percent!, 0) / graded.length` left all
-thirteen tests green. A wrong denominator (item count instead of points
-possible) is still caught — "scores a week from the points of its graded
+Mutation testing first surfaced a gap here rather than closing one: every
+PSY101 week in the fixtures holds exactly one graded item, so nothing in the
+fixture-backed tests could tell a points-ratio week percentage apart from an
+arithmetic mean of the week's item percentages — the two formulas agree
+whenever a week has one item, and no PSY101 week has more than one. A test
+built by hand rather than added to the fixtures — `groupItemsIntoWeeks` takes
+plain arrays, and a multi-item PSY101 week added to `assessment.ts` would
+change what every other gradebook test sees for the sake of one assertion
+here — pins it now: a 10-point item scored 9 and a 100-point item scored 20
+in the same week give 29/110 ≈ 26.36% points-based against 55% as a mean of
+the two item percentages, far enough apart that no rounding question arises.
+Confirmed by mutation: replacing the points-ratio percent with
+`graded.reduce((sum, i) => sum + i.percent!, 0) / graded.length` passed all
+thirteen fixture-backed tests and failed only the new one, `29/110 to be
+close to 55`; restoring the ratio returns the suite to fourteen green. A
+wrong denominator (item count instead of points possible) was already
+caught before this addition — "scores a week from the points of its graded
 items" and "fails a week that falls under the scheme's passing floor" both
-fail against that mutation — so the tests are not blind to every aggregation
-bug, only to this one specific, plausible alternative. A fixture with a
-multi-item PSY101 week would close the gap; none of SOC101's or MAT201's
-items can substitute, because `groupItemsIntoWeeks` is given one course's
-items at a time and the gap is in how it sums across items within a week, not
-across courses.
+fail against that mutation — so the fixture-backed tests were never blind to
+every aggregation bug, only to this one specific, plausible alternative.
+
+The same audit named two related gaps this pass did not close. A week's
+`isPassing` computed as an AND across its items' own `isPassing` flags,
+instead of recomputed from the week's aggregate percent, passes all
+fourteen tests including the new one — because the new test asserts only
+`percent`, and every week the suite checks `isPassing` on still has one
+graded item, where an AND-of-items and a recomputed-from-aggregate answer
+coincide. Separately, no test anywhere asserts `isPassing` on a graded,
+passing item — hardcoding it to `false` for every graded item, leaving the
+`null`-for-ungraded path alone, passes the full suite too. Unlike the week
+percentage gap above, item-level `percent` and `rangeLabel` are not at risk
+from the same one-item-per-week shape: both are computed inside the per-item
+loop, before items are grouped into weeks at all, so they cannot depend on
+how many other items share a week — confirmed earlier in the same round,
+where dropping the item percent formula's `* 100` failed only the item-level
+test and left every week-level test green.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
