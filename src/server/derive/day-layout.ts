@@ -118,3 +118,32 @@ export function layoutDayEvents(
 
   return positioned
 }
+
+/**
+ * Where the current-time marker sits, or null when `now` is not on the grid.
+ *
+ * Null matters more than the number: the source design hardcodes the marker
+ * at 12:30 in both its markup and its stylesheet, so it draws a "now" line on
+ * every day a reader navigates to, including next Tuesday. Both fields are
+ * read through `getUTC*` accessors — a marker positioned from local time
+ * would sit at a different height depending on where the page rendered.
+ */
+export function deriveNowLine(
+  now: string,
+  grid: DayWindow,
+): { topPx: number; timeLabel: string } | null {
+  const dayMs = Date.parse(grid.dayStartsAt)
+  const nowMs = Date.parse(now)
+  const windowStart = dayMs + grid.startHour * HOUR_MS
+  const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
+  if (nowMs < windowStart || nowMs > windowEnd) return null
+
+  const current = new Date(now)
+  const hours = String(current.getUTCHours()).padStart(2, '0')
+  const minutes = String(current.getUTCMinutes()).padStart(2, '0')
+
+  return {
+    topPx: ((nowMs - windowStart) / HOUR_MS) * grid.hourPx,
+    timeLabel: `${hours}:${minutes}`,
+  }
+}

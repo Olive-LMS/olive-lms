@@ -210,3 +210,57 @@ was confirmed the same way: removing the lower clamp turns a clamped
 dropped as entirely outside the window back into the result.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## The now-line: null outweighs the number
+
+**Audience:** Contributors building the planner's day view, or anything else
+that needs to decide whether "now" belongs on the grid currently on screen.
+
+**Public surface:** `deriveNowLine` in `src/server/derive/day-layout.ts`.
+Consumes `DayWindow`.
+
+**What a reader must understand:** `deriveNowLine(now, grid)` returns
+`{ topPx, timeLabel }` or `null`. `now` is a caller-supplied ISO timestamp,
+never read from the system clock, and every field derived from it goes
+through a `getUTC*` accessor — `getUTCHours`/`getUTCMinutes` for the label,
+not a local-time equivalent, because a marker positioned from local time
+would sit at a different height depending on where the page renders.
+`windowStart` and `windowEnd` are computed the same way `layoutDayEvents`
+computes them directly above — `grid.dayStartsAt` parsed once into `dayMs`,
+then `dayMs + startHour * HOUR_MS` and `dayMs + (endHour + 1) * HOUR_MS` —
+so the grid's calendar day and its hour range are not two separate checks;
+they collapse into one pair of absolute-timestamp comparisons. `now` outside
+`[windowStart, windowEnd]` returns `null`; inside it, `topPx` scales the
+offset by `grid.hourPx` and `timeLabel` is `HH:MM`, zero-padded so a 09:05
+marker's label reads `'09:05'`, not `'9:5'` — the padding keeps the label
+column aligned with the grid's own hour labels.
+
+The `null` case is the reason this function exists. The source design
+hardcodes its now-marker at 12:30 in both markup and stylesheet, so it draws
+a "now" line on every day a reader opens, including a week that hasn't
+happened yet. Three of the five test cases exist purely to pin the null
+path: a day other than the one `grid` represents, an hour before the grid
+opens, and an hour after it closes.
+
+**Why it is this way:** Because `windowStart`/`windowEnd` fold the viewed
+day and the hour range into one number pair, there is no independent "is
+this the right day" branch to test in isolation from the hour bounds —
+disabling the lower-bound comparison (`nowMs < windowStart`) breaks both the
+wrong-day case and the before-the-grid-opens case together, confirmed by
+mutation: with that clause removed, both tests fail in the same run
+(`{ topPx: -1560, timeLabel: '12:30' }` and `{ topPx: -160, timeLabel:
+'06:00' }`, both expected `null`). That the day and the hour range share one
+check is not a coverage gap so much as the honest shape of the arithmetic —
+`dayStartsAt` is never compared on its own; it only ever appears added to an
+hour offset. What is independently provable is that `dayStartsAt` itself,
+not `now`'s own calendar day, has to be the anchor: replacing `dayMs`'s
+source with `now`'s own date (as if the grid always represented whatever day
+`now` falls on) breaks only the wrong-day test and none of the others,
+because the two hour-boundary tests already keep `now` and
+`grid.dayStartsAt` on the same day. The upper bound (`nowMs > windowEnd`) is
+independent of both — disabling it alone breaks only the
+after-the-grid-closes case. The padding is independently pinned too:
+removing `padStart` turns `'09:05'` into `'9:5'`, failing only that one
+assertion.
+
+**Wiki page this feeds:** Architecture-Overview.md
