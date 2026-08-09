@@ -805,3 +805,106 @@ timeLabel: '19:00' }`) to `null` — while the other seven cases in the
 Restoring `<`/`>` returns to `26/26`.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## Notifications query: unread derived from a timestamp, sorted newest-first with a proof the fixtures alone can't supply
+
+**Audience:** Contributors building the notifications screen, or anything
+else that lists a learner's due-date, lesson, grade, and message
+notifications.
+
+**Public surface:** `getNotifications`, `NotificationView`, and
+`NotificationsView` in `src/server/queries/notifications.ts`. Consumes
+`notifications` from `src/fixtures/notifications.ts` and `formatRelative`
+from `src/lib/format.ts`.
+
+**What a reader must understand:** `getNotifications(userId, now)` filters
+`notifications` to the named learner, sorts the result newest-first by
+`occurredAt`, then maps each row to a `NotificationView` — `timeLabel` from
+`formatRelative(n.occurredAt, now)`, and `isUnread` from `n.readAt === null`
+rather than a second stored field, matching the discipline
+`src/fixtures/notifications.ts`'s own comment lays out. `unreadCount` applies
+that same `readAt === null` test to the already-owner-filtered rows, not a
+second unfiltered pass — the fixture set's foreign row (`usr_anisha`'s,
+deliberately unread rather than read) exists so a query that forgets the
+owner filter corrupts both answers at once, not just the list.
+
+Every real row in `src/fixtures/notifications.ts` is already authored
+newest-first, so no assertion built only from `usr_donna`'s own rows can tell
+a sorted `getNotifications` apart from one that never sorts at all — the
+`.filter().slice().sort()` chain could lose its `.sort()` entirely and every
+ordering assertion built from that data alone would still pass. Confirmed by
+mutation: removing `.sort((a, b) => Date.parse(b.occurredAt) -
+Date.parse(a.occurredAt))` and keeping the owner filter, then running `pnpm
+vitest run src/server/queries/notifications.test.ts` against a version of
+this file limited to "orders rows newest first" and the other five cases
+built only from `usr_donna`'s rows, gives `6 passed (6)` — the ordering
+assertion (`rows[0]` is the newest id, `rows.at(-1)` is the oldest) passes
+whether or not the code sorts, because the fixture rows were already in that
+order before the function ever touched them. `notifications.test.ts` proves
+the sort a different way instead: it mocks `@/fixtures/notifications` via
+`importOriginal`, merging in three rows for a learner that exists only in
+that file, `usr_sortprobe`, authored middle, oldest, newest — neither
+ascending nor descending — the same technique `enrollment.test.ts` uses for
+`unitStatesFor`'s unit-ordinal sort with its own `crs_sortprobe`. Reordering
+the real fixture file was rejected for the same reason it was rejected there:
+other tests key off the current authored order, and moving it has a blast
+radius past this one question. Running the same removed-`.sort()` mutation
+against the full seven-case file, `usr_sortprobe` case included, gives `1
+failed | 6 passed (7)` — only "sorts rows newest first even when the source
+data is not, unlike the case above" fails, `expected [ 'ntf_sortprobe_mid',
+…(2) ] to deeply equal [ 'ntf_sortprobe_new', …(2) ]` — while "orders rows
+newest first", built from already-sorted data, stays green throughout.
+
+The owner filter is provable the same way `unitStatesFor`'s user filter is:
+removing `.filter((n) => n.userId === userId)` and rerunning gives `5 failed
+| 2 passed (7)`, not the two failures a filter-only reading of the fixture
+comment might suggest. "Returns only the named learner's rows" and "counts
+only the named learner's unread rows" fail as expected, the foreign row now
+listed and counted; "returns an empty view for a learner with nothing" fails
+too, because `usr_nobody` now receives every row in the (mocked, ten-row)
+fixture set instead of none, at `expected [ …(10) ] to deeply equal []` — the
+six-case version limited to `usr_donna`'s rows would produce the identical
+failure against the real, seven-row fixture, just with a shorter array. The
+two sort-dependent ordering tests fail alongside them for a related but
+separate reason: with no owner filter, the sorted `mine` array spans every
+mocked learner at once, and
+`usr_sortprobe`'s own oldest row (2026-05-10) is older than anything in
+`usr_donna`'s six, so both `rows.at(-1)` checks land on a stranger's row
+instead of Donna's own oldest one. Restoring the filter returns the file to
+`7 passed (7)`.
+
+`isUnread`'s derivation and `unreadCount` were each confirmed independently.
+Swapping `n.readAt === null` for `n.readAt !== undefined` — a plausible
+"unread means not yet given a value" misreading that still returns `true` for
+every row here, since `readAt` is always either `null` or a timestamp, never
+absent — gives `1 failed | 6 passed (7)`, isolated to "derives unread from
+the absence of a read timestamp" (`expected true to be false`). Swapping
+`unreadCount: mine.filter((n) => n.readAt === null).length` for
+`unreadCount: mine.length` gives `1 failed | 6 passed (7)` on "counts only
+the named learner's unread rows" alone (`expected 6 to be 2`).
+
+The relative-time label was checked against two different wrong
+implementations, not just the correct one. Hardcoding `timeLabel: 'Just
+now'` gives `1 failed | 6 passed (7)` — the first call still reads `'Just
+now'` by coincidence, but the second, against `'2026-05-21T10:00:00.000Z'`,
+expects `'Yesterday'` and gets the hardcoded string instead (`expected 'Just
+now' to be 'Yesterday'`). Reading a different field —
+`formatRelative(n.id, now)` in place of `formatRelative(n.occurredAt, now)` —
+gives the same `1 failed | 6 passed (7)`, this time because an id string
+doesn't parse as a date at all: `expected 'NaN days ago' to be 'Just now'`.
+Both confirm the label is genuinely wired to `occurredAt` and to the `now`
+argument, not the system clock or a neighbouring field.
+
+**Why it is this way:** The fixture comment on `src/fixtures/notifications.ts`
+already explains why the foreign row is unread rather than read — a count
+built from every row regardless of owner and a list built the same way are
+different mistakes, and a read foreign row could only ever have caught the
+second. What that comment can't cover is the fixture's incidental
+newest-first authoring order, which — left unaddressed — would have let this
+query's sort ship with a test suite unable to tell it apart from no sort at
+all. Mocking a synthetic, deliberately out-of-order learner rather than
+reordering the real fixture keeps that authoring order intact for whatever
+next reads it in its current, chronological-narrative form, the same
+trade-off `enrollment.test.ts` already made for `unitStatesFor`.
+
+**Wiki page this feeds:** Architecture-Overview.md
