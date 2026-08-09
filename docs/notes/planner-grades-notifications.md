@@ -150,17 +150,23 @@ no visible pixels is indistinguishable from no event at all.
 
 **Why it is this way:** Comparing each span only to the previous one in sort
 order is the cheaper-looking implementation, and it is wrong only on inputs
-shaped a particular way: a group that contains an event nested inside a
-longer one. Confirmed by mutation: replacing the running-maximum comparison
-with a comparison against only the previously grouped span still passes
-`day-layout.test.ts`'s own transitive-chain case unchanged, because that
-case's three events happen to end in increasing order and the previous
-event's end and the group's running maximum are the same number throughout;
-the same mutation produces a wrong, non-transitive grouping on a
-hand-constructed case with a nested middle event, where the third event
-still overlaps the first but is reported as its own group of one. Clamping's
-necessity was confirmed the same way: removing the lower clamp turns a
-clamped `topPx` of `5` into `-75` and reintroduces an event that should have
+shaped a particular way: a group that contains a short event nested inside a
+longer one. A test built from events with strictly increasing end times
+cannot tell the two implementations apart — the previous event's end and the
+group's running maximum are the same number at every step, so the
+comparison happens to agree either way. `day-layout.test.ts`'s
+transitive-grouping case is deliberately shaped `a: 09:00-12:00, b:
+09:30-10:00, c: 10:30-11:00` to avoid that trap: `b` ends well before `a`
+does, so a group that only remembers the previous event's end would close
+after `b` and never see that `c` still falls inside `a`. Confirmed by
+mutation: replacing the running-maximum comparison with a comparison against
+only the previously grouped span fails exactly that case —
+`byId(laid, 'c').column` comes back `0` (its own new group) instead of `1`
+(reusing `b`'s column inside `a`'s group), and `columnCount` splits 1/2
+instead of agreeing at 2 across all three. Restoring the running-maximum
+comparison returns the suite to green. Clamping's necessity was confirmed
+the same way: removing the lower clamp turns a clamped `topPx` of `5` into
+`-75` and reintroduces an event that should have
 been dropped as entirely outside the window back into the result.
 
 **Wiki page this feeds:** Architecture-Overview.md
