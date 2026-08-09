@@ -28,7 +28,7 @@ export const calendarEvents: readonly CalendarEvent[] = [
     endsAt: '2026-05-20T13:30:00.000Z',
   },
   {
-    id: 'cal_psy101_6_4',
+    id: 'cal_psy101_6_extra',
     courseId: 'crs_psy101',
     unitId: 'unit_psy101_6',
     // Every other lesson of unit 6 already has its own 1:1 calendar event

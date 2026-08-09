@@ -63,6 +63,73 @@ describe('layoutDayEvents', () => {
     expect(laid.every((e) => e.columnCount === 2)).toBe(true)
   })
 
+  it('groups events by their sorted order, not the order they were given in', () => {
+    // Fed as a caller reading rows by id might produce them: b (11:00-12:00)
+    // arrives right after a, even though c (09:30-11:30) actually starts
+    // between them. Skipping the sort would let a's group close as soon as
+    // b is seen, before c is ever compared against it — a would wrongly
+    // report columnCount 1 and render full width straight through c, which
+    // does overlap it.
+    const laid = layoutDayEvents(
+      [at('a', '09:00', '10:00'), at('b', '11:00', '12:00'), at('c', '09:30', '11:30')],
+      WINDOW,
+    )
+    expect(byId(laid, 'a').column).toBe(0)
+    expect(byId(laid, 'c').column).toBe(1)
+    expect(byId(laid, 'b').column).toBe(0)
+    expect(laid.every((e) => e.columnCount === 2)).toBe(true)
+  })
+
+  it('breaks an equal start by placing the longer event first', () => {
+    // z and long share a start instant. Sorting the tie the other way puts
+    // the shorter event (z) first; z then closes its own group immediately
+    // after itself, and long opens a second group alone — both wrongly
+    // report columnCount 1 and would render full-width on top of each other,
+    // even though they share an instant and cannot both take the full row.
+    const laid = layoutDayEvents([at('z', '09:00', '09:00'), at('long', '09:00', '11:00')], WINDOW)
+    expect(byId(laid, 'long').column).toBe(0)
+    expect(byId(laid, 'z').column).toBe(1)
+    expect(laid.every((e) => e.columnCount === 2)).toBe(true)
+  })
+
+  it('keeps a touching pair in separate groups, even when a later event chains onto the second', () => {
+    // b starts exactly when a ends, so a and b must not become one group —
+    // but c genuinely overlaps only b. A touching pair alone can't expose a
+    // group boundary that has gone from inclusive (>=) to exclusive (>),
+    // because whichever group a ends up in, column reuse still hands b a's
+    // freed column and the numbers come out the same either way. Chaining c
+    // onto b is what makes the difference visible: if the boundary let the
+    // exact touch merge a into b and c's group, a would be swept in too and
+    // wrongly report a column count of 2, even though nothing overlaps it.
+    const laid = layoutDayEvents(
+      [at('a', '09:00', '10:00'), at('b', '10:00', '11:00'), at('c', '10:15', '10:45')],
+      WINDOW,
+    )
+    expect(byId(laid, 'a').column).toBe(0)
+    expect(byId(laid, 'a').columnCount).toBe(1)
+    expect(byId(laid, 'b').column).toBe(0)
+    expect(byId(laid, 'c').column).toBe(1)
+    expect(byId(laid, 'b').columnCount).toBe(2)
+    expect(byId(laid, 'c').columnCount).toBe(2)
+  })
+
+  it('reuses a column the instant its earlier occupant ends, without opening a needless one', () => {
+    // x ends exactly when z starts, but x, y, and z are already one group
+    // because y bridges them — y overlaps both, so this is about column
+    // reuse inside a group, not about the group boundary. If reuse only
+    // accepted a strictly earlier end (<= relaxed to <), z would open a
+    // third column instead of reclaiming x's, and every event in the group
+    // would wrongly report columnCount 3.
+    const laid = layoutDayEvents(
+      [at('x', '09:00', '10:00'), at('y', '09:30', '11:00'), at('z', '10:00', '10:30')],
+      WINDOW,
+    )
+    expect(byId(laid, 'x').column).toBe(0)
+    expect(byId(laid, 'y').column).toBe(1)
+    expect(byId(laid, 'z').column).toBe(0)
+    expect(laid.every((e) => e.columnCount === 2)).toBe(true)
+  })
+
   it('clamps an event that starts before the grid does', () => {
     const [e] = layoutDayEvents([at('a', '07:00', '09:00')], WINDOW)
     expect(e!.topPx).toBe(5)
@@ -79,9 +146,21 @@ describe('layoutDayEvents', () => {
     expect(layoutDayEvents([at('a', '05:00', '07:00')], WINDOW)).toEqual([])
   })
 
-  it('gives a zero-length event a visible height rather than none', () => {
+  it("drops an event clamped to a single instant at the window's opening edge", () => {
+    // Ends exactly when the grid opens (08:00): a positive-length event
+    // clamped down to nothing, not a genuine overlap with the window.
+    expect(layoutDayEvents([at('a', '06:00', '08:00')], WINDOW)).toEqual([])
+  })
+
+  it("drops an event clamped to a single instant at the window's closing edge", () => {
+    // Starts exactly when the grid closes (19:00 — one hour past endHour):
+    // the same clamped-to-nothing case at the other boundary.
+    expect(layoutDayEvents([at('a', '19:00', '21:00')], WINDOW)).toEqual([])
+  })
+
+  it('gives a zero-length event the same minimum height as any event under it', () => {
     const [e] = layoutDayEvents([at('a', '09:00', '09:00')], WINDOW)
-    expect(e!.heightPx).toBeGreaterThan(0)
+    expect(e!.heightPx).toBe(WINDOW.gapPx)
   })
 
   it('lays out the fixture day the design shows, splitting the pair that collides', () => {
