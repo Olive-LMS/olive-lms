@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
-import type { Enrollment, Grade } from '@/fixtures/types'
+import type {
+  Course,
+  Enrollment,
+  Grade,
+  Lesson,
+  LessonProgress,
+  Unit,
+  User,
+} from '@/fixtures/types'
 
 // A learner who exists only for this file, enrolled in two courses in an
 // order where the first — SOC101, ahead of MAT201 in catalog order — holds
@@ -27,11 +35,6 @@ const MARKPROBE_ENROLLMENTS = vi.hoisted((): Enrollment[] => [
   },
 ])
 
-vi.mock('@/fixtures/catalog', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/fixtures/catalog')>()
-  return { ...actual, enrollments: [...actual.enrollments, ...MARKPROBE_ENROLLMENTS] }
-})
-
 const MARKPROBE_GRADES = vi.hoisted((): Grade[] => [
   {
     id: 'grd_markprobe_mat201_homework_1',
@@ -46,6 +49,125 @@ const MARKPROBE_GRADES = vi.hoisted((): Grade[] => [
 vi.mock('@/fixtures/assessment', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/fixtures/assessment')>()
   return { ...actual, grades: [...actual.grades, ...MARKPROBE_GRADES] }
+})
+
+// A course whose progress is entirely under this file's control, built to
+// pin the exact boundary `statusLabel` turns on. No real fixture course
+// reaches 100% for any learner — Donna tops out at 70% on PSY101, the only
+// value this suite checked before — so nothing here could tell
+// `progressPercent >= 100` apart from a threshold anywhere from 71 upward.
+// A hundred required lessons, generated rather than hand-listed, gives two
+// learners exact, round percentages: one who has finished all of them, and
+// one who is one lesson short.
+const COMPLETEPROBE_COURSE = vi.hoisted((): Course => ({
+  id: 'crs_completeprobe',
+  orgId: 'org_olive',
+  termId: 'trm_2026_spring',
+  code: 'CPL100',
+  name: 'Completion Probe',
+  tagline: 'Exists only to pin the statusLabel boundary',
+}))
+
+const COMPLETEPROBE_UNIT = vi.hoisted((): Unit => ({
+  id: 'unit_completeprobe_1',
+  courseId: 'crs_completeprobe',
+  ordinal: 1,
+  title: 'The only unit',
+  release: { kind: 'immediate' },
+}))
+
+const COMPLETEPROBE_LESSONS = vi.hoisted((): Lesson[] =>
+  Array.from({ length: 100 }, (_, i) => ({
+    id: `lsn_completeprobe_${i + 1}`,
+    unitId: 'unit_completeprobe_1',
+    ordinal: i + 1,
+    title: `Lesson ${i + 1}`,
+    subtitle: '',
+    kind: 'reading' as const,
+    durationSeconds: 60,
+    required: true,
+  })),
+)
+
+const COMPLETEPROBE_ENROLLMENTS = vi.hoisted((): Enrollment[] => [
+  {
+    id: 'enr_completeprobe',
+    userId: 'usr_completeprobe',
+    courseId: 'crs_completeprobe',
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  },
+  {
+    id: 'enr_almostcompleteprobe',
+    userId: 'usr_almostcompleteprobe',
+    courseId: 'crs_completeprobe',
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  },
+])
+
+vi.mock('@/fixtures/catalog', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/catalog')>()
+  return {
+    ...actual,
+    courses: [...actual.courses, COMPLETEPROBE_COURSE],
+    enrollments: [...actual.enrollments, ...MARKPROBE_ENROLLMENTS, ...COMPLETEPROBE_ENROLLMENTS],
+  }
+})
+
+vi.mock('@/fixtures/content', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/content')>()
+  return {
+    ...actual,
+    units: [...actual.units, COMPLETEPROBE_UNIT],
+    lessons: [...actual.lessons, ...COMPLETEPROBE_LESSONS],
+  }
+})
+
+const COMPLETEPROBE_PROGRESS = vi.hoisted((): LessonProgress[] => {
+  const completedAt = '2026-04-10T09:00:00.000Z'
+  const finished = Array.from({ length: 100 }, (_, i) => ({
+    id: `prg_completeprobe_${i + 1}`,
+    userId: 'usr_completeprobe',
+    lessonId: `lsn_completeprobe_${i + 1}`,
+    positionSeconds: 60,
+    completedAt,
+  }))
+  const oneShort = Array.from({ length: 99 }, (_, i) => ({
+    id: `prg_almostcompleteprobe_${i + 1}`,
+    userId: 'usr_almostcompleteprobe',
+    lessonId: `lsn_completeprobe_${i + 1}`,
+    positionSeconds: 60,
+    completedAt,
+  }))
+  return [...finished, ...oneShort]
+})
+
+vi.mock('@/fixtures/progress', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/progress')>()
+  return { ...actual, lessonProgress: [...actual.lessonProgress, ...COMPLETEPROBE_PROGRESS] }
+})
+
+const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
+  {
+    id: 'usr_completeprobe',
+    name: 'Complete Probe',
+    initials: 'CP',
+    email: 'complete.probe@olivelx.edu',
+    program: 'Bachelor of Psychology Major',
+  },
+  {
+    id: 'usr_almostcompleteprobe',
+    name: 'Almost Probe',
+    initials: 'AP',
+    email: 'almost.probe@olivelx.edu',
+    program: 'Bachelor of Psychology Major',
+  },
+])
+
+vi.mock('@/fixtures/users', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/users')>()
+  return { ...actual, users: [...actual.users, ...COMPLETEPROBE_USERS] }
 })
 
 import { defaultGradebookCourseId, getGradebook } from './gradebook'
@@ -99,6 +221,28 @@ describe('getGradebook', () => {
     expect(view.learnerProgram).toBe('Bachelor of Psychology Major')
     // src/server/derive/parity.test.ts already pins PSY101 at 70% for Donna.
     expect(view.progressPercent).toBe(70)
+    expect(view.statusLabel).toBe('In-progress')
+  })
+
+  it('labels a course Complete only once every required lesson is done', async () => {
+    // usr_completeprobe has finished all hundred of crs_completeprobe's
+    // required lessons.
+    const view = (await getGradebook('usr_completeprobe', 'crs_completeprobe', REFERENCE_NOW))!
+    expect(view.progressPercent).toBe(100)
+    expect(view.statusLabel).toBe('Complete')
+  })
+
+  it('still reads In-progress one required lesson short of Complete', async () => {
+    // usr_almostcompleteprobe has finished ninety-nine of the same hundred.
+    // 70% (the only case checked above) leaves any threshold from 71 up
+    // through 100 indistinguishable from the real one; 99% leaves only 100
+    // itself.
+    const view = (await getGradebook(
+      'usr_almostcompleteprobe',
+      'crs_completeprobe',
+      REFERENCE_NOW,
+    ))!
+    expect(view.progressPercent).toBe(99)
     expect(view.statusLabel).toBe('In-progress')
   })
 

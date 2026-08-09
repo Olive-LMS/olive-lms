@@ -944,7 +944,7 @@ and holds one mark on an item she also sat, scored differently
 (`src/fixtures/catalog.ts`'s `enrollments`, `src/fixtures/assessment.ts`'s
 `grades`). Confirmed by mutation: dropping `grades.filter((g) => g.userId ===
 userId)` in favor of the unfiltered `grades` array and running `pnpm vitest
-run src/server/queries/gradebook.test.ts` gives `2 failed | 11 passed (13)` —
+run src/server/queries/gradebook.test.ts` gives `2 failed | 13 passed (15)` —
 "scores the course from the named learner's grades and nobody else's" fails
 on Carl's own view, which now carries all four of Donna's items alongside his
 one (`expected [ 'gitm_psy101_assignment_1', …(3) ] to deeply equal [
@@ -954,7 +954,7 @@ is a `Map` keyed by `gradeItemId`, so Carl's 14/20 mark on the item they share
 overwrites Donna's 18/20 one, turning her B+ into a B− even though every
 other row is still hers alone. Restoring the filter returns both to green.
 The same fixture pair also proves `isCurrent`: hardcoding it to `false`
-gives `1 failed | 12 passed (13)`, failing only "offers a tab per enrolled
+gives `1 failed | 14 passed (15)`, failing only "offers a tab per enrolled
 course and marks the one being shown" with `expected [] to deeply equal [
 'PSY101' ]`.
 
@@ -969,18 +969,18 @@ already-scoped `categories` list, and a foreign category let through by a
 dropped `categories` filter has no item in an already-scoped `items` list
 that references it. Confirmed by mutation: replacing `gradeItems.filter((i)
 => i.courseId === courseId)` with the bare `gradeItems` and running the
-gradebook suite gives `13 passed (13)`, no failure at all; the SOC101
+gradebook suite gives `15 passed (15)`, no failure at all; the SOC101
 Durkheim assignment that mutation is meant to surface never appears, because
 `categories` is still scoped to PSY101 and nothing in an unfiltered `items`
 array carries a PSY101 `categoryId`. Replacing the `categories` filter
-instead, leaving `items` filtered, gives the identical `13 passed (13)` for
+instead, leaving `items` filtered, gives the identical `15 passed (15)` for
 the mirror reason. Only removing both together reproduces the leak: `2
-failed | 11 passed (13)` — "shows an em-dash for a course with nothing
+failed | 13 passed (15)` — "shows an em-dash for a course with nothing
 graded" fails because PHY101, with every category and item in the fixture
 set now visible to it, computes a real B+ instead of nothing (`expected
 'B+' to be '—'`), and "groups this course's items into weeks and no other
 course's" fails with the Durkheim assignment present as predicted. Restoring
-both filters returns `13 passed (13)`. The two filters are not redundant as
+both filters returns `15 passed (15)`. The two filters are not redundant as
 a matter of code — `items` and `categories` answer different questions, and
 a course whose fixture data someday violates the one-categoryId-per-course
 shape assumed above would need both — only the specific single-filter
@@ -993,16 +993,27 @@ module, because a real learner already in the fixture set happened to fit.
 order — the same order `courses` itself is authored in, and the same order
 `enrollments` was authored in for her — so a version of `getGradebook` that
 lists every course rather than only the enrolled ones (`tabs:
-courses.map(...)`, no `.filter((c) => enrolled.has(c.id))`) still returns the
-identical six-code array for Donna. Carl's own tabs were never checked, and
-his one-course enrollment is exactly the fact that tells a filtered list from
-an unfiltered one apart — "scopes Carl's own tabs to the one course he is
-enrolled in" reads `getGradebook('usr_carl', ...).tabs` and expects
-`['PSY101']` alone; confirmed by mutation, dropping the enrollment filter
-gives `1 failed | 12 passed (13)`, isolated to that test
-(`expected [ 'PSY101', 'SOC101', …(4) ] to deeply equal [ 'PSY101' ]`).
-Separately, "refuses a course the learner is not enrolled in" calls
-`getGradebook` with `'usr_nobody'`, an id with no row in
+courses.map(...)`, no `.filter((c) => enrolled.has(c.id))`) once returned
+the identical six-code array for Donna, telling nothing apart. Carl's own
+tabs were never checked, and his one-course enrollment is exactly the fact
+that tells a filtered list from an unfiltered one apart — "scopes Carl's
+own tabs to the one course he is enrolled in" reads `getGradebook('usr_carl',
+...).tabs` and expects `['PSY101']` alone. Confirmed by mutation, dropping
+the enrollment filter and running the current suite gives `2 failed | 13
+passed (15)`, not one: Carl's test fails as expected
+(`expected [ 'PSY101', 'SOC101', …(4) ] to deeply equal [ 'PSY101' ]`), and
+Donna's now fails alongside it, gaining a seventh tab, `'CPL100'`
+(`expected [ 'PSY101', 'SOC101', 'MAT201', …(4) ] to deeply equal [
+'PSY101', 'SOC101', 'MAT201', …(3) ]`) — a side effect of
+`crs_completeprobe`, the course built below to pin the `statusLabel`
+boundary, sharing this file's mocked `courses` array. Donna is not enrolled
+in it, so an unfiltered tabs list now leaks it into her view too. This is
+not a second deliberate proof: it is incidental to a course added for an
+unrelated reason, and would vanish if that course's mock were ever removed
+or scoped to its own file. Carl's test is the one built to catch this and
+the one that keeps catching it regardless of what else this file happens to
+mock alongside it. Separately, "refuses a course the learner is not
+enrolled in" calls `getGradebook` with `'usr_nobody'`, an id with no row in
 `src/fixtures/users.ts` at all — not merely one with no enrollment.
 `getGradebook` returns `null` from two independent places:
 `!isEnrolled(userId, courseId)` first, and `!learner` (the `users.find`
@@ -1012,7 +1023,7 @@ alone still passes. "Refuses a course a real, unenrolled learner is not
 enrolled in" calls the same function with `'usr_anisha'` instead — a real
 row in `users`, with zero rows in `enrollments` — and isolates the gate:
 confirmed by mutation, removing `isEnrolled` and running the full suite
-gives `1 failed | 12 passed (13)`, isolated to that one test (`expected
+gives `1 failed | 14 passed (15)`, isolated to that one test (`expected
 {…} to be null`, a full PSY101 view returned instead), the same argument
 `course-detail.test.ts`'s "returns null for a real course a learner is not
 enrolled in" already makes for `getCourseDetail`, with `usr_anisha` for the
@@ -1021,7 +1032,7 @@ every state was merely defined, never which state each unit held — replaced
 with the exact eight-state array `src/server/derive/parity.test.ts` already
 pins for PSY101 at `REFERENCE_NOW` (`done` ×5, `current`, `available`,
 `locked`); confirmed by mutation, hardcoding every chain node's `state` to
-`'available'` gives `1 failed | 12 passed (13)`, failing only that
+`'available'` gives `1 failed | 14 passed (15)`, failing only that
 assertion.
 
 A fourth gap needed one synthetic learner, because no real one disambiguates
@@ -1040,7 +1051,7 @@ other test's inputs untouched: enrolled in SOC101 (ahead of MAT201 in
 catalog order, no mark) and MAT201 (one mark, on `gitm_mat201_homework_1`).
 "Prefers a marked course over the merely-first-enrolled one" pins the answer
 at `'crs_mat201'`; confirmed by mutation, the same `withMarks`-dropping
-change gives `1 failed | 12 passed (13)`, failing only that test (`expected
+change gives `1 failed | 14 passed (15)`, failing only that test (`expected
 'crs_soc101' to be 'crs_mat201'`) while the original `usr_donna` and
 `usr_nobody` cases stay green throughout.
 
@@ -1055,7 +1066,7 @@ straight from `@/fixtures/content` and filters by course, bypassing
 `unitStatesFor`'s sort entirely, produces the same array; confirmed by
 mutation, replacing `courseUnits.map(...)` with `units.filter((u) =>
 u.courseId === courseId).map(...)`, imported directly from
-`@/fixtures/content`, still gives `13 passed (13)`. `unitStatesFor`'s own
+`@/fixtures/content`, still gives `15 passed (15)`. `unitStatesFor`'s own
 sort already has independent proof against an out-of-order fixture course in
 `enrollment.test.ts`, so nothing about `getGradebook` itself proves it
 relies on that sort rather than incidentally agreeing with already-ordered
@@ -1069,30 +1080,94 @@ null return (`courseGrade ? courseGrade.letter : '—'`) to a check against
 category count instead (`categories.length === 0 ? '—' :
 courseGrade!.letter`) — reading "nothing to grade" off the wrong one of
 those two facts — still passes both the B+ assertion and the em-dash one;
-confirmed by mutation, making that swap still gives `13 passed (13)`. No
+confirmed by mutation, making that swap still gives `15 passed (15)`. No
 course in the fixtures holds categories that are not yet fully graded —
-PSY101, SOC101, and MAT201 all have marks already, and PHY101, PHI102, and
-POL101 all have zero categories — so nothing distinguishes "this course's
-category weights resolve to nothing" from "this course simply has no
-categories to weigh" for any input this suite supplies. This is a
-distinction the current fixture data has no way to express, not merely one
-this suite happens not to exercise: closing it needs a course with at least
-one `GradeCategory` row and at least one `GradeItem` row, but zero rows in
-`grades` for any of that course's items — a course mid-term, syllabus
-published, nothing marked yet. No course in `src/fixtures/assessment.ts`
-has that shape today. Adding one would let a test assert the em-dash
-appears from `computeCourseGrade`'s own null return specifically, not from
-an empty `categories` array standing in for it — the two conditions this
-paragraph shows can otherwise coincide on every course this fixture set
-currently has. Four of `GradebookView`'s eight fields — `courseName`,
-`learnerProgram`, `progressPercent`, and `statusLabel` — carried no
-assertion at all before "carries the learner and course-level facts
-alongside the tabs" was added, reading `src/server/derive/parity.test.ts`'s
-own pinned 70% for Donna's PSY101 progress rather than a freshly guessed
-number; confirmed by mutation, each field independently reverted and
-corrupted one at a time: `courseName`, `learnerProgram`, `progressPercent`,
-and `statusLabel` each give `1 failed | 12 passed (13)`, isolated to that
-one test, when corrupted alone.
+PSY101, SOC101, and MAT201 all have marks already, PHY101, PHI102, and
+POL101 all have zero categories, and `crs_completeprobe` (built below to
+pin the `statusLabel` boundary) has zero categories too, the same shape as
+the three real ungraded courses rather than the shape this gap needs — so
+nothing distinguishes "this course's category weights resolve to nothing"
+from "this course simply has no categories to weigh" for any input this
+suite supplies. This is a distinction the current fixture data has no way
+to express, not merely one this suite happens not to exercise: closing it
+needs a course with at least one `GradeCategory` row and at least one
+`GradeItem` row, but zero rows in `grades` for any of that course's items —
+a course mid-term, syllabus published, nothing marked yet. No course in
+`src/fixtures/assessment.ts` has that shape today. Adding one would let a
+test assert the em-dash appears from `computeCourseGrade`'s own null
+return specifically, not from an empty `categories` array standing in for
+it — the two conditions this paragraph shows can otherwise coincide on
+every course this fixture set currently has. Four of `GradebookView`'s
+eight fields — `courseName`, `learnerProgram`, `progressPercent`, and
+`statusLabel` — carried no assertion at all before "carries the learner and
+course-level facts alongside the tabs" was added, reading
+`src/server/derive/parity.test.ts`'s own pinned 70% for Donna's PSY101
+progress rather than a freshly guessed number. Confirmed by mutation, each
+field independently reverted and corrupted one at a time: `courseName` and
+`learnerProgram` each give `1 failed | 14 passed (15)`, isolated to that
+one test — neither is read by the boundary cases added just below.
+`progressPercent` and `statusLabel` each give `3 failed | 12 passed (15)`
+instead, because both boundary cases assert those two fields directly: the
+field-corruption test fails as before, and so do "labels a course Complete
+only once every required lesson is done" and "still reads In-progress one
+required lesson short of Complete."
+
+Having an assertion on `statusLabel` was not the same as pinning the
+boundary it turns on. `statusLabel` reads `progressPercent >= 100 ?
+'Complete' : 'In-progress'`, and the one case above sits at 70% — every
+value from 71 up through 100 keeps that one case's `'In-progress'` answer
+correct, so changing the threshold to anything in that range left the suite
+green. No real fixture course reaches 100% for any learner, so this needed
+a course built for the purpose: `crs_completeprobe`, a hundred required
+lessons generated rather than hand-listed, mocked in alongside two learners
+who exist only for this file — one who has finished every lesson, one who
+is one short. "Labels a course Complete only once every required lesson is
+done" reads the first at exactly 100%; "still reads In-progress one
+required lesson short of Complete" reads the second at 99%. Confirmed by
+mutation, both directions independently: raising the comparison's
+threshold to `>= 71` gives `1 failed | 14 passed (15)`, failing only the
+99% case; raising it to `>= 101` gives `1 failed | 14 passed (15)`, failing
+only the 100% case. Between them, the two close the entire range a
+threshold could silently move through — 71 pins the low end the 70% case
+already reached, 99 pins everything up to but not including the true
+boundary, and 100 pins the boundary itself.
+
+A second learner sharing a grade item with the first turned out to be
+exactly the shape a green suite does not catch on its own — found one file
+over, not in this one. `src/server/derive/grade-weeks.test.ts`'s own
+`psyWeeks()` helper, which most of that file's tests read through, passed
+the fixture set's entire, unfiltered `grades` array into
+`groupItemsIntoWeeks`, which keys grades by `gradeItemId` in a `Map`. Carl's
+mark on `gitm_psy101_quiz_1` sits later in that array than Donna's mark on
+the same item, so it silently won the Map's last-write-wins semantics: every
+call through `psyWeeks()` scored Donna's week 4 from Carl's 14 points, not
+her own 18, from the moment his fixture row landed. Nothing in that file
+asserted on week 4's content — only its presence in the returned
+week-number list — so the whole suite, this one included, kept reporting
+green. Confirmed directly rather than inferred: before the fix,
+`psyWeeks().find((w) => w.weekNumber === 4)!.items[0]!.points` read `14`.
+`psyWeeks()` and the file's four other call sites that read `grades`
+unfiltered were repointed through a `mine()` helper — the same
+owner-scoping every production query here already applies before calling a
+function exactly like this one — and "scores week 4 from Donna's own quiz
+mark, not a mark that happens to share the same item id" now pins the
+previously-unchecked value directly. Confirmed by mutation: reverting
+`psyWeeks()` alone to the unfiltered array gives `1 failed | 21 passed
+(22)` in that file, failing only the new test (`expected 14 to be 18`).
+
+Running the whole suite after adding a second learner and getting every
+test to pass answers one question — does the existing code still produce
+the outputs its tests already assert — and not the question that actually
+matters when the fixture set changes shape: does every helper that reads a
+whole fixture array unfiltered still compute what its own name claims. A
+second learner sharing an enrollment or a grade item with the first is
+precisely the shape that slips through that gap, because it changes what a
+`Map` keyed by a shared id resolves to without changing whether any
+_existing_ assertion still holds. It will keep being that shape for a
+third learner, a fourth, or any fixture addition that lets two rows collide
+on the same key — a contributor adding one should grep for every test
+helper that reads a fixture array whole, the way `psyWeeks()` did, rather
+than trust a green run to mean nothing moved underneath it.
 
 **Why it is this way:** Every filter this query applies is a single line
 scoping one already-imported array to one course or one learner, matching
@@ -1108,16 +1183,32 @@ either filter would remove one line's worth of code for a saving that never
 shows up in a profiler. A comment claiming a specific edit breaks a specific
 test is a claim about a mutation that was run once, and every claim of that
 shape above was re-run against these fixtures rather than taken on faith —
-which is what separated the assertions worth strengthening with a fact this
-fixture set already has (Carl's own tabs, Anisha's real non-enrollment,
-PSY101's pinned progress and chain states, a two-course learner with marks
-on the second course only) from the two left as documented, open questions:
-proving `getGradebook` relies on `unitStatesFor`'s sort rather than
-agreeing with it by chance, and telling "nothing graded" apart from "nothing
-to grade," would each need a course shaped a way none of PSY101, SOC101, or
-MAT201 is, built either as a second synthetic course spanning two mocked
-fixture modules at once or as a change to the real catalog with a blast
-radius past this one file — and neither corner of `getGradebook`'s own logic
-is where either question actually turns on today's fixtures.
+which is what separated the assertions worth strengthening from the ones
+left as documented, open questions. Six gaps closed on a fact this fixture
+set already had (Carl's own tabs, Anisha's real non-enrollment, PSY101's
+pinned progress and chain states, a two-course learner with marks on the
+second course only) or on one built for the purpose (`crs_completeprobe`
+and its two learners, generated rather than hand-listed, exist only to give
+the `statusLabel` boundary a value to sit exactly on and a value to sit one
+short of). Two stayed open: proving `getGradebook` relies on
+`unitStatesFor`'s sort rather than agreeing with it by chance, and telling
+"nothing graded" apart from "nothing to grade," would each need a course
+shaped a way none of PSY101, SOC101, MAT201, or `crs_completeprobe` is,
+built either as a second synthetic course spanning two mocked fixture
+modules at once or as a change to the real catalog with a blast radius past
+this one file — neither corner of `getGradebook`'s own logic is where
+either question actually turns on today's fixtures.
+
+None of that six-and-two accounting would have caught the gap that turned
+out to matter most, because it was never in `gradebook.ts` or its own test
+file at all. `grade-weeks.test.ts`'s `psyWeeks()` helper had been silently
+scoring Donna's week 4 from Carl's mark, not hers, since the moment his
+fixture row landed — invisible to every check this entry describes, none
+of which touch a different file's test helper. Running the whole suite and
+getting green is not the same claim as running the whole suite and
+confirming nothing changed underneath it; the difference is exactly the
+shape a second learner sharing an id with the first produces, and only
+grepping every place a fixture array gets read whole, rather than trusting
+that a passing run means nothing moved, finds it.
 
 **Wiki page this feeds:** Architecture-Overview.md

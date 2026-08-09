@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/fixtures/assessment'
 import { terms } from '@/fixtures/catalog'
 import type { Grade, GradeCategory, GradeItem } from '@/fixtures/types'
+import { CURRENT_USER_ID } from '@/fixtures/users'
 import { groupItemsIntoWeeks, passingFloor } from './grade-weeks'
 
 const scheme = gradingSchemes[0]!
@@ -28,8 +29,20 @@ const TERM_START = terms[0]!.startsOn // '2026-04-06', a Monday
 const psy = <T extends { courseId: string }>(list: readonly T[]): T[] =>
   list.filter((r) => r.courseId === 'crs_psy101')
 
+/**
+ * Scopes fixture grade rows to the learner these tests are actually about.
+ * `groupItemsIntoWeeks` keys grades by `gradeItemId` in a `Map`, and
+ * `src/fixtures/assessment.ts` now carries a second learner's row on
+ * `gitm_psy101_quiz_1`, the same item Donna's own mark is on — an
+ * unfiltered `grades` array lets that row silently overwrite hers for that
+ * item's week, the same owner-scoping every production query in this
+ * codebase already applies before calling functions exactly like this one.
+ */
+const mine = <T extends { userId: string }>(list: readonly T[]): T[] =>
+  list.filter((r) => r.userId === CURRENT_USER_ID)
+
 const psyWeeks = () =>
-  groupItemsIntoWeeks(psy(gradeItems), psy(gradeCategories), grades, scheme, TERM_START)
+  groupItemsIntoWeeks(psy(gradeItems), psy(gradeCategories), mine(grades), scheme, TERM_START)
 
 describe('groupItemsIntoWeeks', () => {
   it('numbers weeks from the term start, Monday to Sunday', () => {
@@ -349,7 +362,7 @@ describe('groupItemsIntoWeeks', () => {
     // so nothing else in this file would notice a week grouped from the
     // wrong field. Assignment 1 is due 20 April (week 3); regraded here on
     // 1 June (week 9), it must still show up under week 3.
-    const regraded = grades.map((g) =>
+    const regraded = mine(grades).map((g) =>
       g.gradeItemId === 'gitm_psy101_assignment_1'
         ? { ...g, gradedAt: '2026-06-01T09:00:00.000Z' }
         : g,
@@ -368,7 +381,7 @@ describe('groupItemsIntoWeeks', () => {
   })
 
   it('fails a week that falls under the scheme’s passing floor', () => {
-    const failing = grades.map((g) =>
+    const failing = mine(grades).map((g) =>
       g.gradeItemId === 'gitm_psy101_assignment_1' ? { ...g, points: 4 } : g,
     )
     const weeks = groupItemsIntoWeeks(
@@ -385,14 +398,32 @@ describe('groupItemsIntoWeeks', () => {
 
   it('orders weeks by number, whatever order the items arrive in', () => {
     const reversed = [...psy(gradeItems)].reverse()
-    const weeks = groupItemsIntoWeeks(reversed, psy(gradeCategories), grades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(
+      reversed,
+      psy(gradeCategories),
+      mine(grades),
+      scheme,
+      TERM_START,
+    )
     expect(weeks.map((w) => w.weekNumber)).toEqual([3, 4, 5, 6, 11])
   })
 
   it('drops an item whose category is not in the list it was given', () => {
     // A category filtered out by course must take its items with it, or one
     // course's gradebook grows another course's rows.
-    const weeks = groupItemsIntoWeeks(psy(gradeItems), [], grades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(psy(gradeItems), [], mine(grades), scheme, TERM_START)
     expect(weeks).toEqual([])
+  })
+
+  it('scores week 4 from Donna’s own quiz mark, not a mark that happens to share the same item id', () => {
+    // usr_carl holds a mark on this same item, gitm_psy101_quiz_1, in the
+    // unfiltered fixture `grades` array — 14/20 against Donna's own 18/20.
+    // `groupItemsIntoWeeks` keys grades by gradeItemId in a Map, so a
+    // helper that forgot to scope `grades` to Donna would let his row
+    // silently win and this week would read 70%, not 90%.
+    const week4 = psyWeeks().find((w) => w.weekNumber === 4)!
+    expect(week4.items.map((i) => i.id)).toEqual(['gitm_psy101_quiz_1'])
+    expect(week4.items[0]!.points).toBe(18)
+    expect(week4.percent).toBe(90)
   })
 })
