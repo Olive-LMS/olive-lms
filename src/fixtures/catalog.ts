@@ -17,10 +17,24 @@ export const courses: readonly Course[] = [
   { id: 'crs_pol101', orgId: ORG_ID, termId: term, code: 'POL101', name: 'Political Science 101', tagline: 'Government, Power & Society' },
 ]
 
-export const enrollments: readonly Enrollment[] = courses.map((c) => ({
-  id: `enr_donna_${c.id}`,
-  userId: 'usr_donna',
-  courseId: c.id,
-  role: 'student',
-  enrolledAt: '2026-04-06T09:00:00.000Z',
-}))
+export const enrollments: readonly Enrollment[] = [
+  ...courses.map(
+    (c): Enrollment => ({
+      id: `enr_donna_${c.id}`,
+      userId: 'usr_donna',
+      courseId: c.id,
+      role: 'student',
+      enrolledAt: '2026-04-06T09:00:00.000Z',
+    }),
+  ),
+  // A second learner in one shared course. Every query here is scoped to a
+  // user, and with a single enrolled learner none of those scopes can be
+  // shown to do anything.
+  {
+    id: 'enr_carl_crs_psy101',
+    userId: 'usr_carl',
+    courseId: 'crs_psy101',
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  },
+]

@@ -908,3 +908,203 @@ next reads it in its current, chronological-narrative form, the same
 trade-off `enrollment.test.ts` already made for `unitStatesFor`.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## Gradebook query: assembling a course view from four already-scoped facts
+
+**Audience:** Contributors building the gradebook screen, or anything else
+that needs one course's grade, unit chain, and weekly breakdown for one
+learner.
+
+**Public surface:** `getGradebook`, `defaultGradebookCourseId`,
+`GradebookView`, `GradebookTab`, and `ChainNode` in
+`src/server/queries/gradebook.ts`. Consumes `enrolledCourseIds`, `isEnrolled`,
+and `unitStatesFor` from `src/server/queries/enrollment.ts`;
+`computeCourseGrade` from `src/server/grading/compute.ts`;
+`groupItemsIntoWeeks` from `src/server/derive/grade-weeks.ts`;
+`deriveCourseProgress` from `src/server/derive/course-progress.ts`.
+
+**What a reader must understand:** `getGradebook(userId, courseId, now)`
+gates on `isEnrolled`, then reads `unitStatesFor` once for the unit chain and
+the learner's own progress, filters `gradeCategories` and `gradeItems` to the
+course, filters `grades` to the learner, and hands those to
+`computeCourseGrade` and `groupItemsIntoWeeks` — nothing here recomputes what
+those two functions already own. `progress` comes straight off
+`unitStatesFor`'s return rather than a second `lessonProgress.filter((p) =>
+p.userId === userId)`, the same reuse `getCourseList` and `getCourseDetail`
+already make: `unitStatesFor` filters that array once for every caller, and a
+second filter here would be the copy-three-lines problem the query preamble
+entry above this one exists to close, reopened one file later.
+`defaultGradebookCourseId` prefers the first enrolled course holding a graded
+item over the first enrolled course outright, so a URL naming no course does
+not open on one of PHY101, PHI102, or POL101 — the three with no grade
+categories at all — and show an em-dash above an empty page.
+
+A second learner, `usr_carl`, is enrolled in one course he shares with Donna
+and holds one mark on an item she also sat, scored differently
+(`src/fixtures/catalog.ts`'s `enrollments`, `src/fixtures/assessment.ts`'s
+`grades`). Confirmed by mutation: dropping `grades.filter((g) => g.userId ===
+userId)` in favor of the unfiltered `grades` array and running `pnpm vitest
+run src/server/queries/gradebook.test.ts` gives `2 failed | 11 passed (13)` —
+"scores the course from the named learner's grades and nobody else's" fails
+on Carl's own view, which now carries all four of Donna's items alongside his
+one (`expected [ 'gitm_psy101_assignment_1', …(3) ] to deeply equal [
+'gitm_psy101_quiz_1' ]`), and "derives the course letter rather than reading
+a stored one" fails on Donna's own view for a different reason: `gradeByItem`
+is a `Map` keyed by `gradeItemId`, so Carl's 14/20 mark on the item they share
+overwrites Donna's 18/20 one, turning her B+ into a B− even though every
+other row is still hers alone. Restoring the filter returns both to green.
+The same fixture pair also proves `isCurrent`: hardcoding it to `false`
+fails "offers a tab per enrolled course and marks the one being shown" with
+`expected [] to deeply equal [ 'PSY101' ]`.
+
+Filtering `gradeItems` by course and filtering `gradeCategories` by course are
+each individually unproven by this suite, though the pair together is not.
+`groupItemsIntoWeeks` and `computeCourseGrade` both cross-reference an item
+against the _categories_ list they are given, dropping any item whose
+`categoryId` isn't in it — a course-scoping `groupItemsIntoWeeks` already
+owns, documented in the entry above this one. So a foreign item let through
+by a dropped `items` filter still can't resolve a category from an
+already-scoped `categories` list, and a foreign category let through by a
+dropped `categories` filter has no item in an already-scoped `items` list
+that references it. Confirmed by mutation: replacing `gradeItems.filter((i)
+=> i.courseId === courseId)` with the bare `gradeItems` and running the
+gradebook suite gives `13 passed (13)`, no failure at all; the SOC101
+Durkheim assignment that mutation is meant to surface never appears, because
+`categories` is still scoped to PSY101 and nothing in an unfiltered `items`
+array carries a PSY101 `categoryId`. Replacing the `categories` filter
+instead, leaving `items` filtered, gives the identical `13 passed (13)` for
+the mirror reason. Only removing both together reproduces the leak: `2
+failed | 11 passed (13)` — "shows an em-dash for a course with nothing
+graded" fails because PHY101, with every category and item in the fixture
+set now visible to it, computes a real B+ instead of nothing (`expected
+'B+' to be '—'`), and "groups this course's items into weeks and no other
+course's" fails with the Durkheim assignment present as predicted. Restoring
+both filters returns `13 passed (13)`. The two filters are not redundant as
+a matter of code — `items` and `categories` answer different questions, and
+a course whose fixture data someday violates the one-categoryId-per-course
+shape assumed above would need both — only the specific single-filter
+mutation tried here turns out to be already caught one layer down.
+
+Auditing every assertion against the mutation it reads as though it catches
+turned up five real gaps. Three closed without adding a synthetic fixture
+module, because a real learner already in the fixture set happened to fit.
+"Offers a tab per enrolled course" lists all six of Donna's tabs in catalog
+order — the same order `courses` itself is authored in, and the same order
+`enrollments` was authored in for her — so a version of `getGradebook` that
+lists every course rather than only the enrolled ones (`tabs:
+courses.map(...)`, no `.filter((c) => enrolled.has(c.id))`) still returns the
+identical six-code array for Donna. Carl's own tabs were never checked, and
+his one-course enrollment is exactly the fact that tells a filtered list from
+an unfiltered one apart — "scopes Carl's own tabs to the one course he is
+enrolled in" reads `getGradebook('usr_carl', ...).tabs` and expects
+`['PSY101']` alone; confirmed by mutation, dropping the enrollment filter
+gives `1 failed | 12 passed (13)`, isolated to that test
+(`expected [ 'PSY101', 'SOC101', …(4) ] to deeply equal [ 'PSY101' ]`).
+Separately, "refuses a course the learner is not enrolled in" calls
+`getGradebook` with `'usr_nobody'`, an id with no row in
+`src/fixtures/users.ts` at all — not merely one with no enrollment.
+`getGradebook` returns `null` from two independent places:
+`!isEnrolled(userId, courseId)` first, and `!learner` (the `users.find`
+lookup) second, and `'usr_nobody'` satisfies the second regardless of the
+first — deleting the `isEnrolled` check entirely and running the original
+two-case suite still gave `13 passed (13)`. "Refuses a course a real,
+unenrolled learner is not enrolled in" calls the same function with
+`'usr_anisha'` instead — a real row in `users`, with zero rows in
+`enrollments` — and isolates the gate: confirmed by mutation, removing
+`isEnrolled` now fails only that test (`expected {…} to be null`, a full
+PSY101 view returned instead), the same argument
+`course-detail.test.ts`'s "returns null for a real course a learner is not
+enrolled in" already makes for `getCourseDetail`, with `usr_anisha` for the
+same reason. And "carries one chain node per unit, in ordinal order" checked
+every state was merely defined, never which state each unit held — replaced
+with the exact eight-state array `src/server/derive/parity.test.ts` already
+pins for PSY101 at `REFERENCE_NOW` (`done` ×5, `current`, `available`,
+`locked`); confirmed by mutation, hardcoding every chain node's `state` to
+`'available'` now fails that assertion directly.
+
+A fourth gap needed one synthetic learner, because no real one disambiguates
+it: "opens on a course that actually has marks in it" pins
+`defaultGradebookCourseId('usr_donna')` to `'crs_psy101'` — both Donna's
+first enrolled course and the first one holding a mark, so a version of the
+function that drops the marks-seeking `withMarks` lookup entirely (`return
+courses.find((c) => enrolled.has(c.id))?.id ?? null`) returns the identical
+id; Donna is enrolled in every course, PSY101 first and already marked, and
+Carl is enrolled in exactly one, so neither tells the two implementations
+apart. `usr_markprobe` exists only in this test file, mocked into
+`enrollments` (`@/fixtures/catalog`) and `grades` (`@/fixtures/assessment`)
+via the same `importOriginal`-merge technique `enrollment.test.ts` and
+`notifications.test.ts` already established, each additive and leaving every
+other test's inputs untouched: enrolled in SOC101 (ahead of MAT201 in
+catalog order, no mark) and MAT201 (one mark, on `gitm_mat201_homework_1`).
+"Prefers a marked course over the merely-first-enrolled one" pins the answer
+at `'crs_mat201'`; confirmed by mutation, the same `withMarks`-dropping
+change now fails only that test (`expected 'crs_soc101' to be 'crs_mat201'`)
+while the original `usr_donna` and `usr_nobody` cases stay green throughout.
+
+A fifth gap, and a sixth in the shape of four untouched fields, were found
+the same way and left open rather than closed, because closing either would
+need a course or a chain shape nothing in the fixture set — real or
+synthetic-but-proportionate — currently has occasion to produce. "Carries
+one chain node per unit, in ordinal order" reads PSY101's ordinals and finds
+`[1, 2, 3, 4, 5, 6, 7, 8]` — the same order `src/fixtures/content.ts` already
+authors PSY101's units in — so a version of `getGradebook` that reads units
+straight from `@/fixtures/content` and filters by course, bypassing
+`unitStatesFor`'s sort entirely, produces the same array; confirmed by
+mutation, replacing `courseUnits.map(...)` with `units.filter((u) =>
+u.courseId === courseId).map(...)`, imported directly from
+`@/fixtures/content`, still gives `13 passed (13)`. `unitStatesFor`'s own
+sort already has independent proof against an out-of-order fixture course in
+`enrollment.test.ts`, so nothing about `getGradebook` itself proves it
+relies on that sort rather than incidentally agreeing with already-ordered
+source data; reproducing that proof here would need a second course
+authored out of ordinal order, mocked across both `catalog.ts` and
+`content.ts` together, to make a real chain node exist for it at all.
+"Shows an em-dash for a course with nothing graded" reads PHY101, which has
+zero grade categories and therefore nothing graded — the same fact stated
+two ways. Swapping the em-dash condition from `computeCourseGrade`'s own
+null return (`courseGrade ? courseGrade.letter : '—'`) to a check against
+category count instead (`categories.length === 0 ? '—' :
+courseGrade!.letter`) — reading "nothing to grade" off the wrong one of
+those two facts — still passes both the B+ assertion and the em-dash one;
+confirmed by mutation, making that swap still gives `13 passed (13)`. No
+course in the fixtures holds categories that are not yet fully graded —
+PSY101, SOC101, and MAT201 all have marks already, and PHY101, PHI102, and
+POL101 all have zero categories — so nothing distinguishes "this course's
+category weights resolve to nothing" from "this course simply has no
+categories to weigh" for any input this suite supplies. Four of
+`GradebookView`'s eight fields — `courseName`, `learnerProgram`,
+`progressPercent`, and `statusLabel` — carried no assertion at all before
+"carries the learner and course-level facts alongside the tabs" was added,
+reading `src/server/derive/parity.test.ts`'s own pinned 70% for Donna's
+PSY101 progress rather than a freshly guessed number; confirmed by mutation,
+each field independently: corrupting `courseName`, `learnerProgram`,
+`progressPercent`, or `statusLabel` in isolation each fails only that new
+test, one field at a time.
+
+**Why it is this way:** Every filter this query applies is a single line
+scoping one already-imported array to one course or one learner, matching
+the shape `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` established
+one file over — this query adds no new scoping technique, only new places to
+apply the existing one. That two of those filters turned out to overlap in
+what they each independently prevent is a property of `groupItemsIntoWeeks`
+and `computeCourseGrade`'s own category-keyed matching, not a reason either
+filter here is optional: a category and an item that happen to share a
+foreign course today would not necessarily still do so if `GradeCategory`
+and `GradeItem` ids ever stopped being namespaced per course, and dropping
+either filter would remove one line's worth of code for a saving that never
+shows up in a profiler. A comment claiming a specific edit breaks a specific
+test is a claim about a mutation that was run once, and every claim of that
+shape above was re-run against these fixtures rather than taken on faith —
+which is what separated the assertions worth strengthening with a fact this
+fixture set already has (Carl's own tabs, Anisha's real non-enrollment,
+PSY101's pinned progress and chain states, a two-course learner with marks
+on the second course only) from the two left as documented, open questions:
+proving `getGradebook` relies on `unitStatesFor`'s sort rather than
+agreeing with it by chance, and telling "nothing graded" apart from "nothing
+to grade," would each need a course shaped a way none of PSY101, SOC101, or
+MAT201 is, built either as a second synthetic course spanning two mocked
+fixture modules at once or as a change to the real catalog with a blast
+radius past this one file — and neither corner of `getGradebook`'s own logic
+is where either question actually turns on today's fixtures.
+
+**Wiki page this feeds:** Architecture-Overview.md
