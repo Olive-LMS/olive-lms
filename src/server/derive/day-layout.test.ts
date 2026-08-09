@@ -163,6 +163,26 @@ describe('layoutDayEvents', () => {
     expect(e!.heightPx).toBe(WINDOW.gapPx)
   })
 
+  it('drops an event whose date cannot be parsed, leaving the others laid out normally', () => {
+    // Only startsAt is malformed, endsAt parses fine — an `&&` in place of
+    // the guard's `||` would let this one slip back through, since it isn't
+    // NaN on both sides.
+    const malformed: CalendarEvent = {
+      id: 'bad',
+      courseId: 'crs_psy101',
+      unitId: null,
+      lessonId: null,
+      kind: 'lecture',
+      title: 'bad',
+      startsAt: 'not-a-date',
+      endsAt: '2026-05-20T10:00:00.000Z',
+    }
+    const laid = layoutDayEvents([at('a', '09:00', '10:00'), malformed], WINDOW)
+    expect(laid.map((e) => e.id)).toEqual(['a'])
+    expect(byId(laid, 'a').topPx).toBe(85)
+    expect(byId(laid, 'a').heightPx).toBe(70)
+  })
+
   it('lays out the fixture day the design shows, splitting the pair that collides', () => {
     const day = calendarEvents.filter((e) => e.startsAt.startsWith('2026-05-20'))
     const laid = layoutDayEvents(day, WINDOW)
@@ -196,5 +216,22 @@ describe('deriveNowLine', () => {
 
   it('pads the label so the column of times stays aligned', () => {
     expect(deriveNowLine('2026-05-20T09:05:00.000Z', WINDOW)?.timeLabel).toBe('09:05')
+  })
+
+  it('has no marker when now cannot be parsed', () => {
+    expect(deriveNowLine('not-a-date', WINDOW)).toBeNull()
+  })
+
+  it("has no marker when the window's day cannot be parsed", () => {
+    const brokenDay = { ...WINDOW, dayStartsAt: 'nonsense' }
+    expect(deriveNowLine('2026-05-20T12:30:00.000Z', brokenDay)).toBeNull()
+  })
+
+  it('includes the marker at the instant the grid opens', () => {
+    expect(deriveNowLine('2026-05-20T08:00:00.000Z', WINDOW)).toEqual({ topPx: 0, timeLabel: '08:00' })
+  })
+
+  it('includes the marker at the instant the grid closes', () => {
+    expect(deriveNowLine('2026-05-20T19:00:00.000Z', WINDOW)).toEqual({ topPx: 880, timeLabel: '19:00' })
   })
 })
