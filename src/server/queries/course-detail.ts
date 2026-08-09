@@ -1,14 +1,13 @@
-import { courses, enrollments } from '@/fixtures/catalog'
+import { courses } from '@/fixtures/catalog'
 import { activityEvents } from '@/fixtures/activity'
-import { lessons, units } from '@/fixtures/content'
 import { lessonProgress } from '@/fixtures/progress'
 import { gradeCategories, gradeItems, gradingSchemes, grades } from '@/fixtures/assessment'
 import { users } from '@/fixtures/users'
 import type { ActivityEvent, Lesson, LessonProgress, User } from '@/fixtures/types'
 import { deriveCourseProgress } from '@/server/derive/course-progress'
-import { deriveUnitStates } from '@/server/derive/unit-state'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
+import { isEnrolled, unitStatesFor } from './enrollment'
 import { formatRelative } from '@/lib/format'
 import { lessonHref } from '@/lib/routes'
 import type { ActivityRowView } from './dashboard'
@@ -64,20 +63,14 @@ export async function getCourseDetail(
   courseId: string,
   now: string,
 ): Promise<CourseDetailView | null> {
-  const enrolledCourseIds = new Set(enrollments.filter((e) => e.userId === userId).map((e) => e.courseId))
-  const course = courses.find((c) => c.id === courseId && enrolledCourseIds.has(c.id))
+  if (!isEnrolled(userId, courseId)) return null
+  const course = courses.find((c) => c.id === courseId)
   if (!course) return null
 
   const myProgress = lessonProgress.filter((p) => p.userId === userId)
   const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
 
-  const courseUnits = units
-    .filter((u) => u.courseId === course.id)
-    .slice()
-    .sort((a, b) => a.ordinal - b.ordinal)
-  const unitIds = new Set(courseUnits.map((u) => u.id))
-  const courseLessons = lessons.filter((l) => unitIds.has(l.unitId))
-  const states = deriveUnitStates(courseUnits, courseLessons, myProgress, now)
+  const { units: courseUnits, lessons: courseLessons, states } = unitStatesFor(course.id, userId, now)
 
   // `detail` drives the inline card the design inserts beneath the unit the
   // learner is currently working through, so it is non-null only for the

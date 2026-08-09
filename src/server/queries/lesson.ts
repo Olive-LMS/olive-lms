@@ -1,9 +1,9 @@
-import { courses, enrollments } from '@/fixtures/catalog'
+import { courses } from '@/fixtures/catalog'
 import { lessons, transcriptCues, units } from '@/fixtures/content'
 import { lessonProgress, notes } from '@/fixtures/progress'
 import type { LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
-import { deriveUnitStates } from '@/server/derive/unit-state'
+import { isEnrolled, unitStatesFor } from './enrollment'
 import { formatCueTime } from '@/lib/format'
 import { courseHref } from '@/lib/routes'
 
@@ -68,7 +68,7 @@ export async function getLesson(
   const course = courses.find((c) => c.id === courseId)
   if (!course) return null
 
-  if (!enrollments.some((e) => e.userId === userId && e.courseId === course.id)) return null
+  if (!isEnrolled(userId, course.id)) return null
 
   const unit = units.find((u) => u.id === unitId)
   if (!unit || unit.courseId !== course.id) return null
@@ -83,11 +83,8 @@ export async function getLesson(
   // prove the three ids agree with each other, not that release has actually
   // opened this unit yet. The same `now` that gates the journey stepper gates
   // the lesson screen behind it.
-  const courseUnits = units.filter((u) => u.courseId === course.id)
-  const courseUnitIds = new Set(courseUnits.map((u) => u.id))
-  const courseLessons = lessons.filter((l) => courseUnitIds.has(l.unitId))
-  const unitStates = deriveUnitStates(courseUnits, courseLessons, myProgress, now)
-  if (unitStates[unit.id] === 'locked') return null
+  const { states } = unitStatesFor(course.id, userId, now)
+  if (states[unit.id] === 'locked') return null
 
   const unitLessons = lessons
     .filter((l) => l.unitId === unit.id)

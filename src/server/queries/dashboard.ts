@@ -1,9 +1,10 @@
-import { courses, enrollments, terms } from '@/fixtures/catalog'
+import { courses, terms } from '@/fixtures/catalog'
 import { activityEvents, calendarEvents } from '@/fixtures/activity'
 import { lessons, units } from '@/fixtures/content'
 import { lessonProgress } from '@/fixtures/progress'
 import type { ActivityKind, CalendarEvent, Course, Lesson, LessonKind, LessonProgress, Unit } from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
+import { enrolledCourseIds as getEnrolledCourseIds } from './enrollment'
 import { formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
 
@@ -125,7 +126,7 @@ function buildContinueLesson(
  * changing whatever calls `getDashboard`.
  */
 export async function getDashboard(userId: string, now: string): Promise<DashboardView> {
-  const enrolledCourseIds = new Set(enrollments.filter((e) => e.userId === userId).map((e) => e.courseId))
+  const enrolledCourseIds = getEnrolledCourseIds(userId)
   const myProgress = lessonProgress.filter((p) => p.userId === userId)
   const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
   const lessonById = new Map(lessons.map((l) => [l.id, l]))
