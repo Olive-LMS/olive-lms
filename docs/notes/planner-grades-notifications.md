@@ -35,8 +35,8 @@ keys its colour off `Lesson.kind` rather than storing one per row.
 `notifications` holds seven rows: six for `usr_donna` (two unread, four
 read, so neither the empty-inbox state nor an all-read or all-unread count
 is the only state this data can produce) and one for `usr_anisha`. The
-foreign row is deliberately unread, not read: an unread *count* built from
-every row regardless of owner and a *list* built the same way are two
+foreign row is deliberately unread, not read: an unread _count_ built from
+every row regardless of owner and a _list_ built the same way are two
 different mistakes, and a read foreign row could only ever have caught the
 second — a count query that forgot to filter by user would still land on
 the right number by accident if the only foreign row it swept in were
@@ -154,10 +154,15 @@ belonging to one.
 **Why it is this way:** The alternative to dropping ungraded items to
 `null` is the same one `computeCourseGrade` already rejected for categories:
 scoring an unsat item as zero. Confirmed by mutation: changing
-`points: grade ? grade.points : null` to `: 0` fails both
+`points: grade ? grade.points : null` to `: 0` fails three tests, not two —
 "leaves an ungraded item pending rather than scoring it zero" and "leaves a
-week of only ungraded items pending too" — the pending path is not exercised
-by the passing tests unless zero and null actually diverge.
+week of only ungraded items pending too" as expected, plus "sums possible
+points over only its graded items, not every item due that week"
+(documented further down): once an ungraded item's `points` reads `0`
+instead of `null`, the week-level `graded` filter — `i.points !== null` — can
+no longer tell it apart from a real zero-point grade, so it gets folded into
+both the earned and possible totals instead of excluded from them, and a
+week meant to read 50% reads 25% instead.
 
 Sorting the grouped weeks by number rather than relying on `Map` insertion
 order is also load-bearing, not defensive habit: PSY101's own item list is
@@ -166,78 +171,227 @@ not already week-ordered (`assignment_1`, `assignment_2`, `quiz_1`,
 assignments interleave), so even the un-reversed fixture only comes back
 `[3, 4, 5, 6, 11]` because of the explicit sort. Confirmed by mutation:
 replacing `.sort(([a], [b]) => a - b)` with the argument-less `.sort()` fails
-both "numbers weeks from the term start" and "orders weeks by number,
-whatever order the items arrive in" — `.sort()` compares weeks as strings,
-so week 11 sorts before week 3.
+three tests — "numbers weeks from the term start" and "orders weeks by
+number, whatever order the items arrive in" as before, plus "groups an item
+by its due date, not the date it was graded" (documented further down),
+which reuses the same un-reversed, not-week-ordered fixture call. `.sort()`
+compares weeks as strings, so week 11 sorts before week 3 in all three.
 
-Mutation testing surfaced three gaps that all trace back to the same shape:
-every PSY101 week in the fixtures holds exactly one graded item, so nothing
-built only from the fixtures could tell a recomputed-from-aggregate answer
-apart from a per-item shortcut that happens to agree whenever a week has
-one item — no PSY101 week has more than one. All three are pinned now by
-tests built by hand rather than added to the fixtures: `groupItemsIntoWeeks`
-takes plain arrays, and a multi-item PSY101 week added to `assessment.ts`
-would change what every other gradebook test sees for the sake of one
-assertion here.
+Mutation testing surfaced, and hand-built tests now pin, how a week's
+`percent` is actually assembled from its items rather than merely stated to
+be. `groupItemsIntoWeeks` takes plain arrays, so every case below is built
+by hand rather than added to the fixtures — adding a multi-item PSY101 week
+to `assessment.ts` would change what every other gradebook test sees for the
+sake of one assertion here, and none of these cases exist naturally in the
+fixture set at all: no PSY101 week holds more than one graded item, so a
+recomputed-from-aggregate answer and several plausible per-item shortcuts
+all agree there.
 
-The first is the week's `percent`: a points-weighted ratio and a plain mean
-of item percentages agree on any single-item week. "Sums points across a
-week's items rather than averaging their percentages" gives a 10-point item
-scored 9 and a 100-point item scored 20 in the same week — 29/110 ≈ 26.36%
-points-based against 55% as a mean of the two item percentages, far enough
-apart that no rounding question arises. Confirmed by mutation: replacing the
-points-ratio percent with `graded.reduce((sum, i) => sum + i.percent!, 0) /
-graded.length` leaves 14 of the file's 15 tests green and fails only this
-one, `29/110 to be close to 55`; restoring the ratio returns the suite to
-15/15. A wrong denominator (item count instead of points possible) was
-already being caught before this test existed, and still is, only more
-broadly now: it fails three tests instead of two — "scores a week from the
-points of its graded items" and "fails a week that falls under the scheme's
-passing floor" as before, plus the new "sums points…" test itself, since
-dividing 29 earned points by an item count of 2 (`1450`) is just as wrong an
-answer as dividing them by 1 was for the single-item weeks. So the suite was
-never blind to every aggregation bug, only to the specific
-mean-of-percentages alternative.
+**The formula itself** is a points-weighted ratio, not a mean of item
+percentages — the two agree on any single-item week. "Sums points across a
+week's items — even across categories — rather than averaging their
+percentages" gives a 10-point item scored 9 and a 100-point item scored 20
+in the same week — 29/110 ≈ 26.36% points-based against 55% as a mean of the
+two item percentages, far enough apart that no rounding question arises.
+Confirmed by mutation: replacing the points-ratio percent with
+`graded.reduce((sum, i) => sum + i.percent!, 0) / graded.length` fails two
+tests, not one — this test, and "leaves percent null for a zero-point item
+rather than dividing by zero" (documented further down), whose single item
+has `percent: null`; summed by the mutated formula, `null` coerces to `0`
+in arithmetic, so the week reads `0` instead of staying `null`. A wrong
+denominator (item count instead of summed points possible) was already being
+caught before either of these tests existed, and still is, more broadly now:
+it fails five tests — "scores a week from the points of its graded items"
+and "fails a week that falls under the scheme's passing floor" as before,
+plus "sums points…", "sums possible points…", and "leaves percent null for a
+zero-point item…", each wrong in its own way once the denominator is a count
+of items rather than a sum of points.
 
-The second and third both concern `isPassing` rather than `percent`. The
-second needed a week where two items *disagree* about passing, which no
-single-item week and no fixture week can produce: "passes a week from its
-aggregate percent even when one of its items does not pass on its own" gives
-a 100-point item scored 100 and a 100-point item scored 55 against this
-scheme's 60 floor. The aggregate is 155/200 = 77.5%, which passes; the
-55-point item does not pass on its own. Confirmed by mutation: computing the
-week's `isPassing` as `weekItems.every((i) => i.isPassing !== false)`
-instead of recomputing it from the week's own percent leaves 14 of 15 tests
-green and fails only this one (`expected false to be true`) — every other
-week the suite checks has items that agree, where an AND-of-items and a
-recomputed-from-aggregate answer coincide. The same test's second assertion,
-on the 55-point item's own `isPassing`, is not itself the third gap but
-confirms in passing that a failing item's flag is independently correct.
+**Which items count toward that ratio** is pinned two more ways. The two
+items above also carry different categories — every other multi-item week in
+this file shares one — because restricting aggregation to whichever category
+the first item happens to carry would otherwise agree with the correct
+answer on every one of them; confirmed by mutation, filtering `graded` to
+`i.categoryName === weekItems[0]!.categoryName` fails only this test.
+"Sums possible points over only its graded items, not every item due that
+week" needs a week with one graded and one ungraded item — every other
+multi-item week here is all-graded or, for week 11, all-ungraded, and the
+all-ungraded case short-circuits before the denominator is used at all. A
+50/100 alone reads 50%; summing every item's `pointsPossible` into the
+denominator regardless of grading, an ungraded 100-point item folded in
+turns the same 50 earned points into 25%. Confirmed by mutation: replacing
+`graded.reduce(…pointsPossible…)` with `weekItems.reduce(…pointsPossible…)`
+fails only this test.
 
-The third gap is that no test had ever asserted `isPassing` on a graded,
-*passing* item — "scores a week from the points of its graded items" now
-does, on `week3`'s single item, alongside a comment explaining why a
-hardcoded `true` wouldn't be enough to satisfy that assertion on its own.
-Confirmed by mutation: hardcoding an item's `isPassing` to `true`
-unconditionally fails two tests, neither of which is the new assertion
-itself (`true` is what a correct implementation gives there too) — the
-pre-existing "leaves an ungraded item pending rather than scoring it zero"
-(`expected true to be null`) and the 55-point item's own `isPassing` in the
-aggregate-vs-AND test above (`expected true to be false`).
+**`isPassing` is recomputed at each level, never copied between them.** A
+week whose aggregate crosses the floor while one of its items doesn't needed
+its own test — no single-item week and no fixture week can produce one.
+"Passes a week from its aggregate percent even when one of its items does
+not pass on its own" gives a 100-point item scored 100 and a 100-point item
+scored 55 against this scheme's 60 floor: the aggregate is 155/200 = 77.5%,
+which passes; the 55-point item does not pass on its own. Confirmed by
+mutation: computing the week's `isPassing` as
+`weekItems.every((i) => i.isPassing !== false)` instead of recomputing it
+from the week's own percent fails only this test (`expected false to be
+true`) — every other week the suite checks has items that agree, where an
+AND-of-items and a recomputed-from-aggregate answer coincide. The same
+test's second assertion, on the 55-point item's own `isPassing`, isn't a
+separate gap but confirms in passing that a failing item's flag is
+independently correct.
+
+No test had ever asserted `isPassing` on a graded, _passing_ item either —
+"scores a week from the points of its graded items" now does, on `week3`'s
+single item, with a comment explaining why a hardcoded `true` wouldn't be
+enough to satisfy that assertion on its own. Confirmed by mutation:
+hardcoding an item's `isPassing` to `true` unconditionally fails two tests,
+neither of which is the new assertion itself (`true` is what a correct
+implementation gives there too) — "leaves an ungraded item pending rather
+than scoring it zero" (`expected true to be null`) and the 55-point item's
+own `isPassing` in the aggregate-vs-AND test above (`expected true to be
+false`).
+
+Neither `isPassing` comparison had ever been tested at the one value where
+`>=` and `>` disagree, either — every score elsewhere in this file sits far
+from 60, this scheme's own floor. "Passes an item and its week exactly at
+the scheme's floor, not only above it" scores a single 100-point item
+exactly 60. Confirmed by mutation, independently at each level: flipping the
+item-level `percent >= floor` to `percent > floor` fails only this test, on
+the item assertion; restoring it and flipping the week-level comparison
+instead fails only this test again, on the week assertion.
+
+**Three fields were never asserted as output at all.** Item-level `percent`
+survived rounding, because the only non-whole-number item percentage this
+file otherwise reads at the item level is `week3`'s own 95% — a whole
+number. "Keeps an item's percentage exact rather than rounding it" reads
+`week5`'s item instead — Assignment 2, due 4 May, 50/60 ≈ 83.33% — and
+asserts it unrounded. Confirmed by mutation: wrapping the item percent
+formula in `Math.round(…)` fails only this test. The `pointsPossible === 0`
+guards, one at each level, were dead as far as the suite was concerned,
+because nothing in the fixtures has `pointsPossible: 0`. "Leaves percent
+null for a zero-point item rather than dividing by zero" pins both,
+independently: removing the item-level guard (`item.pointsPossible > 0`)
+fails only this test, on the item assertion (`NaN` instead of `null`, from
+`0/0`); restoring it and removing the week-level guard (`possible === 0`)
+instead fails only this test again, on the week assertion. `feedback` and
+`name` were never asserted either — "derives each item's percentage from its
+points, not from a stored field" now checks both on `week3`'s item.
+Confirmed by mutation: hardcoding `feedback: null` fails only this test, and
+so does swapping `name: item.name` for `name: category.name` — a plausible
+copy-paste in the opposite direction from the one this test's `categoryName`
+assertion already guarded against.
+
+`gradedAt` happens to fall in the same calendar week as `dueAt` for every
+grade in the fixtures, and for every hand-built week above too, so nothing
+else in this file would have noticed a week grouped from the wrong field.
+"Groups an item by its due date, not the date it was graded" regrades
+Assignment 1 — due 20 April, week 3 — on 1 June, which falls in week 9, and
+asserts it still shows up under week 3. Confirmed by mutation: grouping by
+`grade?.gradedAt ?? item.dueAt` instead of `item.dueAt` fails only this
+test.
 
 Item-level `percent` and `rangeLabel` were checked and are not at risk from
-the same one-item-per-week shape: both are computed inside the per-item
-loop, before items are grouped into weeks at all, so neither can depend on
-how many other items share a week — a week's own `percent` and `isPassing`
-are recomputed from raw points, never read off an item's `percent` field.
-Confirmed by mutation: dropping the item percent formula's `* 100` fails the
-item-level percent test directly (`0.95` instead of `95`), and now fails a
-second test too — "scores a week from the points of its graded items" — but
-not on the week's own `percent` or `isPassing`, which both stay correct at
-`95` and `true`; it fails on that test's item-level `isPassing` assertion
-specifically, because `0.95` no longer crosses the scheme's `60` floor. That
-second failure is a consequence of pinning item-level `isPassing` in the same
-test, not evidence that the week aggregate leaked the bug.
+the one-item-per-week shape that motivated most of the tests above: both are
+computed inside the per-item loop, before items are grouped into weeks at
+all, so neither can depend on how many other items share a week. Confirmed
+by mutation: dropping the item percent formula's `* 100` fails four tests,
+not one — the item-level percent test directly (`0.95` instead of `95`);
+"scores a week from the points of its graded items," on that test's
+item-level `isPassing` assertion specifically, because `0.95` no longer
+crosses the `60` floor, while the week's own `percent` and `isPassing` stay
+correct at `95` and `true`, unaffected; "passes an item and its week exactly
+at the scheme's floor," for the identical reason (`0.6` doesn't cross `60`
+either); and "keeps an item's percentage exact rather than rounding it,"
+whose `week5` assertion catches `0.833…` directly. All four failures trace
+back to the one formula, not to the week aggregate leaking the bug — every
+week-level `percent` and `isPassing` value in the run stays correct
+throughout.
+
+Which week a date falls in has its own guard, at the source rather than in
+this file — see the next entry.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## UTC-safe date arithmetic: guarding it at the source, not at one boundary
+
+**Audience:** Contributors adding or reviewing any module that turns a
+stored ISO timestamp into a calendar day, a week number, or a relative label
+— today `grade-weeks.ts`, `format.ts`, and `server/queries/dashboard.ts`,
+and anything added to `src/server/` or `src/lib/` after them.
+
+**Public surface:** `src/lib/date-safety.test.ts`. Scans every non-test
+`.ts` module under `src/server/` and `src/lib/` for six local-timezone `Date`
+accessors — `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
+`getMinutes`, `getSeconds` — and fails, naming the file and the accessor, if
+it finds one. Nothing else in this codebase reads a date field through one
+of these; every date field goes through the matching `getUTC*` accessor
+instead, in `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`, in
+`format.ts`'s `formatRelative`, `formatEventTime`, and `formatWeekLabel`,
+and in `dashboard.ts`'s search for the Monday that opens the current week.
+
+**What a reader must understand:** The same instant reads as a different
+calendar day depending on the reader's timezone — a bare due date read
+through `getMonth`/`getDate` instead of `getUTCMonth`/`getUTCDate` moves an
+item into the wrong week for roughly half the world's readers, and is
+invisible on a UTC-zoned CI runner and on most contributors' own machines.
+A regression test built around one boundary date only catches this if
+whatever machine happens to run it sits on the wrong side of UTC at the
+moment it runs. This guard reads source instead, so the answer no longer
+depends on where or when the suite executes.
+
+That difference is not hypothetical for this exact pair of files. The
+sandbox this guard was built in defaults to `TZ=Asia/Beirut`. Swapping
+`weekNumberOf`'s `getUTC*` calls for their local equivalents and running
+`grade-weeks.test.ts` there fails exactly one of its 21 tests — "draws the
+week boundary at Monday 00:00 UTC, not a moment before or after it," whose
+two items sit thirty minutes either side of that boundary and land in
+different weeks under Beirut's UTC+3 offset. Running the identical mutation
+under `TZ=UTC` instead — a typical CI runner's zone — passes all 21, the
+boundary test included: at zero offset, local getters and `getUTC*` getters
+return the same numbers, so the mutated code computes exactly the same
+answer the correct code would. The boundary test's own result is exactly as
+timezone-dependent as the bug it exists to catch — which is the whole
+finding. `date-safety.test.ts`
+fails the same mutation under both zones, at the source, naming
+`src/server/derive/grade-weeks.ts: getFullYear`, `: getMonth`, and
+`: getDate`.
+
+Correctness aside, the scanner itself has to be provably capable of finding
+what it's looking for, so it doesn't pass merely because nothing is wrong.
+Its own `describe('the local-accessor scanner', …)` block unit-tests the
+pure `localAccessorsIn` function against inline snippets — a bare call, one
+spaced before its parens, one mid-expression, one chained off a fresh `Date`
+— and separately confirms what it must _not_ flag: `getUTCFullYear`, which
+shares a suffix with `getFullYear` but is a distinct identifier, and a call
+named inside a comment or inside a string literal rather than written as
+code. It parses a real AST (the `typescript` package, the same tool
+`fixtures.test.ts`'s banned-key scanner already uses) rather than matching
+text, which is what makes all three safe by construction rather than by a
+regex written carefully enough. A separate "has date-handling
+modules to scan" test guards against the failure mode `fixtures.test.ts`'s
+"has fixture files to scan" guards against for the same reason: a scan of
+zero files and a scan that found nothing wrong are indistinguishable in
+their output, so an empty `scannedFiles` list has to fail loudly on its own
+rather than let the accessor check pass by vacuum.
+
+**Why it is this way:** Scanning `src/server/` and `src/lib/` whole, rather
+than naming only `grade-weeks.ts` and `format.ts` — today's two known
+offenders' files — is what makes this guard catch a module that doesn't
+exist yet. Grepping both trees for `new Date(` before writing this guard
+found two more files worth checking by hand: `server/queries/dashboard.ts`
+does genuine calendar-day arithmetic (`getUTCDay`, and `Date.UTC` built from
+`getUTCFullYear`/`getUTCMonth`/`getUTCDate`, to find the Monday that opens
+the current week) and belongs in this guard's scope for exactly the same
+reason `grade-weeks.ts` does; `server/derive/unit-state.ts` and
+`server/queries/course-detail.ts` only ever compare raw millisecond instants
+through `Date.parse`, never extract a calendar field from either side, and
+so have no local-vs-UTC question to get wrong in the first place — scanning
+them costs nothing and finds nothing, which is the correct answer, not an
+oversight. A new file dropped into either tree next month is scanned the
+moment it lands, with no second step to remember, whichever kind of date
+handling it turns out to need. Test files are excluded the same way
+`theme.test.ts`'s colour-literal scan excludes `.test.tsx` files: this
+guards production date arithmetic, not whatever a spec happens to construct
+while asserting on it.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -258,7 +412,7 @@ divide the width instead of drawing on top of each other. The grid labels
 1)` — an event ending exactly at `endHour + 1:00` is still fully inside it.
 
 Overlap grouping is transitive: spans are sorted by start time, and a group
-closes only when the next span starts at or after the *highest* end time
+closes only when the next span starts at or after the _highest_ end time
 anything in the group has reached so far — not merely the end of the event
 added just before it. A overlapping B and B overlapping C puts all three in
 one group even when A and C never touch, because B's end keeps the group
@@ -281,7 +435,7 @@ Events are clamped to the window rather than dropped — `start` and `end` are
 each bounded to `[windowStart, windowEnd]` before any geometry is computed,
 so an event that began before the grid or runs past it still renders, cut
 off at the edge. An event with no overlap with the window at all is left out
-of the result, and "no overlap" has to be decided against the *unclamped*
+of the result, and "no overlap" has to be decided against the _unclamped_
 instants, not the clamped ones: clamping a positive-length event that
 finishes exactly as the window opens, or starts exactly as it closes,
 collapses it to `end === start`, and that is a touch at the edge, not an
@@ -298,7 +452,7 @@ so that check cannot be trusted to catch a malformed row on its own;
 `rawStart` and `rawEnd` are checked for finiteness before either is clamped.
 The window's own `dayStartsAt` gets the same treatment, and it has to be
 checked separately: a `NaN` `windowStart`/`windowEnd` taints `Math.max`
-and `Math.min` for *every* event's clamp regardless of how well-formed that
+and `Math.min` for _every_ event's clamp regardless of how well-formed that
 event's own dates are, so one malformed window would otherwise produce a
 full day of `NaN`-positioned events rather than one dropped row. A window
 whose arithmetic does not resolve returns no events at all — the same
