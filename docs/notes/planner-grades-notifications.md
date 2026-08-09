@@ -110,6 +110,85 @@ unaffected by this addition.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Grade weeks: a week is a grouping of items, so an empty one isn't a week
+
+**Audience:** Contributors building the gradebook screen, or anything else
+that turns a course's grade items into the week-by-week table it displays.
+
+**Public surface:** `groupItemsIntoWeeks`, `GradeItemView`, and
+`GradeWeekView` in `src/server/derive/grade-weeks.ts`. Consumes
+`GradeCategory`, `GradeItem`, `Grade`, and `GradingScheme` from
+`src/fixtures/types.ts`, and `passingFloor` from the same module.
+
+**What a reader must understand:** `groupItemsIntoWeeks` takes a course's
+items, categories, grades, grading scheme, and the term's `startsOn`, and
+returns one `GradeWeekView` per week that actually has an item due in it —
+weeks run Monday-to-Sunday from the term start, counting from 1, and a week
+with nothing due does not appear at all. `weekNumberOf` reads every date
+through `Date.UTC`/`getUTC*` rather than local time, the same discipline
+`day-layout.ts` already applies to the planner grid: a bare due-date string
+parsed at local midnight can resolve to a different calendar day depending on
+where the reader's server or browser sits, and a shift of one day at a
+Sunday/Monday boundary moves an item into the wrong week entirely.
+
+An item whose `categoryId` isn't in the `categories` list it was given is
+dropped, not defaulted to a placeholder category — the caller is expected to
+have already filtered categories to one course, and a category filtered out
+by course has to take its items with it, or one course's gradebook grows
+another course's rows.
+
+Each item's `percent` is derived from `grade.points / item.pointsPossible`,
+never read off a stored field — there is no stored percentage on `GradeItem`
+or `Grade` to begin with, so the field is derived or it doesn't exist. An item
+with no row in `grades` gets `points: null`, `percent: null`, and
+`isPassing: null` rather than a zero; a week's own `percent` and `isPassing`
+follow the same rule at the week level, applying the reasoning
+`computeCourseGrade` already applies to categories (see its doc comment in
+`src/server/grading/compute.ts`) one level down, to weeks instead of
+categories. A week's `percent` is a straight points ratio — earned over
+possible, summed across that week's graded items only — not a
+category-weighted rollup: weights answer "what is this course worth", which
+is `computeCourseGrade`'s question, and a week spans categories rather than
+belonging to one.
+
+**Why it is this way:** The alternative to dropping ungraded items to
+`null` is the same one `computeCourseGrade` already rejected for categories:
+scoring an unsat item as zero. Confirmed by mutation: changing
+`points: grade ? grade.points : null` to `: 0` fails both
+"leaves an ungraded item pending rather than scoring it zero" and "leaves a
+week of only ungraded items pending too" — the pending path is not exercised
+by the passing tests unless zero and null actually diverge.
+
+Sorting the grouped weeks by number rather than relying on `Map` insertion
+order is also load-bearing, not defensive habit: PSY101's own item list is
+not already week-ordered (`assignment_1`, `assignment_2`, `quiz_1`,
+`participation_1`, `final_1` land in weeks 3, 5, 4, 6, 11 — quizzes and
+assignments interleave), so even the un-reversed fixture only comes back
+`[3, 4, 5, 6, 11]` because of the explicit sort. Confirmed by mutation:
+replacing `.sort(([a], [b]) => a - b)` with the argument-less `.sort()` fails
+both "numbers weeks from the term start" and "orders weeks by number,
+whatever order the items arrive in" — `.sort()` compares weeks as strings,
+so week 11 sorts before week 3.
+
+One gap mutation testing surfaced rather than closed: every PSY101 week in
+the fixtures holds exactly one graded item, so nothing here can tell a
+points-ratio week percentage apart from an arithmetic mean of the week's item
+percentages — the two formulas agree whenever a week has one item, and no
+PSY101 week has more than one. Confirmed by mutation: replacing the
+points-ratio percent with
+`graded.reduce((sum, i) => sum + i.percent!, 0) / graded.length` left all
+thirteen tests green. A wrong denominator (item count instead of points
+possible) is still caught — "scores a week from the points of its graded
+items" and "fails a week that falls under the scheme's passing floor" both
+fail against that mutation — so the tests are not blind to every aggregation
+bug, only to this one specific, plausible alternative. A fixture with a
+multi-item PSY101 week would close the gap; none of SOC101's or MAT201's
+items can substitute, because `groupItemsIntoWeeks` is given one course's
+items at a time and the gap is in how it sums across items within a week, not
+across courses.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
 ## Day-grid geometry: a running maximum, not the previous event, closes a group
 
 **Audience:** Contributors building the planner's day view, or anything else
