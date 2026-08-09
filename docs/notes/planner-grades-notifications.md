@@ -109,3 +109,58 @@ do not read `isPassing`, so the letter and percent a course resolves to are
 unaffected by this addition.
 
 **Wiki page this feeds:** Architecture-Overview.md
+
+## Day-grid geometry: a running maximum, not the previous event, closes a group
+
+**Audience:** Contributors building the planner's day view, or anything else
+that turns a list of `CalendarEvent`s into pixel positions on an hour grid.
+
+**Public surface:** `layoutDayEvents`, `DayWindow`, and `PositionedEvent` in
+`src/server/derive/day-layout.ts`. Consumes `CalendarEvent` from
+`src/fixtures/types.ts`.
+
+**What a reader must understand:** `layoutDayEvents` turns each event's
+`startsAt`/`endsAt` into a `topPx`/`heightPx` pair against a `DayWindow`, and
+gives every event a `column` and a `columnCount` so overlapping events
+divide the width instead of drawing on top of each other. The grid labels
+`startHour..endHour` inclusive, so its time window is `[startHour, endHour +
+1)` — an event ending exactly at `endHour + 1:00` is still fully inside it.
+
+Overlap grouping is transitive: spans are sorted by start time, and a group
+closes only when the next span starts at or after the *highest* end time
+anything in the group has reached so far — not merely the end of the event
+added just before it. A overlapping B and B overlapping C puts all three in
+one group even when A and C never touch, because B's end keeps the group
+open for C. Comparing each span only to the one immediately before it looks
+identical for any group whose events happen to end in increasing order, but
+breaks the moment a group contains a short event nested inside a longer one:
+the short event's earlier end reads as the end of the group, and a later
+event that still overlaps the long one gets cut loose into a group of its
+own, reporting `columnCount: 1` and rendering full width across whatever it
+was supposed to share a column with.
+
+Events are clamped to the window rather than dropped — `start` and `end` are
+each bounded to `[windowStart, windowEnd]` before any geometry is computed,
+so an event that began before the grid or runs past it still renders, cut
+off at the edge. Only an event with no overlap with the window at all
+(`end < start` after clamping) is left out of the result. A zero-length or
+edge-touching event (`end === start`) keeps a minimum height of `gapPx`
+rather than collapsing to nothing, because a scheduled event that occupies
+no visible pixels is indistinguishable from no event at all.
+
+**Why it is this way:** Comparing each span only to the previous one in sort
+order is the cheaper-looking implementation, and it is wrong only on inputs
+shaped a particular way: a group that contains an event nested inside a
+longer one. Confirmed by mutation: replacing the running-maximum comparison
+with a comparison against only the previously grouped span still passes
+`day-layout.test.ts`'s own transitive-chain case unchanged, because that
+case's three events happen to end in increasing order and the previous
+event's end and the group's running maximum are the same number throughout;
+the same mutation produces a wrong, non-transitive grouping on a
+hand-constructed case with a nested middle event, where the third event
+still overlaps the first but is reported as its own group of one. Clamping's
+necessity was confirmed the same way: removing the lower clamp turns a
+clamped `topPx` of `5` into `-75` and reintroduces an event that should have
+been dropped as entirely outside the window back into the result.
+
+**Wiki page this feeds:** Architecture-Overview.md
