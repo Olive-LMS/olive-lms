@@ -909,6 +909,260 @@ trade-off `enrollment.test.ts` already made for `unitStatesFor`.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Planner query: a load-bearing date guard, dots that outlive the chip, and a week grid proven distinct
+
+**Audience:** Contributors building the planner's day and week screens, or
+anything else that turns a learner's enrolled courses and the current clock
+into an hour grid, a now-line, and the dates a month calendar should dot.
+
+**Public surface:** `getPlanner`, `PlannerEvent`, `PlannerWeekDay`,
+`PlannerView`, and `DAY_WINDOW` in `src/server/queries/planner.ts`. Consumes
+`layoutDayEvents`, `deriveNowLine`, and `DayWindow` from
+`src/server/derive/day-layout.ts`; `enrolledCourseIds` from
+`src/server/queries/enrollment.ts`; `formatEventTime` from `src/lib/format.ts`;
+`courseHref`/`lessonHref` from `src/lib/routes.ts`; `calendarEvents` from
+`src/fixtures/activity.ts`; `courses` from `src/fixtures/catalog.ts`.
+
+**What a reader must understand:** `getPlanner(userId, now, options)` scopes
+`calendarEvents` to the learner's enrolled courses once (`mine`), narrows that
+to at most one kind if the caller's single-select chip asked for one
+(`filtered`), and from there assembles both the day grid and the week grid on
+every call regardless of which one `options.view` names — a `PlannerView`
+carries `dayEvents` and `weekDays` together, and the caller picks which to
+render off the `view` field rather than the query recomputing on request.
+`toPlannerEvents` is the one place a raw `CalendarEvent` becomes a
+`PlannerEvent`: it filters to one calendar day, hands that day to
+`layoutDayEvents` for `topPx`/`heightPx`/`column`/`columnCount`, then maps
+each surviving row through `KIND_LABEL`, `formatEventTime`, a
+`courseId`-to-`code` lookup, and an `href` that prefers `lessonHref` when both
+`unitId` and `lessonId` are set and falls back to `courseHref` otherwise —
+`cal_psy101_6_extra`, the supplementary lecture with no tracked lesson page,
+is what exercises that fallback in the fixtures. The result is sorted by
+`topPx` then `column`, because nothing about `layoutDayEvents`' own output
+order — or `calendarEvents`' authoring order, which the day's four real rows
+happen to already agree with — is a promise the grid can render against
+directly.
+
+`options.date` is the only untrusted input `getPlanner` takes — a URL query
+parameter — and it is validated once, before any window built from it reaches
+`layoutDayEvents` or `deriveNowLine`. Both of those refuse to compute against
+a window whose arithmetic doesn't resolve, returning `[]` and `null`
+respectively rather than a result built from unusable dates: a malformed
+`date` left unchecked would not throw, it would silently render a day that
+looks genuinely free. `options.kind` falls back to `all` the same way, off a
+fixed `FILTERABLE` list of the three kinds the design's chip actually offers
+(`lecture`, `lab`, `exam` — `assignment-due` has no chip and no row in the
+fixtures either); `options.view` falls back to `day`.
+
+`eventDates` — the dates a month calendar dots — reads `mine`, not
+`filtered`. A dot answers "is anything scheduled here", not "does anything
+survive the currently-selected chip", and those are different questions: a
+day with a lecture and nothing else would wrongly go dark the moment a reader
+selected the `lab` chip if `eventDates` read the same filtered array
+`dayEvents` does. `mondayOf` finds the Monday of whatever week `dateIso`
+falls in by reading `getUTCDay()` and stepping back `weekday - 1` days (`6`
+for a Sunday, which `getUTCDay()` reports as `0`); `weekDays` then walks
+Monday through Friday from there, and `weekHeading` names that same Monday
+and the Friday four days after it. Both `dayHeading` and `weekHeading` go
+through `Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', … })` rather than a
+`getUTC*` accessor chain — `date-safety.test.ts`'s scanner, which only
+recognises the seven local `Date.prototype` accessor names, has nothing to
+flag in either function, and was confirmed to pass unmodified against this
+file before this entry was written.
+
+**2026-05-20 holds four events, not three — an easy day to undercount by
+one.** `cal_psy101_6_1`, the 12:30 lab `cal_psy101_6_2`, the 13:00 lecture
+`cal_psy101_6_extra` that deliberately overlaps it, and `cal_psy101_6_3` all
+fall on that date in `src/fixtures/activity.ts`, a count the fixture file's
+own comment states directly.
+`cal_psy101_6_extra` is the easiest of the four to lose count of: it carries
+no `lessonId` (it is a supplementary session, not a tracked lesson page), so
+a reader mentally pairing calendar rows against unit 6's three lessons lands
+on three, one short of the real count. `src/server/queries/planner.test.ts`
+asserts four in every place that day's count matters — the day's own event
+list, the same list under an unrecognised kind filter, and that day's count
+inside the week view — matching both the fixture comment and what
+`getPlanner` actually returns.
+
+**Why it is this way:** Every claim above was run against a broken
+implementation and watched fail, not inferred from reading the correct one —
+each mutation below was applied to `planner.ts`, run against
+`planner.test.ts` alone, and reverted before the next.
+
+_The enrollment scope._ Replacing `calendarEvents.filter((e) =>
+enrolled.has(e.courseId))` with the unfiltered `calendarEvents` gives `1
+failed | 14 passed (15)`, isolated to "shows nothing to someone enrolled in
+nothing" — `usr_nobody` now sees every enrolled learner's schedule. Restoring
+the filter returns `15 passed (15)`.
+
+_The load-bearing guard._ Replacing the `Number.isNaN(Date.parse(...))` check
+with a bare `options.date ? options.date : dateKey(now)` — accepting any
+truthy string, parseable or not — does not merely fail an assertion. It
+throws: `dateIso` becomes the literal string `'not-a-date'`, `mondayOf`
+builds an `Invalid Date` from it, and `d.toISOString()` inside the week-grid
+loop raises `RangeError: Invalid time value` before any test's `expect` ever
+runs. `1 failed | 14 passed (15)`, isolated to "falls back to today when the
+date will not parse, and the grid still works" — the crash is arguably a
+louder failure than the silent empty grid `layoutDayEvents`/`deriveNowLine`
+would have produced on their own, but it is `getPlanner`'s own downstream
+week-grid arithmetic that hits it first, not either of theirs. Restoring the
+guard returns `15 passed (15)`.
+
+_`eventDates` ignoring the kind filter._ Swapping `mine.map(...)` for
+`filtered.map(...)` inside `eventDates` gives `1 failed | 14 passed (15)`,
+isolated to "dots a day when anything is scheduled on it, even under a kind
+filter that hides that day's own row" — which requests `2026-05-21` under
+`kind: 'lab'` (that day's only row, `cal_psy101_7_1`, is a lecture) and
+expects the day's own dot to survive regardless. "Reports every date holding
+an event, for the calendar's dots," which only ever calls with the default
+`kind: 'all'`, stays green under the same mutation: with nothing being
+filtered out, `mine` and `filtered` are the same array, so that assertion
+alone cannot tell an unfiltered `eventDates` apart from one filtered before
+the dots are read — exactly the gap the second test exists to close.
+Restoring `mine.map(...)` returns `15 passed (15)`.
+
+_The week grid._ Two independent mutations were tried, both against "builds
+a Monday-to-Friday week with each day on its own date and its own events,"
+which asserts the full five-date sequence rather than looking up one date at
+a time. Dropping the `i * DAY_MS` offset (`new Date(monday.getTime())` for
+every day) reproduces "the same day five times" directly: `1 failed | 14
+passed (15)`, the returned `dateIso` array reading `['2026-05-18',
+'2026-05-18', '2026-05-18', '2026-05-18', '2026-05-18']` against an expected
+ascending sequence. Changing `mondayOf`'s `back` calculation from `weekday - 1`
+to `weekday` (a plausible off-by-one, treating Wednesday's `getUTCDay()` of
+`3` as three days back rather than two) shifts the whole week one day early
+and gives `2 failed | 13 passed (15)` — the week-grid test itself, and
+"headings read the viewed date in UTC, whatever day is on screen," whose
+`weekHeading` assertion also reads `mondayOf`'s output and catches the same
+shift independently (`'Week of Sunday, 17 May 2026 – Thursday, 21 May 2026'`
+against an expected Monday-to-Friday span). Restoring either mutation returns
+both files to green.
+
+That same week-grid test's ordering claim needed its own proof of a
+different kind: the day-events test right above it — "shows only that day's
+events, in start-time order" — turned out to be provably incapable of
+catching a missing sort. `calendarEvents`' four rows for 2026-05-20 are
+already authored start-time-ascending in `src/fixtures/activity.ts`, so
+`onDay`'s plain `.filter()` preserves exactly that order on its own; removing
+`toPlannerEvents`' trailing `.sort((a, b) => a.topPx - b.topPx || a.column -
+b.column)` entirely and running the suite as it stood before this test
+existed (fourteen cases, no `cal_orderprobe_*` mock) gave `14 passed (14)` —
+no failure at all, the day-order and week-count assertions
+both agreeing with the unsorted output purely because the fixture's authoring
+order and the correct sorted order happen to coincide. `src/fixtures/activity.ts`'s
+own comment on `calendarEvents` names exactly this risk for the layout
+column-splitting; it turned out to apply to this query's own sort as well.
+"Sorts by start time even when the source data is not, unlike the case
+above" closes the gap using the same technique `enrollment.test.ts`'s
+`crs_sortprobe` and `notifications.test.ts`'s `usr_sortprobe` already
+established: `vi.mock('@/fixtures/activity', importOriginal)` merges three
+synthetic rows — `cal_orderprobe_mid`, `_late`, `_early`, authored in that
+order — onto `crs_psy101` (a course `usr_donna` is already enrolled in) on
+2026-05-25, a date nothing else in the fixture set touches. Re-running the
+same sort-removal mutation against the strengthened suite gives `1 failed |
+14 passed (15)`, failing only the new test (`['cal_orderprobe_mid',
+'cal_orderprobe_late', 'cal_orderprobe_early']` against an expected
+earliest-to-latest order) while "shows only that day's events" stays green
+throughout, exactly as it did before the new test existed. Restoring the sort
+returns `15 passed (15)`. Because the mock is file-scoped, every other test
+in the file now sees three extra rows on 2026-05-25; "reports every date
+holding an event" and the kind-filter dot test were both updated to expect
+`2026-05-25` alongside the three real dates for this reason, not because
+either assertion's own claim changed.
+
+_The hour gutter and `gridHeightPx`._ Both are asserted against literal
+values computed independently of the constants `getPlanner` derives them
+from, not by re-deriving the same formula inside the test — the risk this
+section was built to guard against. Dropping `hourLabel`'s `.padStart(2,
+'0')` gives `1 failed | 14 passed (15)`, the label array reading `'8am'` in
+place of `'08am'` for the opening hour and `'1pm'` through `'6pm'` for every
+afternoon one. Changing `hourCount`'s formula from `endHour - startHour + 1`
+to `endHour - startHour` (a plausible off-by-one on an inclusive range) drops
+the grid's closing hour entirely — `'06pm'` missing from an otherwise-correct
+eleven-to-ten-element label array, `1 failed | 14 passed (15)`. Isolating
+`gridHeightPx` specifically from that same off-by-one (restoring `hourCount`,
+then instead adding `DAY_WINDOW.gapPx` into the height formula alone) gives
+`890` against an expected `880`, `1 failed | 14 passed (15)`, confirming the
+literal catches a wrong height even when the label array it sits beside in
+the same test is untouched. All three restorations return `15 passed (15)`.
+
+_Field mapping._ "Maps every field a row needs, not only its id" reads one
+event with a lesson (`cal_psy101_6_1`, the `lessonHref` branch) and one
+without (`cal_psy101_6_extra`, the `courseHref` fallback), so both branches
+of the `href` decision are exercised rather than whichever one a single
+sample event happens to hit. Swapping `KIND_LABEL`'s `lecture`/`lab` entries
+gives `1 failed | 14 passed (15)` (`'Lab'` where `'Lecture'` was expected on
+`cal_psy101_6_1`). Reading `courseCode` off the raw `courseId` instead of the
+`courses`-keyed lookup gives the same `1 failed | 14 passed (15)`
+(`'crs_psy101'` against an expected `'PSY101'`). Always returning
+`courseHref` regardless of `unitId`/`lessonId` gives `1 failed | 14 passed
+(15)` on the lecture's own `href` assertion, which expects the full
+`lessonHref` path. Reading `formatEventTime(e.endsAt)` instead of
+`e.startsAt` gives `1 failed | 14 passed (15)` (`'11am, 20 May'` against an
+expected `'9am, 20 May'`, the lecture's start). Swapping `topPx`/`heightPx`
+between each other is the one mutation here with a wide blast radius rather
+than a narrow one: because `toPlannerEvents`' own sort keys off `topPx`,
+corrupting it also scrambles the day's event order, giving `4 failed | 11
+passed (15)` — the field-mapping test itself, "shows only that day's events,
+in start-time order," "sorts by start time even when the source data is not,"
+and "falls back to every kind when the filter is not one it knows," all four
+depending on events landing in the geometrically-correct sequence the swap
+destroys. Every mutation in this paragraph reverts to `15 passed (15)`.
+
+_Collision wiring and the now-line._ Hardcoding `column: 0, columnCount: 1`
+on every mapped event — bypassing `layoutDayEvents`' own column assignment
+entirely, while still calling it for `topPx`/`heightPx` — gives `1 failed |
+14 passed (15)`, isolated to "splits the colliding pair into two columns and
+leaves the rest at one" (`cal_psy101_6_2`'s `columnCount` reading `1` instead
+of `2`); `day-layout.test.ts` already proves the column algorithm itself in
+detail; this test proves only that `getPlanner` actually reads what it
+returns rather than discarding it. Building the now-line's window from
+`dateKey(now)` instead of the requested `dateIso` — using the clock's own
+calendar day regardless of which day is on screen — gives `1 failed | 14
+passed (15)`: viewing `2026-05-21` while `now` sits on `2026-05-20` now draws
+a marker (`{ topPx: 160, timeLabel: '10:00' }`) where the test expects `null`,
+because the mutated window always represents `now`'s own day rather than the
+one actually being viewed. "Draws the now-line on today at the right
+offset..." asserts the exact `{ topPx, timeLabel }` pair on the default day
+rather than only its non-nullness, precisely so a correctly-wired-by-accident
+`now`/window pair — non-null for the wrong reason — would still have
+something concrete to disagree with; this mutation demonstrates the failure
+mode that assertion exists to catch even though the specific number it
+produces here (`160`) happens to be right, since the default day and `now`'s
+own day are the same date. Both mutations revert to `15 passed (15)`.
+
+_`view` and `kind` defaults._ Inverting the `view` ternary
+(`options.view === 'week' ? 'day' : 'week'`) gives `1 failed | 14 passed
+(15)`, isolated to "defaults to the day the clock falls in" — the only test
+that reads the `view` field itself; every other test either passes `view:
+'week'` explicitly or never inspects the field, since `view` only labels
+which of `dayEvents`/`weekDays` the caller should render and does not gate
+which one gets computed. Inverting the kind filter's predicate
+(`e.kind !== kind` in place of `e.kind === kind`) gives `2 failed | 13 passed
+(15)`: "filters to a single kind" fails directly, and the kind-filter dot
+test fails alongside it because `kind: 'lab'` now _excludes_ every lab and
+keeps everything else, so `2026-05-21`'s lecture survives into `dayEvents`
+where the test expects it filtered away. Dropping `FILTERABLE.includes(...)`
+from the kind guard (accepting any truthy string as a real kind) gives `1
+failed | 14 passed (15)`, isolated to "falls back to every kind when the
+filter is not one it knows" — `kind: 'nonsense'` now filters to
+`e.kind === 'nonsense'`, matching nothing, where the correct behaviour is to
+fall back to `all` and return every one of that day's four events. All three
+restorations return `15 passed (15)`.
+
+_Headings._ Changing `dayHeadingFor`'s `weekday` option from `'long'` to
+`'short'` gives `1 failed | 14 passed (15)` (`'Wed, 20 May 2026'` against an
+expected `'Wednesday, 20 May 2026'`) — proof that `date-safety.test.ts`'s
+silence on this function is not itself proof the formatting is correct, only
+that it isn't wrong in the one specific way that scanner checks for; the
+literal-string assertion is what actually pins the format. Changing
+`weekEnd`'s offset from `monday.getTime() + 4 * DAY_MS` to `+ 5 * DAY_MS`
+gives the same `1 failed | 14 passed (15)`, the week heading's closing date
+reading `'Saturday, 23 May 2026'` in place of the intended Friday. Both
+restore to `15 passed (15)`.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
 ## Gradebook query: assembling a course view from four already-scoped facts
 
 **Audience:** Contributors building the gradebook screen, or anything else
