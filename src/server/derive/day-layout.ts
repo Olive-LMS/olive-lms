@@ -38,25 +38,42 @@ type Span = { id: string; start: number; end: number }
  *
  * Events are clamped to the window rather than dropped, so a lecture that
  * began before the grid does is still visible; only an event with no overlap
- * at all disappears. A zero-length event keeps `gapPx` of height, because an
- * event nobody can see is indistinguishable from an event nobody scheduled.
+ * at all disappears — including one clamped down to a single instant that
+ * only touches the window's edge, which is not the same thing as a
+ * genuinely zero-length event scheduled inside it.
+ *
+ * Height has a floor of `gapPx`: any event whose duration would render
+ * shorter than twice the gap — under fifteen minutes on a grid running
+ * eighty pixels per hour with a ten-pixel gap, and scaling with whatever
+ * `hourPx`/`gapPx` the caller passes — is drawn at that floor instead of to
+ * scale, so it stays legible instead of shrinking to a sliver. Two such
+ * short events stacked in the same column can end up close enough to
+ * visually overlap by a few pixels; that trade is deliberate, because an
+ * event drawn too small to read is a worse failure than two legible events
+ * touching.
  */
 export function layoutDayEvents(
   events: readonly CalendarEvent[],
-  window: DayWindow,
+  grid: DayWindow,
 ): PositionedEvent[] {
-  const dayMs = Date.parse(window.dayStartsAt)
-  const windowStart = dayMs + window.startHour * HOUR_MS
-  const windowEnd = dayMs + (window.endHour + 1) * HOUR_MS
+  const dayMs = Date.parse(grid.dayStartsAt)
+  const windowStart = dayMs + grid.startHour * HOUR_MS
+  const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
 
   const spans: Span[] = []
   for (const event of events) {
-    const start = Math.max(Date.parse(event.startsAt), windowStart)
-    const end = Math.min(Date.parse(event.endsAt), windowEnd)
-    // `end < start` means no overlap at all. `end === start` is either a
-    // zero-length event inside the window or one touching an edge; both keep
-    // their place, and the minimum height below makes them visible.
+    const rawStart = Date.parse(event.startsAt)
+    const rawEnd = Date.parse(event.endsAt)
+    const start = Math.max(rawStart, windowStart)
+    const end = Math.min(rawEnd, windowEnd)
+    // `end < start` means no overlap at all. Clamping can also collapse a
+    // positive-length event down to a single instant — one that finishes
+    // exactly as the window opens, or starts exactly as it closes — and that
+    // instant is not an overlap either, just a touch at the edge. A
+    // genuinely zero-length event has nothing to clamp, so `rawEnd >
+    // rawStart` is what tells the two apart.
     if (end < start) continue
+    if (end === start && rawEnd > rawStart) continue
     spans.push({ id: event.id, start, end })
   }
 
@@ -78,12 +95,12 @@ export function layoutDayEvents(
       return { span, column }
     })
     for (const { span, column } of assigned) {
-      const rawTop = ((span.start - windowStart) / HOUR_MS) * window.hourPx
-      const rawHeight = ((span.end - span.start) / HOUR_MS) * window.hourPx
+      const rawTop = ((span.start - windowStart) / HOUR_MS) * grid.hourPx
+      const rawHeight = ((span.end - span.start) / HOUR_MS) * grid.hourPx
       positioned.push({
         id: span.id,
-        topPx: rawTop + window.gapPx / 2,
-        heightPx: Math.max(window.gapPx, rawHeight - window.gapPx),
+        topPx: rawTop + grid.gapPx / 2,
+        heightPx: Math.max(grid.gapPx, rawHeight - grid.gapPx),
         column,
         columnCount: columnEnds.length,
       })

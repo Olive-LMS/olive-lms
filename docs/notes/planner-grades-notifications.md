@@ -137,16 +137,39 @@ breaks the moment a group contains a short event nested inside a longer one:
 the short event's earlier end reads as the end of the group, and a later
 event that still overlaps the long one gets cut loose into a group of its
 own, reporting `columnCount: 1` and rendering full width across whatever it
-was supposed to share a column with.
+was supposed to share a column with. Sorting itself is load-bearing, not
+cosmetic tidiness — every group boundary and every running-maximum
+comparison assumes spans arrive start-ascending, so an unsorted list (rows
+back from a query, say, in id order rather than time order) groups wrong the
+same way an unsorted list of nested events does. Two spans that share a
+start instant break their tie by placing the longer one first, so a
+zero-length event sharing an instant with a real one doesn't wrongly claim
+the column and let the real event spill into a second group of its own.
 
 Events are clamped to the window rather than dropped — `start` and `end` are
 each bounded to `[windowStart, windowEnd]` before any geometry is computed,
 so an event that began before the grid or runs past it still renders, cut
-off at the edge. Only an event with no overlap with the window at all
-(`end < start` after clamping) is left out of the result. A zero-length or
-edge-touching event (`end === start`) keeps a minimum height of `gapPx`
-rather than collapsing to nothing, because a scheduled event that occupies
-no visible pixels is indistinguishable from no event at all.
+off at the edge. An event with no overlap with the window at all is left out
+of the result, and "no overlap" has to be decided against the *unclamped*
+instants, not the clamped ones: clamping a positive-length event that
+finishes exactly as the window opens, or starts exactly as it closes,
+collapses it to `end === start`, and that is a touch at the edge, not an
+overlap — it must be dropped the same as an event nowhere near the window.
+A genuinely zero-length event authored inside the window also has
+`end === start`, but it has nothing to clamp, so `rawEnd > rawStart` is what
+tells the two `end === start` cases apart and only the clamped one is
+dropped.
+
+Height has a floor of `gapPx`, and it is not only zero-length or
+edge-touching events that hit it: any event whose clamped duration would
+render shorter than twice the gap is drawn at that floor instead of to
+scale — under fifteen minutes, on this file's own test grid of eighty
+pixels per hour with a ten-pixel gap, and scaling with whatever
+`hourPx`/`gapPx` a caller passes. Two such short events stacked in the same
+column can end up close enough to visually overlap by a few pixels. That
+trade is deliberate: an event drawn too small to read is a worse failure
+than two legible events lightly touching, so the floor wins and the
+overlap is accepted rather than avoided.
 
 **Why it is this way:** Comparing each span only to the previous one in sort
 order is the cheaper-looking implementation, and it is wrong only on inputs
@@ -164,9 +187,26 @@ only the previously grouped span fails exactly that case —
 `byId(laid, 'c').column` comes back `0` (its own new group) instead of `1`
 (reusing `b`'s column inside `a`'s group), and `columnCount` splits 1/2
 instead of agreeing at 2 across all three. Restoring the running-maximum
-comparison returns the suite to green. Clamping's necessity was confirmed
-the same way: removing the lower clamp turns a clamped `topPx` of `5` into
-`-75` and reintroduces an event that should have
-been dropped as entirely outside the window back into the result.
+comparison returns the suite to green.
+
+The overlap-vs-touch distinction was a real bug, not just a coverage gap,
+until it was caught by review: a "ghost" event clamped to nothing used to
+survive the `end < start` check (`end === start` isn't `end < start`) and
+render anyway, at whatever pixel offset its clamped instant landed on —
+stealing half the width from whatever real event it happened to land next
+to, or drawing a sliver below the bottom of the grid box for one clamped at
+the closing edge. Confirmed by mutation: removing the `rawEnd > rawStart`
+guard and rerunning the two edge-drop tests reintroduces exactly that —
+an event ending exactly at the window's opening instant renders at `topPx:
+5` instead of being dropped — squarely on top of whatever real event opens
+the grid — and one starting exactly at the closing instant renders at
+`topPx: 885` with the floor's `heightPx: 10`, so its own bottom edge lands
+at 895 against an eighty-pixel, eleven-hour grid that is only 880px tall:
+fifteen pixels of ghost box hanging below the grid. Restoring the guard
+returns both to an empty result.
+Clamping's necessity for events that only partially fall outside the window
+was confirmed the same way: removing the lower clamp turns a clamped
+`topPx` of `5` into `-75` and reintroduces an event that should have been
+dropped as entirely outside the window back into the result.
 
 **Wiki page this feeds:** Architecture-Overview.md
