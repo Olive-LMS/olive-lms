@@ -165,6 +165,13 @@ rendered with `NaN` geometry. `Date.parse` returns `NaN` for input it cannot
 read, and `NaN` fails every ordering comparison — including `end < start` —
 so that check cannot be trusted to catch a malformed row on its own;
 `rawStart` and `rawEnd` are checked for finiteness before either is clamped.
+The window's own `dayStartsAt` gets the same treatment, and it has to be
+checked separately: a `NaN` `windowStart`/`windowEnd` taints `Math.max`
+and `Math.min` for *every* event's clamp regardless of how well-formed that
+event's own dates are, so one malformed window would otherwise produce a
+full day of `NaN`-positioned events rather than one dropped row. A window
+whose arithmetic does not resolve returns no events at all — the same
+answer `deriveNowLine` gives for the same input.
 
 Height has a floor of `gapPx`, and it is not only zero-length or
 edge-touching events that hit it: any event whose clamped duration would
@@ -215,16 +222,31 @@ was confirmed the same way: removing the lower clamp turns a clamped
 `topPx` of `5` into `-75` and reintroduces an event that should have been
 dropped as entirely outside the window back into the result.
 
-The finiteness guard is provable independently of the touch-drop guard next
-to it, not just plausible by inspection: a two-event day where one row is
-given `startsAt: 'not-a-date'` and a genuine `endsAt` — malformed on only
-one side, so an `&&` in place of the guard's `||` would still let it through
-— is dropped while the other event lays out unaffected (`topPx: 85`,
-`heightPx: 70`, unchanged from a plain two-event day). Confirmed by
-mutation: removing the finiteness check and rerunning lets the malformed row
-back into the result, `1 failed | 24 passed`, with the well-formed event
-still correct and the malformed one now present in the output instead of
-absent. Restoring the check returns to `25/25`.
+The event-level finiteness guard is provable independently of the
+touch-drop guard next to it, not just plausible by inspection: a two-event
+day where one row is given `startsAt: 'not-a-date'` and a genuine `endsAt`
+— malformed on only one side, so an `&&` in place of the guard's `||` would
+still let it through — is dropped while the other event lays out unaffected
+(`topPx: 85`, `heightPx: 70`, unchanged from a plain two-event day).
+Confirmed by mutation: removing that check and rerunning lets the malformed
+row back into the result, `1 failed | 25 passed` across the file, with the
+well-formed event still correct and the malformed one now present in the
+output instead of absent. Restoring the check returns to `26/26`.
+
+The window-level guard needed its own proof, because the first version of
+this fix stopped at the event-level one and a review caught the gap: with
+only `rawStart`/`rawEnd` checked, a window built from an unparseable
+`dayStartsAt` still returned every event in a call — none dropped, all of
+them present with `topPx: NaN, heightPx: NaN` — because a `NaN` bound
+poisons `Math.max`/`Math.min` no matter what the event's own dates say. The
+regression test feeds two entirely well-formed events into a window whose
+`dayStartsAt` is `'nonsense'` and asserts the array comes back empty, not
+merely that nothing in it is `NaN` — a looser assertion would have passed on
+the broken code too. Confirmed by mutation: removing the window-level guard
+and rerunning reproduces exactly that, `expected [ { id: 'a', topPx: NaN,
+… }, { id: 'b', topPx: NaN, … } ] to deeply equal []`, `1 failed | 25
+passed` across the file, isolated to that one test. Restoring the guard
+returns to `26/26`.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -299,11 +321,14 @@ the two malformed-input cases reproduces the exact failure it exists to
 prevent — `deriveNowLine('not-a-date', WINDOW)` returns `{ topPx: NaN,
 timeLabel: 'NaN:NaN' }` instead of `null`, and a window whose
 `dayStartsAt` can't parse returns `{ topPx: NaN, timeLabel: '12:30' }` —
-`2 failed | 23 passed` across the file, isolated to those two cases. This
-matters beyond correctness-in-principle: the planner screen builds
-`grid.dayStartsAt` from a `?date=` URL query parameter, so an unparseable
-window is reachable from a crafted link, not just a theoretical input.
-Restoring the guard returns both to `null`.
+`2 failed | 24 passed` across the file, isolated to those two cases.
+Restoring the guard returns both to `null`. Both functions in this file are
+pure: `deriveNowLine` and `layoutDayEvents` take their window as a plain
+argument and read the system clock nowhere, so constructing a window whose
+`dayStartsAt` actually parses is the caller's responsibility, not something
+either function can enforce — what they guarantee is that failing to meet
+that responsibility yields nothing (`null` here, `[]` in `layoutDayEvents`)
+rather than a result built from unusable arithmetic.
 
 The inclusive boundary is provable independently of the null-path checks
 above it, not merely consistent with them: changing the range check from
@@ -311,7 +336,7 @@ above it, not merely consistent with them: changing the range check from
 `deriveNowLine` at exactly `windowStart` and exactly `windowEnd` both flip
 from a marker (`{ topPx: 0, timeLabel: '08:00' }` and `{ topPx: 880,
 timeLabel: '19:00' }`) to `null` — while the other seven cases in the
-`describe` block stay green (`2 failed | 23 passed` across the file).
-Restoring `<`/`>` returns to `25/25`.
+`describe` block stay green (`2 failed | 24 passed` across the file).
+Restoring `<`/`>` returns to `26/26`.
 
 **Wiki page this feeds:** Architecture-Overview.md

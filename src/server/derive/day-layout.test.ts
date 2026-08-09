@@ -183,6 +183,16 @@ describe('layoutDayEvents', () => {
     expect(byId(laid, 'a').heightPx).toBe(70)
   })
 
+  it('returns no events at all for a window whose day cannot be parsed, not NaN geometry for every one', () => {
+    // Both events here are perfectly well-formed — only the window is
+    // malformed. Asserting an empty array is the point: a NaN bound taints
+    // every event's clamp, not just a malformed row's, so the correct
+    // answer is nothing, the same as `deriveNowLine` returns for this input.
+    const brokenWindow = { ...WINDOW, dayStartsAt: 'nonsense' }
+    const laid = layoutDayEvents([at('a', '09:00', '10:00'), at('b', '11:00', '12:00')], brokenWindow)
+    expect(laid).toEqual([])
+  })
+
   it('lays out the fixture day the design shows, splitting the pair that collides', () => {
     const day = calendarEvents.filter((e) => e.startsAt.startsWith('2026-05-20'))
     const laid = layoutDayEvents(day, WINDOW)

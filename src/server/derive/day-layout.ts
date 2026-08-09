@@ -50,6 +50,14 @@ type Span = { id: string; start: number; end: number }
  * check and reach the caller with `NaN` geometry instead of being treated as
  * no overlap. It has to be caught by testing for finiteness explicitly.
  *
+ * The window itself is checked the same way: if `grid.dayStartsAt` cannot be
+ * parsed, `windowStart`/`windowEnd` are `NaN`, and `Math.max`/`Math.min`
+ * against a `NaN` bound produce `NaN` regardless of how well-formed the
+ * event's own dates are — every event, not just a malformed one, would
+ * otherwise come back with `NaN` geometry. A window whose arithmetic does
+ * not resolve yields no events at all, the same answer `deriveNowLine` gives
+ * for the same input.
+ *
  * Height has a floor of `gapPx`: any event whose duration would render
  * shorter than twice the gap — under fifteen minutes on a grid running
  * eighty pixels per hour with a ten-pixel gap, and scaling with whatever
@@ -67,6 +75,10 @@ export function layoutDayEvents(
   const dayMs = Date.parse(grid.dayStartsAt)
   const windowStart = dayMs + grid.startHour * HOUR_MS
   const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
+  // A window whose day cannot be parsed has no finite bounds to clamp
+  // against, so every event would otherwise come back with NaN geometry
+  // rather than none at all.
+  if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd)) return []
 
   const spans: Span[] = []
   for (const event of events) {
@@ -152,7 +164,8 @@ export function layoutDayEvents(
  * comparison against `NaN` — including the range check below — evaluates to
  * `false`, so a guard written only as the range check would silently let
  * unparseable input through and place a marker at `NaN`px next to a
- * `NaN:NaN` label. Both timestamps are checked for finiteness first.
+ * `NaN:NaN` label. All three values the range check depends on — `nowMs`,
+ * `windowStart`, `windowEnd` — are checked for finiteness first.
  */
 export function deriveNowLine(
   now: string,
