@@ -99,12 +99,19 @@ export type Grade = {
   gradedAt: string
 }
 
-/** Bands are ordered high to low; the first whose `min` is met wins. */
+/**
+ * Bands are ordered high to low; the first whose `min` is met wins.
+ *
+ * `isPassing` is a fact the scheme owns, not a derivation. Inferring it from
+ * band ordering — "everything above the last band passes" — is a guess: a
+ * scheme with separate F and F+ bands, or one whose lowest band is a D, would
+ * both be read wrongly, and neither is unusual.
+ */
 export type GradingScheme = {
   id: string
   orgId: string
   name: string
-  bands: readonly { letter: string; min: number }[]
+  bands: readonly { letter: string; min: number; isPassing: boolean }[]
 }
 
 export type CalendarEventKind = 'lecture' | 'lab' | 'exam' | 'assignment-due'
