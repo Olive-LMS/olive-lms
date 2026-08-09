@@ -37,6 +37,13 @@ export type ScoreRingTone = keyof typeof TONE_BORDER
  * it means together — "B+", read alone, says nothing about which of a
  * course's several figures it is.
  *
+ * The ring's own fill is `bg-card`, not the design's literal `background:
+ * #fff`: `--card` is `#FFFFFF` in the light theme — the substitution changes
+ * nothing there — but it is the token `.dark` redefines to `#171A21`, while
+ * a literal white fill would stay white on a card that has gone dark around
+ * it. The same reasoning as the border-colour substitutions above, applied
+ * to the one remaining literal colour in the design's rule.
+ *
  * The value renders at a single size regardless of how long it is. The
  * source design does not: its own two instances hand-tune the value's
  * `font-size` per string ("B+" at 18px, "In-progress" at 14px) rather than
