@@ -154,6 +154,40 @@ describe('getPlanner', () => {
     expect(view.nowLine).not.toBeNull()
   })
 
+  it('falls back to today when the date names a day that does not exist', async () => {
+    // `Date.parse` never throws on this — it rolls '2026-02-30' forward to
+    // 2026-03-02, a real day that just isn't the one the string names. A
+    // NaN-only guard would accept it verbatim and build the whole grid,
+    // heading, and every link for 2 March while `dateIso` still read
+    // '2026-02-30' — a value that names one day while the screen shows
+    // another, worse than a rejected input because nothing about the
+    // result looks wrong.
+    const view = await getPlanner('usr_donna', REFERENCE_NOW, { date: '2026-02-30' })
+    expect(view.dateIso).toBe('2026-05-20')
+  })
+
+  it('falls back to today when the date is missing its day', async () => {
+    // `Date.parse` fills in the missing day rather than rejecting the
+    // omission: '2026-05' parses to 2026-05-01, not NaN.
+    const view = await getPlanner('usr_donna', REFERENCE_NOW, { date: '2026-05' })
+    expect(view.dateIso).toBe('2026-05-20')
+  })
+
+  it('falls back to today when the date is a bare year', async () => {
+    // Same shape of gap, one field shorter: '2026' parses to 2026-01-01.
+    const view = await getPlanner('usr_donna', REFERENCE_NOW, { date: '2026' })
+    expect(view.dateIso).toBe('2026-05-20')
+  })
+
+  it('accepts a genuine leap day rather than rejecting it as malformed', async () => {
+    // The fix for the three cases above has to reject a string whose
+    // round-tripped date differs from itself — not merely a string with an
+    // unusual shape. 2028 is a leap year, so 2028-02-29 is a real day, and a
+    // guard that rejected it too would be worse than the one it replaces.
+    const view = await getPlanner('usr_donna', REFERENCE_NOW, { date: '2028-02-29' })
+    expect(view.dateIso).toBe('2028-02-29')
+  })
+
   it('splits the colliding pair into two columns and leaves the rest at one', async () => {
     const view = await getPlanner('usr_donna', REFERENCE_NOW, {})
     const lab = view.dayEvents.find((e) => e.id === 'cal_psy101_6_2')!
