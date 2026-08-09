@@ -954,8 +954,9 @@ is a `Map` keyed by `gradeItemId`, so Carl's 14/20 mark on the item they share
 overwrites Donna's 18/20 one, turning her B+ into a B− even though every
 other row is still hers alone. Restoring the filter returns both to green.
 The same fixture pair also proves `isCurrent`: hardcoding it to `false`
-fails "offers a tab per enrolled course and marks the one being shown" with
-`expected [] to deeply equal [ 'PSY101' ]`.
+gives `1 failed | 12 passed (13)`, failing only "offers a tab per enrolled
+course and marks the one being shown" with `expected [] to deeply equal [
+'PSY101' ]`.
 
 Filtering `gradeItems` by course and filtering `gradeCategories` by course are
 each individually unproven by this suite, though the pair together is not.
@@ -1006,13 +1007,13 @@ Separately, "refuses a course the learner is not enrolled in" calls
 `getGradebook` returns `null` from two independent places:
 `!isEnrolled(userId, courseId)` first, and `!learner` (the `users.find`
 lookup) second, and `'usr_nobody'` satisfies the second regardless of the
-first — deleting the `isEnrolled` check entirely and running the original
-two-case suite still gave `13 passed (13)`. "Refuses a course a real,
-unenrolled learner is not enrolled in" calls the same function with
-`'usr_anisha'` instead — a real row in `users`, with zero rows in
-`enrollments` — and isolates the gate: confirmed by mutation, removing
-`isEnrolled` now fails only that test (`expected {…} to be null`, a full
-PSY101 view returned instead), the same argument
+first — deleting the `isEnrolled` check entirely and running that one case
+alone still passes. "Refuses a course a real, unenrolled learner is not
+enrolled in" calls the same function with `'usr_anisha'` instead — a real
+row in `users`, with zero rows in `enrollments` — and isolates the gate:
+confirmed by mutation, removing `isEnrolled` and running the full suite
+gives `1 failed | 12 passed (13)`, isolated to that one test (`expected
+{…} to be null`, a full PSY101 view returned instead), the same argument
 `course-detail.test.ts`'s "returns null for a real course a learner is not
 enrolled in" already makes for `getCourseDetail`, with `usr_anisha` for the
 same reason. And "carries one chain node per unit, in ordinal order" checked
@@ -1020,7 +1021,8 @@ every state was merely defined, never which state each unit held — replaced
 with the exact eight-state array `src/server/derive/parity.test.ts` already
 pins for PSY101 at `REFERENCE_NOW` (`done` ×5, `current`, `available`,
 `locked`); confirmed by mutation, hardcoding every chain node's `state` to
-`'available'` now fails that assertion directly.
+`'available'` gives `1 failed | 12 passed (13)`, failing only that
+assertion.
 
 A fourth gap needed one synthetic learner, because no real one disambiguates
 it: "opens on a course that actually has marks in it" pins
@@ -1038,8 +1040,9 @@ other test's inputs untouched: enrolled in SOC101 (ahead of MAT201 in
 catalog order, no mark) and MAT201 (one mark, on `gitm_mat201_homework_1`).
 "Prefers a marked course over the merely-first-enrolled one" pins the answer
 at `'crs_mat201'`; confirmed by mutation, the same `withMarks`-dropping
-change now fails only that test (`expected 'crs_soc101' to be 'crs_mat201'`)
-while the original `usr_donna` and `usr_nobody` cases stay green throughout.
+change gives `1 failed | 12 passed (13)`, failing only that test (`expected
+'crs_soc101' to be 'crs_mat201'`) while the original `usr_donna` and
+`usr_nobody` cases stay green throughout.
 
 A fifth gap, and a sixth in the shape of four untouched fields, were found
 the same way and left open rather than closed, because closing either would
@@ -1071,15 +1074,25 @@ course in the fixtures holds categories that are not yet fully graded —
 PSY101, SOC101, and MAT201 all have marks already, and PHY101, PHI102, and
 POL101 all have zero categories — so nothing distinguishes "this course's
 category weights resolve to nothing" from "this course simply has no
-categories to weigh" for any input this suite supplies. Four of
-`GradebookView`'s eight fields — `courseName`, `learnerProgram`,
-`progressPercent`, and `statusLabel` — carried no assertion at all before
-"carries the learner and course-level facts alongside the tabs" was added,
-reading `src/server/derive/parity.test.ts`'s own pinned 70% for Donna's
-PSY101 progress rather than a freshly guessed number; confirmed by mutation,
-each field independently: corrupting `courseName`, `learnerProgram`,
-`progressPercent`, or `statusLabel` in isolation each fails only that new
-test, one field at a time.
+categories to weigh" for any input this suite supplies. This is a
+distinction the current fixture data has no way to express, not merely one
+this suite happens not to exercise: closing it needs a course with at least
+one `GradeCategory` row and at least one `GradeItem` row, but zero rows in
+`grades` for any of that course's items — a course mid-term, syllabus
+published, nothing marked yet. No course in `src/fixtures/assessment.ts`
+has that shape today. Adding one would let a test assert the em-dash
+appears from `computeCourseGrade`'s own null return specifically, not from
+an empty `categories` array standing in for it — the two conditions this
+paragraph shows can otherwise coincide on every course this fixture set
+currently has. Four of `GradebookView`'s eight fields — `courseName`,
+`learnerProgram`, `progressPercent`, and `statusLabel` — carried no
+assertion at all before "carries the learner and course-level facts
+alongside the tabs" was added, reading `src/server/derive/parity.test.ts`'s
+own pinned 70% for Donna's PSY101 progress rather than a freshly guessed
+number; confirmed by mutation, each field independently reverted and
+corrupted one at a time: `courseName`, `learnerProgram`, `progressPercent`,
+and `statusLabel` each give `1 failed | 12 passed (13)`, isolated to that
+one test, when corrupted alone.
 
 **Why it is this way:** Every filter this query applies is a single line
 scoping one already-imported array to one course or one learner, matching

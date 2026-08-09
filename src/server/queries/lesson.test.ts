@@ -34,14 +34,15 @@ describe('getLesson', () => {
   })
 
   it('returns null for a learner with no enrollment in the course', async () => {
-    // `enrollments` in src/fixtures/catalog.ts is built only from
-    // CURRENT_USER_ID, so usr_carl has no enrollment row at all — yet every
-    // id below is real and coherent, and the unit is released. Without the
-    // enrollment gate this returns a full LessonView, including every lesson
-    // title in the unit by way of the stepper, for a learner the course
-    // screen one level up already refuses.
+    // usr_anisha exists in src/fixtures/users.ts but has no row in
+    // `enrollments` for any course, which is the only reason this gate can
+    // be observed at all — every id below is real and coherent, and the
+    // unit is released. Without the enrollment gate this returns a full
+    // LessonView, including every lesson title in the unit by way of the
+    // stepper, for a learner the course screen one level up already
+    // refuses.
     const view = await getLesson(
-      'usr_carl', 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
+      'usr_anisha', 'crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2', REFERENCE_NOW,
     )
     expect(view).toBeNull()
   })
