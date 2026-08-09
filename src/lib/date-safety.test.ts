@@ -71,12 +71,17 @@ describe('the local-accessor scanner', () => {
   })
 
   it('does not mistake a UTC accessor for the local one it shares a suffix with', () => {
-    // `getUTCFullYear` contains `getFullYear` as a *substring*, so a
-    // text-matching scanner has to actively guard against this; an
-    // AST-based one never faces the question, because `getUTCFullYear` is a
-    // distinct identifier, not `getFullYear` plus a prefix. Kept as its own
-    // case anyway: it is the one collision a future rewrite could reintroduce
-    // by accident, and it is exactly the mistake this guard exists to catch
+    // `getUTCFullYear` is not `getFullYear` with anything appended or
+    // prepended — `UTC` sits spliced in the middle — so it is not a
+    // substring match away from colliding with the accessor this guard is
+    // watching for. What the two names do share is `FullYear` as a common
+    // suffix, which is enough to trip a scanner that matched on that
+    // fragment instead of the exact accessor name. An AST-based scan never
+    // faces the question: `getUTCFullYear` and `getFullYear` are two
+    // distinct identifiers, compared whole, not two strings one of which
+    // might contain the other. Kept as its own case anyway: it is the one
+    // collision a text-based rewrite of this scanner would most plausibly
+    // reintroduce, and it is exactly the mistake this guard exists to catch
     // in the code it scans.
     expect(
       localAccessorsIn('d.getUTCFullYear(); d.getUTCMonth(); d.getUTCDate(); d.getUTCHours()'),
@@ -105,13 +110,18 @@ describe('the local-accessor scanner', () => {
  * `src/server/` and `src/lib/` are where every date computation in this
  * codebase currently lives — `weekNumberOf` and `groupItemsIntoWeeks` in
  * `grade-weeks.ts`, `formatRelative`/`formatEventTime`/`formatWeekLabel` in
- * `format.ts`, and the due-date and unlock-date arithmetic in
- * `server/queries/` and `server/derive/unit-state.ts` — confirmed by
- * grepping both trees for `new Date(` immediately before writing this scan.
- * Scanning both trees whole, rather than naming only today's known
- * offenders' files, is what makes this guard catch a module that does not
- * exist yet: a new file dropped into either tree is scanned the moment it
- * lands, with no second step to remember.
+ * `format.ts`, and the current-week arithmetic in
+ * `server/queries/dashboard.ts` — confirmed by grepping both trees for
+ * `new Date(` immediately before writing this scan. (Two more files that
+ * grep turned up, `server/derive/unit-state.ts` and
+ * `server/queries/course-detail.ts`, only ever compare raw millisecond
+ * instants through `Date.parse` and never extract a calendar field from
+ * either side, so they have no local-vs-UTC question to get wrong — this
+ * guard still scans them, and correctly finds nothing.) Scanning both trees
+ * whole, rather than naming only today's known offenders' files, is what
+ * makes this guard catch a module that does not exist yet: a new file
+ * dropped into either tree is scanned the moment it lands, with no second
+ * step to remember.
  */
 const SCAN_ROOTS = ['src/server', 'src/lib']
 
