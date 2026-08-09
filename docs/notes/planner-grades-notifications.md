@@ -160,6 +160,12 @@ A genuinely zero-length event authored inside the window also has
 tells the two `end === start` cases apart and only the clamped one is
 dropped.
 
+A `startsAt` or `endsAt` that cannot be parsed is dropped the same way, not
+rendered with `NaN` geometry. `Date.parse` returns `NaN` for input it cannot
+read, and `NaN` fails every ordering comparison — including `end < start` —
+so that check cannot be trusted to catch a malformed row on its own;
+`rawStart` and `rawEnd` are checked for finiteness before either is clamped.
+
 Height has a floor of `gapPx`, and it is not only zero-length or
 edge-touching events that hit it: any event whose clamped duration would
 render shorter than twice the gap is drawn at that floor instead of to
@@ -209,6 +215,17 @@ was confirmed the same way: removing the lower clamp turns a clamped
 `topPx` of `5` into `-75` and reintroduces an event that should have been
 dropped as entirely outside the window back into the result.
 
+The finiteness guard is provable independently of the touch-drop guard next
+to it, not just plausible by inspection: a two-event day where one row is
+given `startsAt: 'not-a-date'` and a genuine `endsAt` — malformed on only
+one side, so an `&&` in place of the guard's `||` would still let it through
+— is dropped while the other event lays out unaffected (`topPx: 85`,
+`heightPx: 70`, unchanged from a plain two-event day). Confirmed by
+mutation: removing the finiteness check and rerunning lets the malformed row
+back into the result, `1 failed | 24 passed`, with the well-formed event
+still correct and the malformed one now present in the output instead of
+absent. Restoring the check returns to `25/25`.
+
 **Wiki page this feeds:** Architecture-Overview.md
 
 ## The now-line: null outweighs the number
@@ -233,14 +250,28 @@ they collapse into one pair of absolute-timestamp comparisons. `now` outside
 `[windowStart, windowEnd]` returns `null`; inside it, `topPx` scales the
 offset by `grid.hourPx` and `timeLabel` is `HH:MM`, zero-padded so a 09:05
 marker's label reads `'09:05'`, not `'9:5'` — the padding keeps the label
-column aligned with the grid's own hour labels.
+column aligned with the grid's own hour labels. The interval is written with
+square brackets deliberately: `nowMs` exactly equal to `windowStart` or
+`windowEnd` counts as inside it, so the grid's opening and closing instants
+both carry a marker. This is a deliberate difference from `layoutDayEvents`,
+which drops an event clamped down to a single instant at either edge — a
+marker has no duration to clamp in the first place, so there is no
+touch-versus-overlap question to ask of it; the instant it names is on the
+grid or it isn't, and 08:00/19:00 genuinely are. `now` or
+`grid.dayStartsAt` failing to parse is treated as off the grid, not as a
+marker at an unreadable position: `nowMs`, `windowStart`, and `windowEnd`
+are all checked for finiteness before the range comparison runs, because
+`Date.parse` returns `NaN` for input it cannot read and every comparison
+against `NaN` — the range check included — evaluates to `false`.
 
 The `null` case is the reason this function exists. The source design
 hardcodes its now-marker at 12:30 in both markup and stylesheet, so it draws
 a "now" line on every day a reader opens, including a week that hasn't
-happened yet. Three of the five test cases exist purely to pin the null
-path: a day other than the one `grid` represents, an hour before the grid
-opens, and an hour after it closes.
+happened yet. Five of the nine test cases exist purely to pin the null path:
+a day other than the one `grid` represents, an hour before the grid opens,
+an hour after it closes, and `now` or `grid.dayStartsAt` failing to parse.
+Two more pin the opposite — that the grid's exact opening and closing
+instants still carry a marker rather than falling into that same null path.
 
 **Why it is this way:** Because `windowStart`/`windowEnd` fold the viewed
 day and the hour range into one number pair, there is no independent "is
@@ -262,5 +293,25 @@ independent of both — disabling it alone breaks only the
 after-the-grid-closes case. The padding is independently pinned too:
 removing `padStart` turns `'09:05'` into `'9:5'`, failing only that one
 assertion.
+
+The finiteness guard is provable the same way: removing it and rerunning
+the two malformed-input cases reproduces the exact failure it exists to
+prevent — `deriveNowLine('not-a-date', WINDOW)` returns `{ topPx: NaN,
+timeLabel: 'NaN:NaN' }` instead of `null`, and a window whose
+`dayStartsAt` can't parse returns `{ topPx: NaN, timeLabel: '12:30' }` —
+`2 failed | 23 passed` across the file, isolated to those two cases. This
+matters beyond correctness-in-principle: the planner screen builds
+`grid.dayStartsAt` from a `?date=` URL query parameter, so an unparseable
+window is reachable from a crafted link, not just a theoretical input.
+Restoring the guard returns both to `null`.
+
+The inclusive boundary is provable independently of the null-path checks
+above it, not merely consistent with them: changing the range check from
+`<`/`>` to `<=`/`>=` fails only the two instant tests —
+`deriveNowLine` at exactly `windowStart` and exactly `windowEnd` both flip
+from a marker (`{ topPx: 0, timeLabel: '08:00' }` and `{ topPx: 880,
+timeLabel: '19:00' }`) to `null` — while the other seven cases in the
+`describe` block stay green (`2 failed | 23 passed` across the file).
+Restoring `<`/`>` returns to `25/25`.
 
 **Wiki page this feeds:** Architecture-Overview.md

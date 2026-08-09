@@ -42,6 +42,14 @@ type Span = { id: string; start: number; end: number }
  * only touches the window's edge, which is not the same thing as a
  * genuinely zero-length event scheduled inside it.
  *
+ * An event whose `startsAt` or `endsAt` cannot be parsed is dropped the same
+ * way one entirely outside the window is, never rendered at `NaN`.
+ * `Date.parse` returns `NaN` for input it cannot read, and every ordering
+ * comparison against `NaN` — including the `end < start` drop check below —
+ * evaluates to `false`, so a malformed row would otherwise slide past that
+ * check and reach the caller with `NaN` geometry instead of being treated as
+ * no overlap. It has to be caught by testing for finiteness explicitly.
+ *
  * Height has a floor of `gapPx`: any event whose duration would render
  * shorter than twice the gap — under fifteen minutes on a grid running
  * eighty pixels per hour with a ten-pixel gap, and scaling with whatever
@@ -64,6 +72,9 @@ export function layoutDayEvents(
   for (const event of events) {
     const rawStart = Date.parse(event.startsAt)
     const rawEnd = Date.parse(event.endsAt)
+    // NaN compares false against everything, so a malformed date has to be
+    // caught here explicitly — the drop check below would never fire for it.
+    if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) continue
     const start = Math.max(rawStart, windowStart)
     const end = Math.min(rawEnd, windowEnd)
     // `end < start` means no overlap at all. Clamping can also collapse a
@@ -127,6 +138,21 @@ export function layoutDayEvents(
  * every day a reader navigates to, including next Tuesday. Both fields are
  * read through `getUTC*` accessors — a marker positioned from local time
  * would sit at a different height depending on where the page rendered.
+ *
+ * The grid's opening and closing instants both carry a marker: `nowMs`
+ * exactly equal to `windowStart` or `windowEnd` is inside the range, not
+ * outside it. This is deliberately different from `layoutDayEvents`, which
+ * drops an event clamped down to a single instant at either edge — a marker
+ * has no duration to clamp in the first place, so there is no "touch versus
+ * overlap" distinction to make; the instant it names is on the grid or it
+ * isn't, and 08:00/19:00 genuinely are.
+ *
+ * `now` or `grid.dayStartsAt` failing to parse must not draw a marker
+ * either. `Date.parse` returns `NaN` for input it cannot read, and every
+ * comparison against `NaN` — including the range check below — evaluates to
+ * `false`, so a guard written only as the range check would silently let
+ * unparseable input through and place a marker at `NaN`px next to a
+ * `NaN:NaN` label. Both timestamps are checked for finiteness first.
  */
 export function deriveNowLine(
   now: string,
@@ -136,6 +162,9 @@ export function deriveNowLine(
   const nowMs = Date.parse(now)
   const windowStart = dayMs + grid.startHour * HOUR_MS
   const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
+  if (!Number.isFinite(nowMs) || !Number.isFinite(windowStart) || !Number.isFinite(windowEnd)) {
+    return null
+  }
   if (nowMs < windowStart || nowMs > windowEnd) return null
 
   const current = new Date(now)
