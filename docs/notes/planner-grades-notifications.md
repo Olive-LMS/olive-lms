@@ -170,42 +170,74 @@ both "numbers weeks from the term start" and "orders weeks by number,
 whatever order the items arrive in" — `.sort()` compares weeks as strings,
 so week 11 sorts before week 3.
 
-Mutation testing first surfaced a gap here rather than closing one: every
-PSY101 week in the fixtures holds exactly one graded item, so nothing in the
-fixture-backed tests could tell a points-ratio week percentage apart from an
-arithmetic mean of the week's item percentages — the two formulas agree
-whenever a week has one item, and no PSY101 week has more than one. A test
-built by hand rather than added to the fixtures — `groupItemsIntoWeeks` takes
-plain arrays, and a multi-item PSY101 week added to `assessment.ts` would
-change what every other gradebook test sees for the sake of one assertion
-here — pins it now: a 10-point item scored 9 and a 100-point item scored 20
-in the same week give 29/110 ≈ 26.36% points-based against 55% as a mean of
-the two item percentages, far enough apart that no rounding question arises.
-Confirmed by mutation: replacing the points-ratio percent with
-`graded.reduce((sum, i) => sum + i.percent!, 0) / graded.length` passed all
-thirteen fixture-backed tests and failed only the new one, `29/110 to be
-close to 55`; restoring the ratio returns the suite to fourteen green. A
-wrong denominator (item count instead of points possible) was already
-caught before this addition — "scores a week from the points of its graded
-items" and "fails a week that falls under the scheme's passing floor" both
-fail against that mutation — so the fixture-backed tests were never blind to
-every aggregation bug, only to this one specific, plausible alternative.
+Mutation testing surfaced three gaps that all trace back to the same shape:
+every PSY101 week in the fixtures holds exactly one graded item, so nothing
+built only from the fixtures could tell a recomputed-from-aggregate answer
+apart from a per-item shortcut that happens to agree whenever a week has
+one item — no PSY101 week has more than one. All three are pinned now by
+tests built by hand rather than added to the fixtures: `groupItemsIntoWeeks`
+takes plain arrays, and a multi-item PSY101 week added to `assessment.ts`
+would change what every other gradebook test sees for the sake of one
+assertion here.
 
-The same audit named two related gaps this pass did not close. A week's
-`isPassing` computed as an AND across its items' own `isPassing` flags,
-instead of recomputed from the week's aggregate percent, passes all
-fourteen tests including the new one — because the new test asserts only
-`percent`, and every week the suite checks `isPassing` on still has one
-graded item, where an AND-of-items and a recomputed-from-aggregate answer
-coincide. Separately, no test anywhere asserts `isPassing` on a graded,
-passing item — hardcoding it to `false` for every graded item, leaving the
-`null`-for-ungraded path alone, passes the full suite too. Unlike the week
-percentage gap above, item-level `percent` and `rangeLabel` are not at risk
-from the same one-item-per-week shape: both are computed inside the per-item
-loop, before items are grouped into weeks at all, so they cannot depend on
-how many other items share a week — confirmed earlier in the same round,
-where dropping the item percent formula's `* 100` failed only the item-level
-test and left every week-level test green.
+The first is the week's `percent`: a points-weighted ratio and a plain mean
+of item percentages agree on any single-item week. "Sums points across a
+week's items rather than averaging their percentages" gives a 10-point item
+scored 9 and a 100-point item scored 20 in the same week — 29/110 ≈ 26.36%
+points-based against 55% as a mean of the two item percentages, far enough
+apart that no rounding question arises. Confirmed by mutation: replacing the
+points-ratio percent with `graded.reduce((sum, i) => sum + i.percent!, 0) /
+graded.length` leaves 14 of the file's 15 tests green and fails only this
+one, `29/110 to be close to 55`; restoring the ratio returns the suite to
+15/15. A wrong denominator (item count instead of points possible) was
+already being caught before this test existed, and still is, only more
+broadly now: it fails three tests instead of two — "scores a week from the
+points of its graded items" and "fails a week that falls under the scheme's
+passing floor" as before, plus the new "sums points…" test itself, since
+dividing 29 earned points by an item count of 2 (`1450`) is just as wrong an
+answer as dividing them by 1 was for the single-item weeks. So the suite was
+never blind to every aggregation bug, only to the specific
+mean-of-percentages alternative.
+
+The second and third both concern `isPassing` rather than `percent`. The
+second needed a week where two items *disagree* about passing, which no
+single-item week and no fixture week can produce: "passes a week from its
+aggregate percent even when one of its items does not pass on its own" gives
+a 100-point item scored 100 and a 100-point item scored 55 against this
+scheme's 60 floor. The aggregate is 155/200 = 77.5%, which passes; the
+55-point item does not pass on its own. Confirmed by mutation: computing the
+week's `isPassing` as `weekItems.every((i) => i.isPassing !== false)`
+instead of recomputing it from the week's own percent leaves 14 of 15 tests
+green and fails only this one (`expected false to be true`) — every other
+week the suite checks has items that agree, where an AND-of-items and a
+recomputed-from-aggregate answer coincide. The same test's second assertion,
+on the 55-point item's own `isPassing`, is not itself the third gap but
+confirms in passing that a failing item's flag is independently correct.
+
+The third gap is that no test had ever asserted `isPassing` on a graded,
+*passing* item — "scores a week from the points of its graded items" now
+does, on `week3`'s single item, alongside a comment explaining why a
+hardcoded `true` wouldn't be enough to satisfy that assertion on its own.
+Confirmed by mutation: hardcoding an item's `isPassing` to `true`
+unconditionally fails two tests, neither of which is the new assertion
+itself (`true` is what a correct implementation gives there too) — the
+pre-existing "leaves an ungraded item pending rather than scoring it zero"
+(`expected true to be null`) and the 55-point item's own `isPassing` in the
+aggregate-vs-AND test above (`expected true to be false`).
+
+Item-level `percent` and `rangeLabel` were checked and are not at risk from
+the same one-item-per-week shape: both are computed inside the per-item
+loop, before items are grouped into weeks at all, so neither can depend on
+how many other items share a week — a week's own `percent` and `isPassing`
+are recomputed from raw points, never read off an item's `percent` field.
+Confirmed by mutation: dropping the item percent formula's `* 100` fails the
+item-level percent test directly (`0.95` instead of `95`), and now fails a
+second test too — "scores a week from the points of its graded items" — but
+not on the week's own `percent` or `isPassing`, which both stay correct at
+`95` and `true`; it fails on that test's item-level `isPassing` assertion
+specifically, because `0.95` no longer crosses the scheme's `60` floor. That
+second failure is a consequence of pinning item-level `isPassing` in the same
+test, not evidence that the week aggregate leaked the bug.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
