@@ -1,0 +1,77 @@
+'use client'
+
+import * as React from 'react'
+import { DayFlag, DayPicker, SelectionState, UI, type DayProps } from 'react-day-picker'
+
+/**
+ * Modifier keys react-day-picker resolves and styles on its own — never a
+ * caller's own modifier name. `CalendarDay` below turns every *other*
+ * truthy modifier into a `data-<name>` attribute, so this set is what keeps
+ * a caller's `hasEvent` from colliding with, say, `data-today`, which
+ * DayPicker already writes onto the same cell through its own dedicated
+ * prop.
+ */
+const INTERNAL_MODIFIER_KEYS: ReadonlySet<string> = new Set<string>([
+  DayFlag.disabled,
+  DayFlag.hidden,
+  DayFlag.outside,
+  DayFlag.focused,
+  DayFlag.today,
+  SelectionState.selected,
+  SelectionState.range_start,
+  SelectionState.range_middle,
+  SelectionState.range_end,
+])
+
+/** `hasEvent` -> `has-event`. */
+function toKebabCase(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+}
+
+/**
+ * react-day-picker (10.x) never renders a caller's custom `modifiers` into
+ * the DOM by itself — it only folds them into the day cell's class list.
+ * Nothing here can select "the days matching `hasEvent`" without reaching
+ * into that class-name API. This swaps in a `data-<modifier>` attribute for
+ * every non-internal modifier that's true on a given day instead, matching
+ * the `data-slot` convention every other primitive in this directory
+ * already exposes, so a caller can dot a day with a plain CSS selector —
+ * `[data-has-event="true"]` — the same way it would style any other slot.
+ */
+function CalendarDay({ day: _day, modifiers, ...props }: DayProps) {
+  const dotAttributes: Record<string, true> = {}
+  for (const [name, active] of Object.entries(modifiers)) {
+    if (active && !INTERNAL_MODIFIER_KEYS.has(name)) {
+      dotAttributes[`data-${toKebabCase(name)}`] = true
+    }
+  }
+  return <td {...props} {...dotAttributes} />
+}
+CalendarDay.displayName = 'CalendarDay'
+
+/** A month calendar, themed to Olive's tokens rather than DayPicker's own defaults. */
+export function Calendar({
+  classNames,
+  components,
+  showOutsideDays = true,
+  weekStartsOn = 1,
+  ...props
+}: React.ComponentProps<typeof DayPicker>) {
+  return (
+    <DayPicker
+      data-slot="calendar"
+      showOutsideDays={showOutsideDays}
+      weekStartsOn={weekStartsOn}
+      classNames={{
+        [UI.Weekday]: 'text-muted-foreground-subtle text-[10px] font-bold',
+        [UI.Day]: 'text-xs rounded-xs',
+        [DayFlag.outside]: 'text-muted-foreground-subtle',
+        [DayFlag.today]: 'bg-pill-blue text-pill-blue-foreground',
+        ...classNames,
+      }}
+      components={{ Day: CalendarDay, ...components }}
+      {...props}
+    />
+  )
+}
+Calendar.displayName = 'Calendar'
