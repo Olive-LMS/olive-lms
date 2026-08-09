@@ -42,6 +42,22 @@ describe('PlannerEventCard', () => {
     expect(screen.getByRole('link')).toHaveStyle({ left: '50%', width: '50%' })
   })
 
+  // The two tests above both put columnCount at exactly column + 1, so
+  // width (100 / columnCount) always lands on the same number as
+  // left (column / columnCount * 100) already did. That degeneracy
+  // cannot tell the real formula apart from `width: 100 - left` (reusing
+  // the left percentage instead of computing width on its own), or from a
+  // `column === 0` ternary that hardcodes both values and never reads
+  // columnCount at all. An interior column — not first, not last — with
+  // its own columnCount is the smallest fixture where those wrong answers
+  // stop lining up with the right one: column 2 of 4 gives left 50% from
+  // one computation and width 25% from the other, genuinely different
+  // numbers neither wrong formula produces.
+  it('computes left and width independently for an interior column', () => {
+    render(<PlannerEventCard event={event({ column: 2, columnCount: 4 })} />)
+    expect(screen.getByRole('link')).toHaveStyle({ left: '50%', width: '25%' })
+  })
+
   it.each([
     ['lecture', 'Lecture'],
     ['lab', 'Lab'],
