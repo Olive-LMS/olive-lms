@@ -1,8 +1,7 @@
-import { courses, enrollments, terms } from '@/fixtures/catalog'
-import { lessons, units } from '@/fixtures/content'
+import { courses, terms } from '@/fixtures/catalog'
 import { lessonProgress } from '@/fixtures/progress'
 import { deriveCourseProgress } from '@/server/derive/course-progress'
-import { deriveUnitStates } from '@/server/derive/unit-state'
+import { enrolledCourseIds as getEnrolledCourseIds, unitStatesFor } from './enrollment'
 import type { UnitState } from '@/server/derive/unit-state'
 import { courseHref } from '@/lib/routes'
 
@@ -30,20 +29,14 @@ export type CourseListView = { termName: string; courses: CourseListCourse[] }
  * replacement happen without changing whatever calls this.
  */
 export async function getCourseList(userId: string, now: string): Promise<CourseListView> {
-  const enrolledCourseIds = new Set(enrollments.filter((e) => e.userId === userId).map((e) => e.courseId))
+  const enrolledCourseIds = getEnrolledCourseIds(userId)
   const myProgress = lessonProgress.filter((p) => p.userId === userId)
 
   // `courses` is already in catalog order, and `.filter` preserves it.
   const enrolledCourses = courses.filter((c) => enrolledCourseIds.has(c.id))
 
   const courseViews: CourseListCourse[] = enrolledCourses.map((course) => {
-    const courseUnits = units
-      .filter((u) => u.courseId === course.id)
-      .slice()
-      .sort((a, b) => a.ordinal - b.ordinal)
-    const unitIds = new Set(courseUnits.map((u) => u.id))
-    const courseLessons = lessons.filter((l) => unitIds.has(l.unitId))
-    const states = deriveUnitStates(courseUnits, courseLessons, myProgress, now)
+    const { units: courseUnits, lessons: courseLessons, states } = unitStatesFor(course.id, userId, now)
 
     return {
       id: course.id,
