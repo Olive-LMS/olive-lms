@@ -464,6 +464,54 @@ describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s them
   })
 })
 
+/**
+ * `NotificationRow`'s unread state carries a ring (`ring-primary/<alpha>`,
+ * `ring-inset`) as its only colour-bearing indicator — WCAG 1.4.11 requires
+ * 3:1 for the visual information that identifies a control's state, the same
+ * requirement the seek rail's own filled portion and thumb clear above. At
+ * the source design's own 40% the ring failed that floor in both themes
+ * (1.72:1 light, 2.50:1 dark, both against `--card`, the surface an inset
+ * ring reveals on both sides of its own 1px line). Rather than accept the
+ * shortfall the way the seek rail's own track does below, the alpha was
+ * raised until this check passed, not picked and asserted: 75 is the lowest
+ * whole percent that clears 3:1 in both themes, at 3.01:1 light and 5.54:1
+ * dark. `paintedAlpha` reads the literal class out of `notification-row.tsx`'s
+ * own source, the same way each `COMPOSITE_PAIRS` entry below binds itself
+ * to whatever a component actually paints, so lowering the alpha back down
+ * fails this suite instead of leaving it quietly wrong.
+ *
+ * `compositeRatio` is built for a *text* foreground sitting on a composited
+ * surface; a translucent boundary measured against the very backdrop it
+ * sits on is the same arithmetic once the foreground and the backdrop are
+ * the same token, so this reuses it rather than duplicating it: passing
+ * `--card` as both computes "the ring's own composited colour, contrasted
+ * against the plain `--card` immediately either side of it."
+ *
+ * The wash (`bg-primary/6`, painted as a separate overlay `span` — see
+ * `notification-row.tsx`'s own comment on why it cannot be a second,
+ * `bg-card`-conflicting utility on the row itself) stays unaudited here, the
+ * same way the seek rail's own track stays unaudited above: at 6% it
+ * measures 1.08:1 light / 1.12:1 dark against `--card`, nowhere near 3:1.
+ * It is left that way on purpose, not fixed or silently ignored — it is not
+ * this state's sole indicator, the ring above already clears 3:1 on its
+ * own, and `notification-row.test.tsx`'s own accessible-name test covers
+ * the fact for anyone the paint doesn't reach at all. This is a decision on
+ * record, the same standing the seek rail's own track figure has.
+ */
+describe.each(THEMES)('WCAG contrast — notification row unread ring — %s theme', (theme) => {
+  it('the unread ring clears 3:1 against the card surface it is inset into', () => {
+    const alpha = paintedAlpha(
+      'src/components/olive/notifications/notification-row.tsx',
+      'ring-primary',
+    )
+    const measured = compositeRatio(theme, '--card', '--primary', alpha, '--card')
+    expect(
+      measured,
+      `ring-primary at ${alpha * 100}% on --card is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe.each(THEMES)('WCAG contrast — composited surfaces — %s theme', (theme) => {
   it.each(COMPOSITE_PAIRS)(
     '$name clears AA for normal text (4.5:1)',

@@ -4,8 +4,13 @@ import { NotificationRow } from './notification-row'
 import type { NotificationView } from '@/server/queries/notifications'
 
 const row = (over: Partial<NotificationView> = {}): NotificationView => ({
-  id: 'n1', kind: 'due', body: 'Assignment due in 2 hours', href: '/courses/crs_soc101',
-  timeLabel: 'Just now', isUnread: true, ...over,
+  id: 'n1',
+  kind: 'due',
+  body: 'Assignment due in 2 hours',
+  href: '/courses/crs_soc101',
+  timeLabel: 'Just now',
+  isUnread: true,
+  ...over,
 })
 
 describe('NotificationRow', () => {
@@ -28,8 +33,24 @@ describe('NotificationRow', () => {
   })
 
   it('hides the kind icon from assistive technology, since the body says it', () => {
-    const { container } = render(<NotificationRow row={row()} />)
-    expect(container.querySelector('[aria-hidden="true"] svg')).not.toBeNull()
+    // Scoped to the link's first child, not any `[aria-hidden="true"] svg`
+    // anywhere in the row: that broader selector is satisfied by *any*
+    // hidden icon, kind circle or not, and stays green even if aria-hidden
+    // moves onto the trailing chevron instead of the kind icon it names.
+    render(<NotificationRow row={row()} />)
+    const kindIcon = screen.getByRole('link').firstElementChild
+    expect(kindIcon).toHaveAttribute('aria-hidden', 'true')
+    expect(kindIcon?.querySelector('svg')).not.toBeNull()
+  })
+
+  it('stays opaque on its own card surface even when unread', () => {
+    // cn() is twMerge(clsx(...)): bg-card and a second background-colour
+    // utility land in the same tailwind-merge conflict group, and the later
+    // class silently wins. An unread row once lost bg-card entirely this
+    // way and fell back to whatever surface sat behind it on the page.
+    render(<NotificationRow row={row({ isUnread: true })} />)
+    const classes = screen.getByRole('link').className.split(' ')
+    expect(classes).toContain('bg-card')
   })
 
   it.each([
