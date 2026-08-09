@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/fixtures/assessment'
 import { terms } from '@/fixtures/catalog'
+import type { Grade, GradeCategory, GradeItem } from '@/fixtures/types'
 import { groupItemsIntoWeeks, passingFloor } from './grade-weeks'
 
 const scheme = gradingSchemes[0]!
@@ -77,6 +78,43 @@ describe('groupItemsIntoWeeks', () => {
     const week3 = psyWeeks().find((w) => w.weekNumber === 3)!
     expect(week3.percent).toBe(95)
     expect(week3.isPassing).toBe(true)
+  })
+
+  it('sums points across a week’s items rather than averaging their percentages', () => {
+    // Built by hand, not from the fixtures: no PSY101 week holds more than one
+    // graded item, so a points-weighted ratio and a plain mean of item
+    // percentages agree on every week the fixture-backed tests above exercise
+    // — a mean-of-percentages implementation would pass all of them
+    // undetected. A 10-point item scored 9 (90%) and a 100-point item scored
+    // 20 (20%) in the same week pull the two answers far enough apart that no
+    // rounding question arises: 29/110 ≈ 26.36% points-based versus 55% as a
+    // mean of the two item percentages.
+    const category: GradeCategory = { id: 'gcat_x', courseId: 'crs_x', name: 'X', weight: 100 }
+    const items: GradeItem[] = [
+      {
+        id: 'gitm_x_1',
+        courseId: 'crs_x',
+        categoryId: 'gcat_x',
+        name: 'Small',
+        pointsPossible: 10,
+        dueAt: '2026-04-20T23:59:00.000Z',
+      },
+      {
+        id: 'gitm_x_2',
+        courseId: 'crs_x',
+        categoryId: 'gcat_x',
+        name: 'Large',
+        pointsPossible: 100,
+        dueAt: '2026-04-21T23:59:00.000Z',
+      },
+    ]
+    const itemGrades: Grade[] = [
+      { id: 'grd_x_1', userId: 'usr_x', gradeItemId: 'gitm_x_1', points: 9, feedback: '', gradedAt: '2026-04-22T00:00:00.000Z' },
+      { id: 'grd_x_2', userId: 'usr_x', gradeItemId: 'gitm_x_2', points: 20, feedback: '', gradedAt: '2026-04-22T00:00:00.000Z' },
+    ]
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const week = weeks.find((w) => w.weekNumber === 3)!
+    expect(week.percent).toBeCloseTo((29 * 100) / 110)
   })
 
   it('fails a week that falls under the scheme’s passing floor', () => {
