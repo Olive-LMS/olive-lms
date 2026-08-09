@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calendarEvents } from '@/fixtures/activity'
 import type { CalendarEvent } from '@/fixtures/types'
-import { layoutDayEvents, type DayWindow } from './day-layout'
+import { deriveNowLine, layoutDayEvents, type DayWindow } from './day-layout'
 
 const WINDOW: DayWindow = {
   dayStartsAt: '2026-05-20T00:00:00.000Z',
@@ -171,5 +171,30 @@ describe('layoutDayEvents', () => {
     expect(byId(laid, 'cal_psy101_6_2').columnCount).toBe(2)
     // The 09:00 lecture is alone in its group and keeps the full width.
     expect(byId(laid, 'cal_psy101_6_1').columnCount).toBe(1)
+  })
+})
+
+describe('deriveNowLine', () => {
+  it('places the marker at the current time within the day being viewed', () => {
+    const line = deriveNowLine('2026-05-20T12:30:00.000Z', WINDOW)
+    // 12:30 is four and a half hours into an 08:00 grid.
+    expect(line).toEqual({ topPx: 360, timeLabel: '12:30' })
+  })
+
+  it('has no marker on a day that is not today', () => {
+    const tomorrow = { ...WINDOW, dayStartsAt: '2026-05-21T00:00:00.000Z' }
+    expect(deriveNowLine('2026-05-20T12:30:00.000Z', tomorrow)).toBeNull()
+  })
+
+  it('has no marker before the grid opens', () => {
+    expect(deriveNowLine('2026-05-20T06:00:00.000Z', WINDOW)).toBeNull()
+  })
+
+  it('has no marker after the grid closes', () => {
+    expect(deriveNowLine('2026-05-20T20:00:00.000Z', WINDOW)).toBeNull()
+  })
+
+  it('pads the label so the column of times stays aligned', () => {
+    expect(deriveNowLine('2026-05-20T09:05:00.000Z', WINDOW)?.timeLabel).toBe('09:05')
   })
 })
