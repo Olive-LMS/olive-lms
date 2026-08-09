@@ -78,6 +78,9 @@ describe('groupItemsIntoWeeks', () => {
     const week3 = psyWeeks().find((w) => w.weekNumber === 3)!
     expect(week3.percent).toBe(95)
     expect(week3.isPassing).toBe(true)
+    // Not hardcoded true: the ungraded-item case below pins isPassing: null
+    // for the same field, so a constant true wouldn't survive this file.
+    expect(week3.items[0]!.isPassing).toBe(true)
   })
 
   it('sums points across a week’s items rather than averaging their percentages', () => {
@@ -115,6 +118,45 @@ describe('groupItemsIntoWeeks', () => {
     const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.percent).toBeCloseTo((29 * 100) / 110)
+  })
+
+  it('passes a week from its aggregate percent even when one of its items does not pass on its own', () => {
+    // Built by hand: this needs a week whose aggregate crosses the floor while
+    // one of its items doesn't, which no fixture week can produce (every
+    // PSY101 week here has one item, and no fixture week has items that
+    // disagree about passing). Whenever a week's items all agree, an AND of
+    // their own `isPassing` flags gives the same answer as recomputing from
+    // the aggregate — which is why that alternative went unnoticed. A
+    // 100-point item scored 100 and a 100-point item scored 55, against this
+    // scheme's 60 floor: the aggregate is 155/200 = 77.5%, which passes, while
+    // the 55-point item does not pass on its own.
+    const category: GradeCategory = { id: 'gcat_z', courseId: 'crs_z', name: 'Z', weight: 100 }
+    const items: GradeItem[] = [
+      {
+        id: 'gitm_z_1',
+        courseId: 'crs_z',
+        categoryId: 'gcat_z',
+        name: 'Strong',
+        pointsPossible: 100,
+        dueAt: '2026-04-20T23:59:00.000Z',
+      },
+      {
+        id: 'gitm_z_2',
+        courseId: 'crs_z',
+        categoryId: 'gcat_z',
+        name: 'Weak',
+        pointsPossible: 100,
+        dueAt: '2026-04-21T23:59:00.000Z',
+      },
+    ]
+    const itemGrades: Grade[] = [
+      { id: 'grd_z_1', userId: 'usr_z', gradeItemId: 'gitm_z_1', points: 100, feedback: '', gradedAt: '2026-04-22T00:00:00.000Z' },
+      { id: 'grd_z_2', userId: 'usr_z', gradeItemId: 'gitm_z_2', points: 55, feedback: '', gradedAt: '2026-04-22T00:00:00.000Z' },
+    ]
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const week = weeks.find((w) => w.weekNumber === 3)!
+    expect(week.isPassing).toBe(true)
+    expect(week.items.find((i) => i.id === 'gitm_z_2')!.isPassing).toBe(false)
   })
 
   it('fails a week that falls under the scheme’s passing floor', () => {
