@@ -207,7 +207,11 @@ const SURFACES = ['--background', '--card', '--muted'] as const
  * is a coincidence of that one component, not a property of the token.
  * Primary-coloured text uses --primary-strong.
  */
-const SURFACE_SAFE_TEXT = ['--muted-foreground-subtle', '--primary-strong'] as const
+const SURFACE_SAFE_TEXT = [
+  '--muted-foreground-subtle',
+  '--primary-strong',
+  '--accent-blue-strong',
+] as const
 
 const SURFACE_SAFE_PAIRS = SURFACE_SAFE_TEXT.flatMap((token) =>
   SURFACES.map((surface) => [token, surface] as const),
