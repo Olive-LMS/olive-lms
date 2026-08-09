@@ -37,6 +37,8 @@
   --color-accent-navy: var(--accent-navy);
   --color-accent-yellow: var(--accent-yellow);
   --color-accent-blue: var(--accent-blue);
+  --color-accent-blue-strong: var(--accent-blue-strong);
+  --color-planner-stripe: var(--planner-stripe);
 
   --color-pill-dark: var(--pill-dark);
   --color-pill-dark-foreground: var(--pill-dark-foreground);

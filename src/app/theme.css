@@ -178,6 +178,24 @@
   --secondary-hover: #6FC9A0;
   --destructive-hover: #B71C1C;
 
+  /* Blue as *text* — the planner's hour gutter. --accent-blue (#3E7BFA) is
+     the design's own value and is under AA against every app surface, so it
+     stays a fill. This is the same relationship --primary and
+     --primary-strong already have. */
+  --accent-blue-strong: #0050A3;
+
+  /* The day grid's diagonal hatching, painted across a span of grid cells to
+     mark them (past hours, hours outside the day's schedule) — a decorative
+     texture on the grid's own surface, not text and not a control boundary.
+     WCAG 1.4.11's 3:1 non-text floor does not apply to it any more than it
+     applies to --border, for the same reason: it separates or marks a
+     region of a surface but carries no meaning that depends on this
+     particular value being the one that identifies it — the cells it
+     covers are already distinguishable by their position and by the events
+     (or absence of events) painted on them. A literal rgba in the design,
+     which would stay pale-grey over a dark canvas and vanish. */
+  --planner-stripe: rgba(214, 222, 231, 0.20);
+
   /* ---- Chart series ---- */
   --chart-1: #51B688;
   --chart-2: #3E7BFA;
@@ -289,4 +307,7 @@
      alpha. Only the drop is restated: the hairline is var(--border), which
      this block has already redefined above. */
   --shadow-strip: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
+
+  --accent-blue-strong: #5B9BFF;  /* 6.81 bg / 6.28 card / 5.88 muted */
+  --planner-stripe: rgba(255, 255, 255, 0.06);
 }
