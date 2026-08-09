@@ -56,6 +56,11 @@ export const grades: readonly Grade[] = [
 
   { id: 'grd_mat201_homework_1', userId: CURRENT_USER_ID, gradeItemId: 'gitm_mat201_homework_1', points: 42, feedback: 'Two sign errors in the span proofs.', gradedAt: '2026-04-21T09:00:00.000Z' },
   { id: 'grd_mat201_midterm_1', userId: CURRENT_USER_ID, gradeItemId: 'gitm_mat201_midterm_1', points: 86, feedback: 'Solid work; review LU decomposition before the final.', gradedAt: '2026-05-12T09:00:00.000Z' },
+
+  // Carl's single mark, on an item Donna also sat. Deliberately a different
+  // score on a different subset: a query that leaked her rows into his
+  // gradebook would show five items and a B+.
+  { id: 'grd_carl_psy101_quiz_1', userId: 'usr_carl', gradeItemId: 'gitm_psy101_quiz_1', points: 14, feedback: 'Review the section on operational definitions.', gradedAt: '2026-04-28T09:00:00.000Z' },
 ]
 
 export const gradingSchemes: readonly GradingScheme[] = [
