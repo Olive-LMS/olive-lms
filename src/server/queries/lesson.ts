@@ -1,6 +1,6 @@
 import { courses } from '@/fixtures/catalog'
 import { lessons, transcriptCues, units } from '@/fixtures/content'
-import { lessonProgress, notes } from '@/fixtures/progress'
+import { notes } from '@/fixtures/progress'
 import type { LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
 import { isEnrolled, unitStatesFor } from './enrollment'
@@ -76,14 +76,12 @@ export async function getLesson(
   const lesson = lessons.find((l) => l.id === lessonId)
   if (!lesson || lesson.unitId !== unit.id) return null
 
-  const myProgress = lessonProgress.filter((p) => p.userId === userId)
-
   // A syntactically valid route through a locked unit is still not one the
   // learner is allowed to see: `unit`, `lesson`, and `course` above only
   // prove the three ids agree with each other, not that release has actually
   // opened this unit yet. The same `now` that gates the journey stepper gates
   // the lesson screen behind it.
-  const { states } = unitStatesFor(course.id, userId, now)
+  const { states, progress: myProgress } = unitStatesFor(course.id, userId, now)
   if (states[unit.id] === 'locked') return null
 
   const unitLessons = lessons

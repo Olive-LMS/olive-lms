@@ -1,5 +1,47 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
+import type { Unit } from '@/fixtures/types'
+
+// A course that exists only for this file, authored deliberately out of
+// ordinal order (C, A, B) — proving `unitStatesFor` sorts requires source
+// data that isn't already sorted, and every real course in
+// `src/fixtures/content.ts` already lists its units ordinal-ascending, so no
+// call against real fixture data could ever tell a sorted result from an
+// unsorted one. Reordering the fixture file itself was rejected: real tests
+// (`course-list.test.ts`'s per-course unit-state assertions among them) key
+// off the current authored order, so touching it has a blast radius well
+// past this one question. Mocking `@/fixtures/content` — merging these three
+// units in alongside the real ones via `importOriginal` — proves the sort in
+// isolation without moving a single line in the fixture file itself.
+const OUT_OF_ORDER_UNITS = vi.hoisted((): Unit[] => [
+  {
+    id: 'unit_sortprobe_c',
+    courseId: 'crs_sortprobe',
+    ordinal: 3,
+    title: 'C',
+    release: { kind: 'immediate' },
+  },
+  {
+    id: 'unit_sortprobe_a',
+    courseId: 'crs_sortprobe',
+    ordinal: 1,
+    title: 'A',
+    release: { kind: 'immediate' },
+  },
+  {
+    id: 'unit_sortprobe_b',
+    courseId: 'crs_sortprobe',
+    ordinal: 2,
+    title: 'B',
+    release: { kind: 'immediate' },
+  },
+])
+
+vi.mock('@/fixtures/content', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/content')>()
+  return { ...actual, units: [...actual.units, ...OUT_OF_ORDER_UNITS] }
+})
+
 import { enrolledCourseIds, isEnrolled, unitStatesFor } from './enrollment'
 
 describe('enrolledCourseIds', () => {
@@ -22,7 +64,9 @@ describe('isEnrolled', () => {
 describe('unitStatesFor', () => {
   it('orders units by ordinal and resolves a state for each', () => {
     const { units, states } = unitStatesFor('crs_psy101', 'usr_donna', REFERENCE_NOW)
-    expect(units.map((u) => u.ordinal)).toEqual([...units.map((u) => u.ordinal)].sort((a, b) => a - b))
+    expect(units.map((u) => u.ordinal)).toEqual(
+      [...units.map((u) => u.ordinal)].sort((a, b) => a - b),
+    )
     for (const unit of units) expect(states[unit.id], unit.id).toBeDefined()
   })
 
@@ -34,5 +78,20 @@ describe('unitStatesFor', () => {
 
   it('returns nothing for a course with no units', () => {
     expect(unitStatesFor('crs_nothing', 'usr_donna', REFERENCE_NOW).units).toEqual([])
+  })
+
+  it('sorts units by ordinal even when the source data is not, unlike the case above', () => {
+    // `crs_psy101` above can't prove this: its units are already ordinal-
+    // ascending in `src/fixtures/content.ts`, so a version of `unitStatesFor`
+    // with no sort at all would pass that assertion too. `crs_sortprobe`
+    // exists (mocked in above `@/fixtures/content`) specifically authored out
+    // of order — C, A, B — so only a real sort produces ascending output here.
+    const { units } = unitStatesFor('crs_sortprobe', 'usr_donna', REFERENCE_NOW)
+    expect(units.map((u) => u.id)).toEqual([
+      'unit_sortprobe_a',
+      'unit_sortprobe_b',
+      'unit_sortprobe_c',
+    ])
+    expect(units.map((u) => u.ordinal)).toEqual([1, 2, 3])
   })
 })

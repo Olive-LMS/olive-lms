@@ -1,6 +1,5 @@
 import { courses } from '@/fixtures/catalog'
 import { activityEvents } from '@/fixtures/activity'
-import { lessonProgress } from '@/fixtures/progress'
 import { gradeCategories, gradeItems, gradingSchemes, grades } from '@/fixtures/assessment'
 import { users } from '@/fixtures/users'
 import type { ActivityEvent, Lesson, LessonProgress, User } from '@/fixtures/types'
@@ -67,10 +66,13 @@ export async function getCourseDetail(
   const course = courses.find((c) => c.id === courseId)
   if (!course) return null
 
-  const myProgress = lessonProgress.filter((p) => p.userId === userId)
+  const {
+    units: courseUnits,
+    lessons: courseLessons,
+    states,
+    progress: myProgress,
+  } = unitStatesFor(course.id, userId, now)
   const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
-
-  const { units: courseUnits, lessons: courseLessons, states } = unitStatesFor(course.id, userId, now)
 
   // `detail` drives the inline card the design inserts beneath the unit the
   // learner is currently working through, so it is non-null only for the
@@ -108,7 +110,9 @@ export async function getCourseDetail(
   )
   // `computeCourseGrade` returns an unrounded percent by design — callers
   // round for display, so that happens here rather than inside it.
-  const grade = gradeResult ? { percent: Math.round(gradeResult.percent), letter: gradeResult.letter } : null
+  const grade = gradeResult
+    ? { percent: Math.round(gradeResult.percent), letter: gradeResult.letter }
+    : null
 
   // Team activity is the learner's own teamwork notifications across every
   // course they are enrolled in, not just this one — filtered by userId,

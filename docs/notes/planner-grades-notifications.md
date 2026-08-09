@@ -555,7 +555,7 @@ returns to `26/26`.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
-## Query preamble: one enrollment gate, one course-state resolver, pulled out once six call sites needed them
+## Query preamble: one enrollment gate, one course-state resolver, pulled out once seven call sites needed them
 
 **Audience:** Contributors adding a new learner-scoped, course-scoped query —
 grades, notifications, or the planner among the next ones due — or anyone
@@ -570,88 +570,140 @@ exist.
 **What a reader must understand:** `enrolledCourseIds(userId)` and
 `isEnrolled(userId, courseId)` both read `enrollments` directly — a whole-set
 question and a single-pair question over the same fact, not two different
-facts. `unitStatesFor(courseId, userId, now)` is the three-line preamble
-`deriveUnitStates` always needed: a course's units sorted by ordinal, the
-lessons under them, and the state of every unit, resolved together because an
+facts. `unitStatesFor(courseId, userId, now)` is the preamble
+`deriveUnitStates` always needed, plus one thing more: a course's units
+sorted by ordinal, the lessons under them, every unit's derived state, and
+the learner's own progress rows — the same `lessonProgress` filter every one
+of its three consumers turned out to need anyway, for `deriveCourseProgress`
+at two of them and for `progressByLesson`/`remainingSeconds` at the third.
+Units and states are resolved for the whole course at once because an
 `afterUnit` release rule has to know whether the unit it names is complete,
 and that is itself derived — the same reason `deriveUnitStates` takes a whole
-course rather than one unit. None of the four callers were changed in what
-they compute, only in where the computation lives: `getDashboard` calls
-`enrolledCourseIds` alone, because the dashboard has no per-course unit
-journey to resolve. `getCourseList` calls `enrolledCourseIds` once for the
-whole `Set`, then `unitStatesFor` once per enrolled course inside its
-`.map()`. `getCourseDetail` calls `isEnrolled` once as its single-course
-gate, then `unitStatesFor` once for that one course. `getLesson` calls
-`isEnrolled` the same way as its gate, then `unitStatesFor`, using only its
-`states` field — the `units` and `lessons` it also returns were already
-unused at that call site before the extraction, since `getLesson` looks up
-its one unit and its one lesson by id directly and only needed
+course rather than one unit.
+
+The ordinal sort is unconditional — every caller gets sorted `units` back,
+whether or not it asked for order — and that is deliberate rather than an
+oversight. `deriveUnitStates` reaches every value in `states` through
+`unitById`/`lessonsByUnit`/`progressByLesson`, three `Map`s keyed by id, and
+its `afterUnit` cycle guard opens and fully unwinds within one top-level
+unit's own resolution; no unit's computed state depends on where any unit —
+including itself — sits in the array `unitStatesFor` hands it. So the sort
+buys nothing for `states`, only for the `units` array itself, and only two
+of the three callers read that array's order: `getCourseList` and
+`getCourseDetail` both render it as an ordered stepper. `getLesson` does
+not — it only ever reads `states[unit.id]` by id and never looks at `units`'
+order, or at `units` at all, having already found its one unit by id before
+`unitStatesFor` is called. Sorting unconditionally for a caller that has no
+use for order is not a compromise here; it is free for that caller, which is
+exactly why the function does not bother making it conditional.
+
+That last point corrects a real difference this extraction flattened.
+Before it, `getLesson` built its unit-state input with a plain
+`units.filter((u) => u.courseId === course.id)` and no sort at all, while
+`getCourseList` and `getCourseDetail` both sorted; `unitStatesFor` now sorts
+for all three. The flattening is real, not merely apparent, and it is safe
+for the reason two paragraphs up: `getLesson` discards the array's order
+entirely, so a sort it never asked for costs it nothing.
+
+None of the four callers changed in what they compute otherwise, only in
+where the computation lives. `getDashboard` calls `enrolledCourseIds` alone,
+because the dashboard has no per-course unit journey to resolve — it names
+its local `Set` `enrolledCourseIds`, the same as the imported function, so
+the import is aliased (`enrolledCourseIds as getEnrolledCourseIds`) rather
+than the call site renamed. `getCourseList` calls `enrolledCourseIds` once
+for the whole `Set`, then `unitStatesFor` once per enrolled course inside
+its `.map()`, taking `units`, `lessons`, `states`, and now `progress` from
+each call rather than filtering `lessonProgress` separately beforehand.
+`getCourseDetail` calls `isEnrolled` once as its single-course gate — it
+used to look a course up and check enrollment in the same `.find()`
+predicate; now it checks `isEnrolled` first and looks the course up second,
+which only changes behaviour if a real course could exist with an enrollment
+row pointing at a course id absent from `courses` (`enrollments` is built
+directly from `courses` in `src/fixtures/catalog.ts`, so that cannot occur)
+— then calls `unitStatesFor` once, taking `progress` the same way
+`getCourseList` does instead of computing its own. `getLesson` calls
+`isEnrolled` the same way as its gate, then `unitStatesFor`, taking `states`
+and `progress` and discarding `units`/`lessons` — both were already unused
+at that call site before the extraction too, since `getLesson` looks up its
+one unit and its one lesson by id directly and only needed
 `deriveUnitStates`'s per-unit lock answer.
 
-Each caller kept its own shape rather than being bent to match the others.
-`getDashboard` names its local `Set` `enrolledCourseIds`, the same as the
-imported function, so the import is aliased (`enrolledCourseIds as
-getEnrolledCourseIds`) rather than the call site renamed — the four call
-sites read the same afterward as they did before extraction. `getCourseDetail`
-used to look a course up and check enrollment in the same `.find()`
-predicate; it now checks `isEnrolled` first and looks the course up second,
-which only changes behaviour if a real course could exist with an enrollment
-row pointing at a course id absent from `courses` — `enrollments` is built
-directly from `courses` in `src/fixtures/catalog.ts`, so that situation
-cannot occur.
+Widening `unitStatesFor`'s return to include `progress` closes a duplication
+this task exists to remove that would otherwise have survived it: without
+that field, `getCourseList` and `getCourseDetail` would each still compute
+their own `lessonProgress.filter((p) => p.userId === userId)` locally,
+identical to the filter `unitStatesFor` already runs internally to build
+`states` — the same shape of copy-three-lines problem the rest of this
+extraction closes, sitting two lines from where it was supposedly removed.
+`progress` is exactly `myProgress` as it already existed inside the
+function, handed back rather than thrown away; nothing about what any
+caller computes changed, only which of them own the filter.
 
-**Why it is this way:** Six copies — three of `enrolledCourseIds`'s `Set`
-construction, three of `deriveUnitStates`'s preamble, one of `isEnrolled`'s
-predicate written inline in `getLesson` — is where a repeated few-line
-preamble stops being a coincidence and starts being an enrollment check that
-will eventually be written a seventh way and get it wrong. This was a
-refactor with no behaviour change, so the four existing query suites are the
-proof: `pnpm vitest run` returns `580 passed`, exactly the pre-existing count
-plus the six new tests in `enrollment.test.ts`, with no other test file
-touched.
+**Why it is this way:** Seven copies — the `Set` construction in
+`getDashboard`, `getCourseList`, and `getCourseDetail`; the
+`deriveUnitStates` preamble in `getCourseList`, `getCourseDetail`, and
+`getLesson`; and the inline `enrollments.some((e) => e.userId === userId &&
+e.courseId === course.id)` written by hand in `getLesson` — is where a
+repeated few-line preamble stops being a coincidence and starts being an
+enrollment check that will eventually be written an eighth way and get it
+wrong. This was a refactor with no behaviour change, so the four existing
+query suites are the proof: `pnpm vitest run` returns `581 passed`, the
+pre-existing `574` plus seven new tests in `enrollment.test.ts` — six from
+the original extraction, one added afterward to close the ordinal-sort gap
+described below — with no other test file touched.
 
-Two mutations show what those six new tests do and do not catch on their
+Three mutations show what those seven tests do and do not catch on their
 own, without the four call sites behind them. Confirmed by mutation:
 dropping `unitStatesFor`'s `userId` filter (`lessonProgress` in place of
-`lessonProgress.filter((p) => p.userId === userId)`) and running `pnpm vitest
-run src/server/queries/enrollment.test.ts` gives `1 failed | 5 passed (6)`,
-failing only "resolves states from the named learner's progress, not
-everyone's" — the two calls, one for `usr_donna` and one for `usr_nobody`,
-land on identical output once the filter is gone, and the test compares
-them directly rather than pinning either to a literal. Restoring the filter
-returns `6 passed (6)`. `isEnrolled` dropping its own `userId` clause
-(`enrollments.some((e) => e.courseId === courseId)`) is different:
-`enrollment.test.ts`'s own `isEnrolled` test cannot see it — both of its
-assertions use `usr_donna`, the only learner `enrollments` has any rows for
-at all, so a courseId-only check answers exactly the same as the correct one
-for every input that test supplies. `pnpm vitest run` with that same
-mutation in place gives `2 failed | 578 passed (580)`, catching it two
-levels up instead: `course-detail.test.ts`'s "returns null for a real course
-a learner is not enrolled in" (`usr_anisha` against Donna's `crs_psy101`) and
-`lesson.test.ts`'s "returns null for a learner with no enrollment in the
-course" (`usr_carl` against the same course) both fail, each expecting
-`null` and getting a full view instead. Restoring the clause returns both
-files to green. A second enrolled learner, once fixtures grow one, would let
-`enrollment.test.ts` catch this on its own — today it can only be caught by
-a query that actually calls a second person against a course the fixtures
-only ever enrolled Donna in.
+`lessonProgress.filter((p) => p.userId === userId)`) and running `pnpm
+vitest run` gives `1 failed | 580 passed (581)` — only
+`enrollment.test.ts`'s "resolves states from the named learner's progress,
+not everyone's" fails, even though `progress` now also flows straight into
+three query call sites. It stays isolated to that one test because
+`lessonProgress` in `src/fixtures/progress.ts` holds rows for `usr_donna`
+alone — no other learner has ever completed or started anything in this
+fixture set — so for every call any of the four query suites makes, all of
+which use `usr_donna`, the mutated "everyone's progress" and the correct
+"this learner's progress" are the same array. Only `enrollment.test.ts`'s
+own comparison, which deliberately calls a second, different learner
+(`usr_nobody`) against the same course, can tell them apart. Restoring the
+filter returns `581 passed (581)`.
 
-A third mutation exposes a gap this extraction did not close. `unitStatesFor`
-sorts a course's units by `ordinal` before handing them to `deriveUnitStates`
-and returning them; removing that sort (`units.filter((u) => u.courseId ===
-courseId)` with no `.slice().sort(...)` after it) and running `pnpm vitest
-run src/server/queries/enrollment.test.ts` still gives `6 passed (6)` —
-"orders units by ordinal and resolves a state for each" does not catch it,
-because every course in `src/fixtures/content.ts`, PSY101 included, already
-lists its units in ordinal order in the source array itself. No test
-anywhere in the suite can currently tell a sorted result from an unsorted
-one for that reason, not because the sort is unnecessary: a fixture
-authored out of order, or a real query result arriving in id order once a
-database replaces the fixtures, would still need it. Restoring the sort
-returns the count to `6 passed (6)`; this is reported rather than patched,
-since fixing it means reordering fixture data or hand-building a case
-outside it, either of which is a fixture change well past extracting a
-preamble.
+`isEnrolled` dropping its own `userId` clause (`enrollments.some((e) =>
+e.courseId === courseId)`) is the mirror image. Run against
+`enrollment.test.ts` alone it gives `7 passed (7)` — invisible, because both
+of that test's assertions use `usr_donna`, the only learner `enrollments`
+has any rows for at all, so a courseId-only check answers identically to
+the correct one for every input that test supplies. `pnpm vitest run` with
+the same mutation in place gives `2 failed | 579 passed (581)`, catching it
+two levels up instead: `course-detail.test.ts`'s "returns null for a real
+course a learner is not enrolled in" (`usr_anisha` against Donna's
+`crs_psy101`) and `lesson.test.ts`'s "returns null for a learner with no
+enrollment in the course" (`usr_carl` against the same course) both fail,
+each expecting `null` and getting a full view instead. Restoring the clause
+returns both files to green. A second enrolled learner, once fixtures grow
+one, would let `enrollment.test.ts` catch this on its own — today it can
+only be caught by a query that actually calls a second person against a
+course the fixtures only ever enrolled Donna in.
+
+The third closes a gap an earlier pass through this file reported rather
+than fixed. `crs_psy101`'s units are already ordinal-ascending in
+`src/fixtures/content.ts`, so no assertion built against it — including the
+original "orders units by ordinal and resolves a state for each" — could
+ever tell a sorted `unitStatesFor` result from an unsorted one; reordering
+the fixture file was rejected as the fix, since `course-list.test.ts`'s
+per-course unit-state assertions key off the current authored order and the
+blast radius of moving it is real. `enrollment.test.ts` now also mocks
+`@/fixtures/content` for one synthetic course, `crs_sortprobe`, three units
+authored C, A, B against ordinals 3, 1, 2 and merged alongside the real
+fixture data via `importOriginal` rather than replacing it — proving the
+sort without moving a line in the fixture file itself. Removing
+`unitStatesFor`'s `.slice().sort((a, b) => a.ordinal - b.ordinal)` and
+running `pnpm vitest run src/server/queries/enrollment.test.ts` gives
+`1 failed | 6 passed (7)`, failing only "sorts units by ordinal even when
+the source data is not, unlike the case above" with `expected [
+'unit_sortprobe_c', …(2) ] to deeply equal [ 'unit_sortprobe_a', …(2) ]`.
+Restoring the sort returns `7 passed (7)`.
 
 Step 7's proof that the gate itself is load-bearing, not merely present:
 deleting `if (!isEnrolled(userId, courseId)) return null` from

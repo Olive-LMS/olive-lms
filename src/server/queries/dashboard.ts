@@ -2,7 +2,15 @@ import { courses, terms } from '@/fixtures/catalog'
 import { activityEvents, calendarEvents } from '@/fixtures/activity'
 import { lessons, units } from '@/fixtures/content'
 import { lessonProgress } from '@/fixtures/progress'
-import type { ActivityKind, CalendarEvent, Course, Lesson, LessonKind, LessonProgress, Unit } from '@/fixtures/types'
+import type {
+  ActivityKind,
+  CalendarEvent,
+  Course,
+  Lesson,
+  LessonKind,
+  LessonProgress,
+  Unit,
+} from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
 import { enrolledCourseIds as getEnrolledCourseIds } from './enrollment'
 import { formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from '@/lib/format'
@@ -60,7 +68,8 @@ function currentWeekWindow(now: string): { start: number; end: number } {
   const dayOfWeek = current.getUTCDay() // 0 = Sunday .. 6 = Saturday
   const daysSinceMonday = (dayOfWeek + 6) % 7
   const start =
-    Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate()) - daysSinceMonday * DAY_MS
+    Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate()) -
+    daysSinceMonday * DAY_MS
   return { start, end: start + 7 * DAY_MS }
 }
 
