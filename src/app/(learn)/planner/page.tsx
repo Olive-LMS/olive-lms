@@ -21,12 +21,12 @@ const VIEW_TOGGLE: readonly { label: string; view: 'week' | 'day' }[] = [
 ]
 
 /**
- * The planner screen: `getPlanner` (Task 9) already resolved `searchParams`
- * into a `view`/`date`, filtered the day or week's events to `kind`, and
- * built the calendar's own dot dates from the *unfiltered* set — this page
- * composes those into the day/week grid (Task 16) beside `MiniCalendar`,
- * with `PlannerFilters` and a Day/Week toggle above them, and asserts
- * nothing about the data itself.
+ * The planner screen: `getPlanner` (`src/server/queries/planner.ts`)
+ * already resolved `searchParams` into a `view`/`date`, filtered the day or
+ * week's events to `kind`, and built the calendar's own dot dates from the
+ * *unfiltered* set — this page composes those into `PlannerDayGrid`/
+ * `PlannerWeekGrid` beside `MiniCalendar`, with `PlannerFilters` and a
+ * Day/Week toggle above them, and asserts nothing about the data itself.
  *
  * `activeKind` is not read off `PlannerView` — that type carries the
  * resolved `view` and `dateIso` but never needed to hand its own resolved
