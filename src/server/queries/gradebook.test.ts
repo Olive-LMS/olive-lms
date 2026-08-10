@@ -106,12 +106,105 @@ const COMPLETEPROBE_ENROLLMENTS = vi.hoisted((): Enrollment[] => [
   },
 ])
 
+// Two hundred required lessons, of which one learner has finished 199. That
+// is the one ratio where the rounded percentage and the underlying fact
+// disagree: 199/200 is 99.5, `Math.round` takes it to 100, and a status read
+// off `progressPercent` announces a course the learner has a lesson left in
+// as finished. The hundred-lesson course above cannot show this — every
+// ratio it can produce rounds to the integer it already is.
+const ROUNDPROBE_COURSE = vi.hoisted((): Course => ({
+  id: 'crs_roundprobe',
+  orgId: 'org_olive',
+  termId: 'trm_2026_spring',
+  code: 'RND100',
+  name: 'Rounding Probe',
+  tagline: 'Exists to separate the displayed percentage from the fact',
+}))
+
+const ROUNDPROBE_UNIT = vi.hoisted((): Unit => ({
+  id: 'unit_roundprobe_1',
+  courseId: 'crs_roundprobe',
+  ordinal: 1,
+  title: 'The only unit',
+  release: { kind: 'immediate' },
+}))
+
+const ROUNDPROBE_LESSONS = vi.hoisted((): Lesson[] =>
+  Array.from({ length: 200 }, (_, i) => ({
+    id: `lsn_roundprobe_${i + 1}`,
+    unitId: 'unit_roundprobe_1',
+    ordinal: i + 1,
+    title: `Lesson ${i + 1}`,
+    subtitle: '',
+    kind: 'reading' as const,
+    durationSeconds: 60,
+    required: true,
+  })),
+)
+
+// A course with a unit and a lesson, none of it required. `deriveUnitStates`
+// calls such a unit `done` — vacuously, so that an empty unit cannot deadlock
+// the units released behind it — so a status derived from unit states alone
+// reads this course as finished, beside a ring showing 0%. Nobody has
+// completed anything here; there is nothing to complete.
+const EMPTYPROBE_COURSE = vi.hoisted((): Course => ({
+  id: 'crs_emptyprobe',
+  orgId: 'org_olive',
+  termId: 'trm_2026_spring',
+  code: 'EMP100',
+  name: 'Empty Probe',
+  tagline: 'Exists to pin what a course with no required work reads as',
+}))
+
+const EMPTYPROBE_UNIT = vi.hoisted((): Unit => ({
+  id: 'unit_emptyprobe_1',
+  courseId: 'crs_emptyprobe',
+  ordinal: 1,
+  title: 'The only unit',
+  release: { kind: 'immediate' },
+}))
+
+const EMPTYPROBE_LESSONS = vi.hoisted((): Lesson[] => [
+  {
+    id: 'lsn_emptyprobe_1',
+    unitId: 'unit_emptyprobe_1',
+    ordinal: 1,
+    title: 'Optional reading',
+    subtitle: '',
+    kind: 'reading',
+    durationSeconds: 60,
+    required: false,
+  },
+])
+
+const BOUNDARY_ENROLLMENTS = vi.hoisted((): Enrollment[] => [
+  {
+    id: 'enr_roundprobe',
+    userId: 'usr_roundprobe',
+    courseId: 'crs_roundprobe',
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  },
+  {
+    id: 'enr_emptyprobe',
+    userId: 'usr_emptyprobe',
+    courseId: 'crs_emptyprobe',
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  },
+])
+
 vi.mock('@/fixtures/catalog', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/fixtures/catalog')>()
   return {
     ...actual,
-    courses: [...actual.courses, COMPLETEPROBE_COURSE],
-    enrollments: [...actual.enrollments, ...MARKPROBE_ENROLLMENTS, ...COMPLETEPROBE_ENROLLMENTS],
+    courses: [...actual.courses, COMPLETEPROBE_COURSE, ROUNDPROBE_COURSE, EMPTYPROBE_COURSE],
+    enrollments: [
+      ...actual.enrollments,
+      ...MARKPROBE_ENROLLMENTS,
+      ...COMPLETEPROBE_ENROLLMENTS,
+      ...BOUNDARY_ENROLLMENTS,
+    ],
   }
 })
 
@@ -119,8 +212,13 @@ vi.mock('@/fixtures/content', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/fixtures/content')>()
   return {
     ...actual,
-    units: [...actual.units, COMPLETEPROBE_UNIT],
-    lessons: [...actual.lessons, ...COMPLETEPROBE_LESSONS],
+    units: [...actual.units, COMPLETEPROBE_UNIT, ROUNDPROBE_UNIT, EMPTYPROBE_UNIT],
+    lessons: [
+      ...actual.lessons,
+      ...COMPLETEPROBE_LESSONS,
+      ...ROUNDPROBE_LESSONS,
+      ...EMPTYPROBE_LESSONS,
+    ],
   }
 })
 
@@ -143,9 +241,22 @@ const COMPLETEPROBE_PROGRESS = vi.hoisted((): LessonProgress[] => {
   return [...finished, ...oneShort]
 })
 
+const ROUNDPROBE_PROGRESS = vi.hoisted((): LessonProgress[] =>
+  Array.from({ length: 199 }, (_, i) => ({
+    id: `prg_roundprobe_${i + 1}`,
+    userId: 'usr_roundprobe',
+    lessonId: `lsn_roundprobe_${i + 1}`,
+    positionSeconds: 60,
+    completedAt: '2026-04-10T09:00:00.000Z',
+  })),
+)
+
 vi.mock('@/fixtures/progress', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/fixtures/progress')>()
-  return { ...actual, lessonProgress: [...actual.lessonProgress, ...COMPLETEPROBE_PROGRESS] }
+  return {
+    ...actual,
+    lessonProgress: [...actual.lessonProgress, ...COMPLETEPROBE_PROGRESS, ...ROUNDPROBE_PROGRESS],
+  }
 })
 
 const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
@@ -163,6 +274,20 @@ const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
     email: 'almost.probe@olivelx.edu',
     program: 'Bachelor of Psychology Major',
   },
+  {
+    id: 'usr_roundprobe',
+    name: 'Round Probe',
+    initials: 'RP',
+    email: 'round.probe@olivelx.edu',
+    program: 'Bachelor of Psychology Major',
+  },
+  {
+    id: 'usr_emptyprobe',
+    name: 'Empty Probe',
+    initials: 'EP',
+    email: 'empty.probe@olivelx.edu',
+    program: 'Bachelor of Psychology Major',
+  },
 ])
 
 vi.mock('@/fixtures/users', async (importOriginal) => {
@@ -170,6 +295,7 @@ vi.mock('@/fixtures/users', async (importOriginal) => {
   return { ...actual, users: [...actual.users, ...COMPLETEPROBE_USERS] }
 })
 
+import { gradesHref } from '@/lib/routes'
 import { defaultGradebookCourseId, getGradebook } from './gradebook'
 
 describe('defaultGradebookCourseId', () => {
@@ -220,6 +346,14 @@ describe('getGradebook', () => {
     expect(view.tabs.filter((t) => t.isCurrent).map((t) => t.code)).toEqual(['PSY101'])
   })
 
+  it('builds each tab’s link through the shared route helper', async () => {
+    // The one URL shape on this screen with a query string to get wrong.
+    // Asserted here so a hand-assembled second version of it cannot drift
+    // from `gradesHref` without a test noticing.
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    expect(view.tabs.map((t) => t.href)).toContain(gradesHref('crs_soc101'))
+  })
+
   it('carries the learner and course-level facts alongside the tabs', async () => {
     const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
     expect(view.courseName).toBe('Psychology 101')
@@ -248,6 +382,26 @@ describe('getGradebook', () => {
       REFERENCE_NOW,
     ))!
     expect(view.progressPercent).toBe(99)
+    expect(view.statusLabel).toBe('In-progress')
+  })
+
+  it('reads In-progress at 199 of 200, where the displayed percentage says 100', async () => {
+    // The ring rounds to 100 and the label still says In-progress: the two
+    // are answering different questions, and only one of them is a fact
+    // about the learner's work. A status read off `progressPercent` cannot
+    // tell this course apart from a finished one.
+    const view = (await getGradebook('usr_roundprobe', 'crs_roundprobe', REFERENCE_NOW))!
+    expect(view.progressPercent).toBe(100)
+    expect(view.statusLabel).toBe('In-progress')
+  })
+
+  it('does not call a course with no required work Complete', async () => {
+    // crs_emptyprobe's one unit holds one lesson, not required, so the unit
+    // is `done` the moment it is released and the chain is entirely `done`
+    // for a learner who has opened nothing.
+    const view = (await getGradebook('usr_emptyprobe', 'crs_emptyprobe', REFERENCE_NOW))!
+    expect(view.chain.map((n) => n.state)).toEqual(['done'])
+    expect(view.progressPercent).toBe(0)
     expect(view.statusLabel).toBe('In-progress')
   })
 
@@ -298,10 +452,21 @@ describe('getGradebook', () => {
     ])
   })
 
-  it('groups this course’s items into weeks and no other course’s', async () => {
+  it('shows only items whose category belongs to this course', async () => {
+    // `getGradebook` hands `groupItemsIntoWeeks` every grade item in the
+    // fixture set and scopes only the categories, so the category join is
+    // the single thing keeping another course's rows off this screen —
+    // dropping its `if (!category) continue` fails here. Naming the whole
+    // expected set rather than checking that one foreign item stayed out
+    // catches a scope that lost an item it should have kept, too.
     const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
     expect(view.weeks.map((w) => w.weekNumber)).toEqual([3, 4, 5, 6, 11])
-    const names = view.weeks.flatMap((w) => w.items.map((i) => i.name))
-    expect(names.some((n) => n.includes('Durkheim'))).toBe(false)
+    expect(view.weeks.flatMap((w) => w.items.map((i) => i.id))).toEqual([
+      'gitm_psy101_assignment_1',
+      'gitm_psy101_quiz_1',
+      'gitm_psy101_assignment_2',
+      'gitm_psy101_participation_1',
+      'gitm_psy101_final_1',
+    ])
   })
 })
