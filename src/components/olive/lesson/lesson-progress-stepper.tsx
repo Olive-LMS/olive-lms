@@ -20,11 +20,10 @@ import type { StepperStep } from '@/server/queries/lesson'
  *
  * `upcoming` does not: the design's own literal fill for it, `--olive-pale`
  * (`#E6F5EE`), is not redefined under `.dark` — brand-fixed, the same as
- * every other `--olive-*` token — and rendering it unchanged on a dark
- * screen was checked directly, not assumed: it painted as a near-white bar,
- * the brightest thing anywhere near it, the exact failure this codebase's
- * `--note-surface` token exists to avoid one section over in this same
- * file's theme.css entry. `--border` is used instead — a token whose whole
+ * every other `--olive-*` token — so rendering it unchanged on a dark
+ * screen would paint a near-white bar, the brightest thing anywhere near it,
+ * the exact failure this codebase's `--note-surface` token exists to avoid
+ * one section over in this same file's theme.css entry. `--border` is used instead — a token whose whole
  * purpose is an unobtrusive, meaning-free hairline that already carries its
  * own correct `.dark` value, rather than a brand fill that assumes a light
  * surface behind it.
@@ -69,15 +68,24 @@ export function LessonProgressStepper({
       <ul role="list" className="flex flex-1 items-center gap-3.5">
         {steps.map((step) => (
           <Fragment key={step.id}>
-            <li aria-hidden="true" className={cn('h-1 flex-1 rounded-full', RAIL_FILL[step.status])} />
+            <li
+              aria-hidden="true"
+              className={cn('h-1 flex-1 rounded-full', RAIL_FILL[step.status])}
+            />
             <li
               aria-current={step.status === 'current' ? 'step' : undefined}
               aria-label={`${step.label}, ${step.status}`}
-              className={cn('relative grid size-6 shrink-0 place-items-center', STEP_TONE[step.status])}
+              className={cn(
+                'relative grid size-6 shrink-0 place-items-center',
+                STEP_TONE[step.status],
+              )}
             >
               <Icon name={LESSON_KIND_ICON[step.kind]} size={16} aria-hidden />
               {step.status === 'current' && (
-                <span aria-hidden="true" className="absolute -bottom-2 size-[5px] rounded-full bg-olive" />
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-2 size-[5px] rounded-full bg-olive"
+                />
               )}
             </li>
           </Fragment>

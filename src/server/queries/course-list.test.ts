@@ -4,7 +4,11 @@ import { CURRENT_USER_ID } from '@/fixtures/users'
 import { getCourseList } from './course-list'
 
 const EXPECTED = [
-  { code: 'PSY101', progress: 70, states: ['done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked'] },
+  {
+    code: 'PSY101',
+    progress: 70,
+    states: ['done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked'],
+  },
   { code: 'SOC101', progress: 45, states: ['done', 'done', 'current', 'locked'] },
   { code: 'MAT201', progress: 28, states: ['done', 'current', 'locked'] },
   { code: 'PHY101', progress: 12, states: ['current', 'locked'] },

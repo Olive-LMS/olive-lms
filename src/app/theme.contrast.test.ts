@@ -5,12 +5,14 @@ import { resolve } from 'node:path'
 /**
  * Executes the WCAG contrast arithmetic the token layer is designed around.
  *
- * The ratios justifying `theme.css` existed only as prose — in ADR 0002 and
- * in review notes — so nothing failed when a pair drifted. The e2e axe scan
- * does not close that gap either: axe's `color-contrast` rule evaluates
- * *text* only, so focus indicators and control boundaries (WCAG 1.4.11
- * non-text contrast, 3:1) pass straight through it no matter what colour
- * they are. Those are checked here instead.
+ * The ratios justifying `theme.css` are asserted here, at every pair listed
+ * below, rather than left as prose in ADR 0002 for a reader to trust on
+ * faith — a pair that drifts out of step with its stated floor fails the
+ * build. The e2e axe scan does not close a different gap this file also
+ * covers: axe's `color-contrast` rule evaluates *text* only, so focus
+ * indicators and control boundaries (WCAG 1.4.11 non-text contrast, 3:1)
+ * pass straight through it no matter what colour they are. Those are
+ * checked here too.
  */
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8')
@@ -193,7 +195,35 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // a Tailwind opacity suffix to either) — they belong here, in the ordinary
   // opaque-token-pair check, not in COMPOSITE_PAIRS below.
   ['--primary-strong', '--note-surface'],
+  // grade-week.tsx: the week header's own verdict word is plain --foreground,
+  // painted directly on the week's own container, which is --muted closed and
+  // --border open. --border is elsewhere only ever a 1px hairline — theme.css's
+  // own comment on it says WCAG 1.4.11 doesn't apply there — but here it is a
+  // full painted surface with real text on it, which does need the ordinary
+  // 4.5:1 text floor this pair checks.
+  ['--foreground', '--muted'],
+  ['--foreground', '--border'],
+  // sidebar-rail.tsx: the active nav item's label, on the overhanging tab's
+  // own bg-card. Listed as its own pair rather than folded into
+  // ['--foreground', '--card'] above, even though the two foregrounds hold
+  // equal values in both themes today: a later change to --card-foreground
+  // alone would move this call site and nothing else, and this is the
+  // assertion that would notice.
+  ['--card-foreground', '--card'],
 ]
+
+/**
+ * `--accent-navy` is deliberately absent from the list above, and it is the
+ * one raw palette colour where that needs saying. It carries text in exactly
+ * one place — `score-ring.tsx`'s label pill, `bg-accent-navy` under a literal
+ * `text-white` — where it is the *background*, brand-fixed, and self-contained
+ * the same way the `--pill-*` pairs are: white on `#011948` measures about
+ * 17:1 and neither side moves between themes, so no `.dark` value is missing
+ * and no pairing here could drift. What it must never be is *text* over a
+ * surface `.dark` redefines: on `--card` in dark it measures 1.02:1, which
+ * is why the rail's active label takes `--card-foreground`, the pair
+ * directly above, rather than the design's own navy.
+ */
 
 /** Every surface a control or a focus ring can land on in this app. */
 const SURFACES = ['--background', '--card', '--muted'] as const
@@ -207,7 +237,11 @@ const SURFACES = ['--background', '--card', '--muted'] as const
  * is a coincidence of that one component, not a property of the token.
  * Primary-coloured text uses --primary-strong.
  */
-const SURFACE_SAFE_TEXT = ['--muted-foreground-subtle', '--primary-strong'] as const
+const SURFACE_SAFE_TEXT = [
+  '--muted-foreground-subtle',
+  '--primary-strong',
+  '--accent-blue-strong',
+] as const
 
 const SURFACE_SAFE_PAIRS = SURFACE_SAFE_TEXT.flatMap((token) =>
   SURFACES.map((surface) => [token, surface] as const),
@@ -232,27 +266,28 @@ function paintedAlpha(file: string, utility: string): number {
  * than full alpha (a Tailwind `bg-<token>/<pct>` utility) over a named
  * backdrop, with the foreground token that actually sits on it. `ratio()`
  * cannot measure any of these — the background is translucent by
- * construction — which is exactly why they went unaudited until now.
+ * construction — which is exactly why this list exists as a separate check
+ * rather than folding into `TEXT_PAIRS`.
  *
- * Two more surfaces were weighed for this list and both were rejected —
- * recorded here so neither gets re-added on the same reasoning that
- * excluded it the first time. `video-stage.tsx`'s centre play button
- * (`bg-white/12`) is the only other translucent-and-visible surface in this
- * codebase with something painted on it, but it fails on two independent
- * grounds: it is `aria-hidden` and pulled out of tab order — a visual
- * duplicate of the transport bar's own play/pause button, and `theme.css`'s
- * own comment on `--video-frame-wash` already excludes it as carrying no
- * meaning to convey — and what sits behind it is `--video-frame-wash`, a
- * multi-stop gradient `parseColor()` cannot parse and this file has no
- * business approximating as a flat token just to force a number out of it.
- * That would be the exact failure mode this list exists to remove, dressed
- * as a composite instead of a hardcoded alpha. Its seek rail (`bg-white/15`)
+ * Two more surfaces are deliberately not on this list, for reasons worth
+ * recording so neither gets added later on the same reasoning that keeps
+ * it off now. `video-stage.tsx`'s centre play button (`bg-white/12`) is the
+ * only other translucent-and-visible surface in this codebase with
+ * something painted on it, but it fails on two independent grounds: it is
+ * `aria-hidden` and pulled out of tab order — a visual duplicate of the
+ * transport bar's own play/pause button, and `theme.css`'s own comment on
+ * `--video-frame-wash` already excludes it as carrying no meaning to
+ * convey — and what sits behind it is `--video-frame-wash`, a multi-stop
+ * gradient `parseColor()` cannot parse and this file has no business
+ * approximating as a flat token just to force a number out of it. That
+ * would be the exact failure mode this list exists to remove, dressed as a
+ * composite instead of a hardcoded alpha. Its seek rail (`bg-white/15`)
  * has a clean opaque backdrop (`--video-scrim`) but no text or icon painted
  * on it at all — nothing for a foreground/surface pair to check. See the
  * "video stage seek rail state" describe block below for what the rail
  * actually needs (a 3:1 non-text check on its fill and thumb, not a 4.5:1
- * text check on the track). `--note-surface` and `--note-body` were also
- * considered: both are opaque hex values in `theme.css`, no component ever
+ * text check on the track). `--note-surface` and `--note-body` are also
+ * excluded: both are opaque hex values in `theme.css`, no component ever
  * applies a Tailwind opacity suffix to either, so every pairing on them
  * (including notes-panel.tsx's `--primary-strong` timestamp label) is a
  * plain token pair in `TEXT_PAIRS` above, not a composite.
@@ -266,8 +301,8 @@ const COMPOSITE_PAIRS: ReadonlyArray<{
 }> = [
   {
     // dropdown-menu.tsx: DropdownMenuItem's destructive variant focus fill.
-    // destructive/10 over --popover measured 4.28:1 in the light theme —
-    // under AA — which is why the class now reads destructive/5.
+    // destructive/10 over --popover measures 4.28:1 in the light theme —
+    // under AA — which is why the class reads destructive/5 instead.
     name: 'DropdownMenuItem destructive focus fill over --popover',
     foreground: '--destructive',
     surface: '--destructive',
@@ -361,10 +396,9 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
 
   it.each(SURFACE_SAFE_PAIRS)('%s clears AA for normal text on %s', (token, surface) => {
     const measured = ratio(theme, token, surface)
-    expect(
-      measured,
-      `${token} on ${surface} is ${measured.toFixed(2)}:1`,
-    ).toBeGreaterThanOrEqual(4.5)
+    expect(measured, `${token} on ${surface} is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      4.5,
+    )
   })
 
   it('keeps --input aliased to --input-border', () => {
@@ -431,9 +465,9 @@ describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s th
  * The track itself (`bg-white/15`, the rail's own resting fill before either
  * the olive portion or the thumb are counted) is deliberately not asserted
  * here. Composited over `--video-scrim` and measured against that same
- * `--video-scrim` backdrop, it is 1.60:1 in the light theme and 1.57:1 in
- * dark — both recomputed directly against this file's own arithmetic, not
- * assumed — far under 3:1. It is left unaudited on purpose rather than
+ * `--video-scrim` backdrop, using this file's own arithmetic, it is 1.60:1
+ * in the light theme and 1.57:1 in dark — far under 3:1. It is left
+ * unaudited on purpose rather than
  * fixed or silently ignored: the track alone does not identify the control
  * or its state, since the olive fill and the thumb both already do and both
  * clear 3:1 comfortably (5.31:1 / 4.21:1 and 8.57:1 / 6.80:1). The track's
@@ -445,10 +479,9 @@ describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s th
 describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s theme', (theme) => {
   it('the filled portion (--olive) clears 3:1 against --video-scrim', () => {
     const measured = ratio(theme, '--olive', '--video-scrim')
-    expect(
-      measured,
-      `--olive on --video-scrim is ${measured.toFixed(2)}:1`,
-    ).toBeGreaterThanOrEqual(3)
+    expect(measured, `--olive on --video-scrim is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      3,
+    )
   })
 
   it('the thumb (--accent-yellow) clears 3:1 against --video-scrim', () => {
@@ -456,6 +489,95 @@ describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s them
     expect(
       measured,
       `--accent-yellow on --video-scrim is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
+  })
+})
+
+/**
+ * `grade-week.tsx`'s pass/fail badge — both `WeekVerdict`'s header circle
+ * and `ItemVerdict`'s table-row one — fills a circle `--primary` or
+ * `--destructive` and paints a check or cross glyph on it. The glyph itself
+ * is `--primary-foreground`/`--destructive-foreground` on that fill, already
+ * covered by the first two `TEXT_PAIRS` entries above; what this block
+ * checks is the fill's own contrast against whatever sits behind it. That is
+ * a WCAG 1.4.11 non-text case, not 1.4.3 text — the circle is a UI
+ * indicator, not a glyph carrying text of its own — so it needs 3:1, not
+ * 4.5:1, against `--muted` and `--border`, the week container's own closed
+ * and open backgrounds. Both tokens fail 4.5:1 as text there (see the
+ * `WeekVerdict` doc comment in `grade-week.tsx`, which is why the badge's
+ * word is `--foreground` instead) but both clear 3:1 comfortably as a fill.
+ */
+describe.each(THEMES)('WCAG contrast — grade week verdict badge — %s theme', (theme) => {
+  it('the pass fill (--primary) clears 3:1 against the week container closed (--muted)', () => {
+    const measured = ratio(theme, '--primary', '--muted')
+    expect(measured, `--primary on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the pass fill (--primary) clears 3:1 against the week container open (--border)', () => {
+    const measured = ratio(theme, '--primary', '--border')
+    expect(measured, `--primary on --border is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('the fail fill (--destructive) clears 3:1 against the week container closed (--muted)', () => {
+    const measured = ratio(theme, '--destructive', '--muted')
+    expect(measured, `--destructive on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      3,
+    )
+  })
+
+  it('the fail fill (--destructive) clears 3:1 against the week container open (--border)', () => {
+    const measured = ratio(theme, '--destructive', '--border')
+    expect(
+      measured,
+      `--destructive on --border is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
+  })
+})
+
+/**
+ * `NotificationRow`'s unread state carries a ring (`ring-primary/<alpha>`,
+ * `ring-inset`) as its only colour-bearing indicator — WCAG 1.4.11 requires
+ * 3:1 for the visual information that identifies a control's state, the same
+ * requirement the seek rail's own filled portion and thumb clear above. At
+ * the source design's own 40%, the ring fails that floor in both themes
+ * (1.72:1 light, 2.50:1 dark, both against `--card`, the surface an inset
+ * ring reveals on both sides of its own 1px line). Unlike the seek rail's
+ * own track below, this shortfall is not accepted: the alpha painted is 75,
+ * the lowest whole percent that clears 3:1 in both themes (3.01:1 light,
+ * 5.54:1 dark) — a value derived from the floor this check enforces, not an
+ * arbitrary pick. `paintedAlpha` reads the literal class out of `notification-row.tsx`'s
+ * own source, the same way each `COMPOSITE_PAIRS` entry below binds itself
+ * to whatever a component actually paints, so lowering the alpha back down
+ * fails this suite instead of leaving it quietly wrong.
+ *
+ * `compositeRatio` is built for a *text* foreground sitting on a composited
+ * surface; a translucent boundary measured against the very backdrop it
+ * sits on is the same arithmetic once the foreground and the backdrop are
+ * the same token, so this reuses it rather than duplicating it: passing
+ * `--card` as both computes "the ring's own composited colour, contrasted
+ * against the plain `--card` immediately either side of it."
+ *
+ * The wash (`bg-primary/6`, painted as a separate overlay `span` — see
+ * `notification-row.tsx`'s own comment on why it cannot be a second,
+ * `bg-card`-conflicting utility on the row itself) stays unaudited here, the
+ * same way the seek rail's own track stays unaudited above: at 6% it
+ * measures 1.08:1 light / 1.12:1 dark against `--card`, nowhere near 3:1.
+ * It is left that way on purpose, not fixed or silently ignored — it is not
+ * this state's sole indicator, the ring above already clears 3:1 on its
+ * own, and `notification-row.test.tsx`'s own accessible-name test covers
+ * the fact for anyone the paint doesn't reach at all. This is a decision on
+ * record, the same standing the seek rail's own track figure has.
+ */
+describe.each(THEMES)('WCAG contrast — notification row unread ring — %s theme', (theme) => {
+  it('the unread ring clears 3:1 against the card surface it is inset into', () => {
+    const alpha = paintedAlpha(
+      'src/components/olive/notifications/notification-row.tsx',
+      'ring-primary',
+    )
+    const measured = compositeRatio(theme, '--card', '--primary', alpha, '--card')
+    expect(
+      measured,
+      `ring-primary at ${alpha * 100}% on --card is ${measured.toFixed(2)}:1`,
     ).toBeGreaterThanOrEqual(3)
   })
 })
@@ -538,8 +660,8 @@ describe('forced-colors', () => {
   it('keeps an outline fallback for the focus indicator', () => {
     // box-shadow is not painted in forced-colors mode. Without this block the
     // base rule's glow disappears and the outline is the only thing left, so
-    // it has to be restated in a system colour. Deleting the block used to
-    // pass this suite 40/40.
+    // it has to be restated in a system colour. Without this assertion,
+    // deleting the block would still leave the rest of this suite passing.
     const fallback = globalsCss.match(
       /@media\s*\(\s*forced-colors:\s*active\s*\)\s*\{\s*:focus-visible\s*\{([^}]*)\}/,
     )

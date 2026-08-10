@@ -33,9 +33,7 @@ export type Enrollment = {
  * and this is the only thing that explains the difference.
  */
 export type ReleaseRule =
-  | { kind: 'immediate' }
-  | { kind: 'afterUnit'; unitId: string }
-  | { kind: 'onDate'; at: string }
+  { kind: 'immediate' } | { kind: 'afterUnit'; unitId: string } | { kind: 'onDate'; at: string }
 
 export type Unit = {
   id: string
@@ -99,12 +97,19 @@ export type Grade = {
   gradedAt: string
 }
 
-/** Bands are ordered high to low; the first whose `min` is met wins. */
+/**
+ * Bands are ordered high to low; the first whose `min` is met wins.
+ *
+ * `isPassing` is a fact the scheme owns, not a derivation. Inferring it from
+ * band ordering — "everything above the last band passes" — is a guess: a
+ * scheme with separate F and F+ bands, or one whose lowest band is a D, would
+ * both be read wrongly, and neither is unusual.
+ */
 export type GradingScheme = {
   id: string
   orgId: string
   name: string
-  bands: readonly { letter: string; min: number }[]
+  bands: readonly { letter: string; min: number; isPassing: boolean }[]
 }
 
 export type CalendarEventKind = 'lecture' | 'lab' | 'exam' | 'assignment-due'
@@ -128,4 +133,24 @@ export type ActivityEvent = {
   kind: ActivityKind
   body: string
   occurredAt: string
+}
+
+/**
+ * What a notification is about. Drives the icon and the circle colour in the
+ * row component; neither is stored here. The source design carries a `color`
+ * field per row, which is a styling decision written into the data — two rows
+ * of the same kind could disagree about their own colour.
+ */
+export type NotificationKind = 'due' | 'lesson' | 'grade' | 'message'
+
+export type Notification = {
+  id: string
+  userId: string
+  kind: NotificationKind
+  body: string
+  /** Where the row navigates. Stored, because only the author knows what it is about. */
+  href: string
+  occurredAt: string
+  /** Null until read. "Unread" is derived from this, never stored alongside it. */
+  readAt: string | null
 }

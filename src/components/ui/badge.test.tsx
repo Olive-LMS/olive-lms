@@ -23,7 +23,12 @@ describe('Badge', () => {
   })
 
   it('wires each variant to its own background token, not a shared or wrong one', () => {
-    const cases: Array<[variant: 'default' | 'dark' | 'mint' | 'green' | 'red' | 'blue' | 'yellow' | 'grey', backgroundClass: string]> = [
+    const cases: Array<
+      [
+        variant: 'default' | 'dark' | 'mint' | 'green' | 'red' | 'blue' | 'yellow' | 'grey',
+        backgroundClass: string,
+      ]
+    > = [
       ['default', 'bg-muted'],
       ['dark', 'bg-pill-dark'],
       ['mint', 'bg-secondary'],

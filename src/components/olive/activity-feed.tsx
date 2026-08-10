@@ -35,7 +35,9 @@ export function ActivityFeed({
               <span className="text-[10px] font-semibold leading-tight tracking-wide text-muted-foreground-subtle">
                 {item.agoLabel}
               </span>
-              <span className="text-xs font-medium leading-relaxed text-foreground">{item.body}</span>
+              <span className="text-xs font-medium leading-relaxed text-foreground">
+                {item.body}
+              </span>
               <Icon name="caret-right" size={12} className="text-accent-blue" aria-hidden />
             </Link>
           </li>

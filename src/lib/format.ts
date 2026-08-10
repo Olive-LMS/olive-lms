@@ -1,6 +1,16 @@
 const MONTH_ABBREVIATIONS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ] as const
 
 const MINUTE_MS = 60_000
@@ -31,7 +41,9 @@ export function formatCueTime(seconds: number): string {
   const secs = total % 60
   const paddedMinutes = String(minutes).padStart(2, '0')
   const paddedSeconds = String(secs).padStart(2, '0')
-  return hours > 0 ? `${hours}:${paddedMinutes}:${paddedSeconds}` : `${paddedMinutes}:${paddedSeconds}`
+  return hours > 0
+    ? `${hours}:${paddedMinutes}:${paddedSeconds}`
+    : `${paddedMinutes}:${paddedSeconds}`
 }
 
 /** A duration as prose: `40 min`, `1 hr`, `1 hr 30 mins`. */
@@ -82,7 +94,9 @@ export function formatEventTime(iso: string): string {
   const period = hours24 < 12 ? 'am' : 'pm'
   const hours12 = hours24 % 12 || 12
   const time =
-    minutes === 0 ? `${hours12}${period}` : `${hours12}:${String(minutes).padStart(2, '0')}${period}`
+    minutes === 0
+      ? `${hours12}${period}`
+      : `${hours12}:${String(minutes).padStart(2, '0')}${period}`
   return `${time}, ${d.getUTCDate()} ${MONTH_ABBREVIATIONS[d.getUTCMonth()]}`
 }
 

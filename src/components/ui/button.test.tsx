@@ -43,7 +43,11 @@ describe('Button', () => {
   })
 
   it('merges a caller-supplied className without dropping variant classes', () => {
-    render(<Button variant="olive" className="w-full">Go</Button>)
+    render(
+      <Button variant="olive" className="w-full">
+        Go
+      </Button>,
+    )
     const button = screen.getByRole('button')
     expect(button).toHaveClass('w-full')
     expect(button).toHaveClass('bg-primary')

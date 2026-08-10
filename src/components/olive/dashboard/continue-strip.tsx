@@ -32,12 +32,13 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * `Fab` is fixed at `right-5` and is 48px wide, so it occupies the rightmost
  * 68px of the viewport at every width, and paints above this strip; this
  * strip's own right edge sits 16px in, which leaves the button overlapping
- * its last 52px. Anything inside that band is unclickable — `document.
- * elementFromPoint` at the dismiss button's own centre returned the quick-add
- * icon, not the button. Padding the content clear of it (52px of overlap plus
- * the 8px gap used between the strip's other controls) fixes that without
- * moving the strip's box, which stays exactly on the inset the design gives
- * it. Widening the pad rather than restacking the two is deliberate: the
+ * its last 52px. Anything inside that overlap is unclickable — `document.
+ * elementFromPoint` at the dismiss button's own centre resolves to the
+ * quick-add icon, not the button, since `Fab` paints above this strip.
+ * Padding the content clear of it (52px of overlap plus the 8px gap used
+ * between the strip's other controls) keeps the strip's own controls
+ * reachable without moving the strip's box, which stays exactly on the
+ * inset the design gives it. Widening the pad rather than restacking the two is deliberate: the
  * quick-add button is reachable from every screen and this strip is dismissible
  * from one, so the strip is the element that yields.
  */
@@ -50,10 +51,10 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
       {/* A fixed bar cannot push anything, so the page has to be told to end
           above it. Below `md` the strip sits 80px up (clearing `MobileNav`)
           and stands about 70px tall, which is more than the canvas's own
-          bottom padding reserves — measured on the dashboard at 375px, the
-          last link on the page ("More activity") had the strip painted over
-          it and `document.elementFromPoint` at its centre returned the strip,
-          not the link. This spacer restores the clearance, and because it is
+          bottom padding reserves: without this spacer, the last link on a
+          page (e.g. dashboard's "More activity") can sit underneath the
+          strip, with `document.elementFromPoint` at that point resolving to
+          the strip instead of the link. This spacer restores the clearance, and because it is
           rendered by the strip itself it goes away the moment the strip is
           dismissed. At and above `md` the strip drops to a 16px inset, which
           the canvas's existing padding already clears, so there is nothing to
@@ -80,10 +81,10 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
         <div className="hidden items-center gap-2 sm:flex">
           {/* `ContinueView.progress` is `deriveLessonProgress` over the one
               lesson this strip resumes — how far into *that lesson* the
-              learner is, not how far through the course. This rail once
-              announced it as "Course progress", which told a screen-reader
-              user the course was 35% done while `LessonCard` called the same
-              number "Lesson 35% complete" on the same page. The name below
+              learner is, not how far through the course. Announcing it as
+              "Course progress" would tell a screen-reader user the course
+              was 35% done while `LessonCard` calls the same number "Lesson
+              35% complete" on the same page. The name below
               is `LessonCard`'s, word for word, because it is the same
               quantity and there is no reason for two phrasings of it. */}
           <Progress

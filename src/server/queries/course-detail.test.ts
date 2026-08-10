@@ -20,7 +20,14 @@ describe('getCourseDetail', () => {
     const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
     expect(view!.units.map((u) => u.ordinal)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(view!.units.map((u) => u.state)).toEqual([
-      'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+      'current',
+      'available',
+      'locked',
     ])
   })
 
@@ -29,7 +36,9 @@ describe('getCourseDetail', () => {
     const withDetail = view!.units.filter((u) => u.detail != null)
     expect(withDetail).toHaveLength(1)
     expect(withDetail[0]!.id).toBe('unit_psy101_6')
-    expect(withDetail[0]!.detail!.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
+    expect(withDetail[0]!.detail!.href).toBe(
+      lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'),
+    )
   })
 
   it("does not leak another learner's teamwork into this learner's rail", async () => {
@@ -66,11 +75,11 @@ describe('getCourseDetail', () => {
   })
 
   it('returns null for a real course a learner is not enrolled in', async () => {
-    // `enrollments` in src/fixtures/catalog.ts is built only from CURRENT_USER_ID
-    // (Donna) — usr_anisha and usr_carl have no enrollment rows at all, even
-    // though crs_psy101 is a real, otherwise-visible course. Without the
-    // enrollment gate this would return Donna's PSY101 view for a learner who
-    // was never enrolled in it.
+    // usr_anisha exists in src/fixtures/users.ts but has no row in
+    // `enrollments` for any course, which is the only reason this gate can
+    // be observed at all — crs_psy101 is a real, otherwise-visible course.
+    // Without the enrollment gate this would return Donna's PSY101 view for
+    // a learner who was never enrolled in it.
     const view = await getCourseDetail('usr_anisha', 'crs_psy101', REFERENCE_NOW)
     expect(view).toBeNull()
   })

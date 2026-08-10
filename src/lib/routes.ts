@@ -7,3 +7,25 @@ export const courseHref = (courseId: string): string => `/courses/${courseId}`
 
 export const lessonHref = (courseId: string, unitId: string, lessonId: string): string =>
   `/courses/${courseId}/units/${unitId}/lessons/${lessonId}`
+
+/**
+ * One course's gradebook. The screen opens on a default course when the
+ * query string names none, so `/grades` on its own is a legal URL and the
+ * navigation entry uses it directly; this builds the form that names a
+ * course, which is the only form with a shape to get wrong.
+ */
+export const gradesHref = (courseId: string): string => `/grades?course=${courseId}`
+
+/**
+ * The planner's own URL, `view`/`date`/`kind` always all three present.
+ * Every link that can send a reader back into the planner — the Day/Week
+ * toggle, each filter chip — goes through this, carrying whichever of the
+ * three it is not itself changing forward unchanged: a chip that dropped
+ * `date` from its own href would silently move the reader back to today
+ * the moment they touched a filter, and a toggle that dropped `kind` would
+ * silently clear whatever filter was active. Building the query string in
+ * one place is what keeps every caller in this file's own agreement rather
+ * than each reconstructing the same three-parameter shape by hand.
+ */
+export const plannerHref = (params: { view: 'day' | 'week'; date: string; kind: string }): string =>
+  `/planner?view=${params.view}&date=${params.date}&kind=${params.kind}`

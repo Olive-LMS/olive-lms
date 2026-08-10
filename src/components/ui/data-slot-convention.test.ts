@@ -8,25 +8,28 @@ import { resolve } from 'node:path'
  * every primitive here is a thin wrapper — a plain element or a Radix
  * `Primitive.Root` — so a `data-slot="…"` string literal in its own
  * declaration is a reliable proxy for the DOM carrying it, without the cost
- * or fragility of mounting fourteen components (several need a Radix
- * provider, a portal target, or specific props just to render). A
- * `data-slot` has been dropped from a component's declaration twice already:
- * nothing else renders or asserts on the attribute, so removing it produces
- * no visible or behavioural symptom on its own. This guard exists to catch
- * that class of regression at the source instead.
+ * or fragility of mounting the fifty-plus components fifteen files export
+ * between them (several need a Radix provider, a portal target, or specific
+ * props just to render). Nothing
+ * else renders or asserts on the attribute, so a `data-slot` dropped from a
+ * component's declaration produces no visible or behavioural symptom on its
+ * own; this guard catches that class of regression at the source instead.
  *
  * The check is stricter than "a data-slot exists somewhere nearby": every
- * exported component here already follows one convention (confirmed by
- * reading all fourteen) — its `data-slot` value is its own name in
- * kebab-case, e.g. `AvatarFallback` carries `data-slot="avatar-fallback"`.
- * An earlier version of this test only checked whether *any* `data-slot=`
- * appeared within a component's declaration, and that passed even after
- * `data-slot="switch"` was deleted from `Switch`'s root — the sibling
- * `data-slot="switch-thumb"` on its nested, unexported `Thumb` element was
- * enough to satisfy it. Deriving the exact expected value and matching it
- * with its closing quote (`data-slot="switch"`, not just `data-slot="switch`)
- * closes that hole: a nested child's differently-named slot can no longer
- * stand in for the component's own.
+ * exported component here follows one convention — its `data-slot` value is
+ * its own name in kebab-case, e.g. `AvatarFallback` carries
+ * `data-slot="avatar-fallback"` — and the assertion below derives the
+ * expected value from each component's own name rather than trusting that
+ * convention to hold.
+ * Checking merely that some `data-slot=` string appears within a
+ * component's declaration is not enough: a nested, unexported child can
+ * carry its own `data-slot` and satisfy that check even when the
+ * component's own root has none — `Switch`'s `Thumb` carries
+ * `data-slot="switch-thumb"` regardless of what `Switch`'s own root
+ * carries. Deriving the exact expected value and matching it with its
+ * closing quote (`data-slot="switch"`, not just `data-slot="switch`) rules
+ * that out: a nested child's differently-named slot can no longer stand in
+ * for the component's own.
  *
  * One component is deliberately exempt: `Toaster` in `sonner.tsx` wraps
  * `sonner`'s own `Toaster`, whose `ToasterProps` type destructures a closed,
@@ -52,13 +55,12 @@ function componentFiles(): string[] {
  * The file's public API, gathered from both export styles in use — one is
  * not a substitute for the other. Every primitive here today ends with a
  * trailing `export { A, B, C }` block, because each was hand-adapted from
- * shadcn's CLI output, which favours that style; a first version of this
- * scanner only looked there. But inline `export const X = …` / `export
- * function X(…)` is the more common React idiom generally, and a
- * contributor reaching for it was invisible to the first version of this
- * scanner. A scratch `FakeWidget` component, inline-exported and missing
- * `data-slot` entirely, proved it: the scanner discovered nothing wrong
- * because it discovered nothing at all. Both lists are computed independently and
+ * shadcn's CLI output, which favours that style. But inline `export const
+ * X = …` / `export function X(…)` is the more common React idiom
+ * generally, and scanning only the trailing block would miss a component a
+ * contributor exports that way: one exported only via the inline form and
+ * missing `data-slot` would register no finding at all, because nothing
+ * named it for the scanner to check. Both lists are computed independently and
  * unioned, restricted to identifiers starting with a capital letter, which
  * excludes helper values re-exported alongside components —
  * `buttonVariants`, `avatarVariants`, the re-exported `toast` function —
@@ -83,9 +85,7 @@ function exportedComponentNames(source: string): string[] {
  * to whichever comes next (or end of file). None of these declarations
  * nest, so bounding each by its neighbour is exact, not approximate.
  */
-function topLevelDeclarations(
-  source: string,
-): Array<{ name: string; start: number; end: number }> {
+function topLevelDeclarations(source: string): Array<{ name: string; start: number; end: number }> {
   const pattern = /^(?:export\s+)?(?:const|function)\s+([A-Za-z_$][\w$]*)/gm
   const starts: Array<{ name: string; start: number }> = []
   for (const match of source.matchAll(pattern)) {
@@ -112,10 +112,9 @@ describe('data-slot convention', () => {
    * `exportedComponentNames` discovers nothing is indistinguishable, to the
    * test above, from a file that was scanned and found clean: both
    * contribute zero entries to `missing`. That is exactly the failure mode a
-   * component the scanner can't see produces — adding one and watching the
-   * suite stay green demonstrated it — so a file contributing zero
-   * discovered exports fails loudly here rather
-   * than passing the other test by vacuum. If a genuinely component-less
+   * component the scanner can't see produces, so a file contributing zero
+   * discovered exports fails loudly here rather than passing the other test
+   * by vacuum. If a genuinely component-less
    * file (types only, a shared helper) is ever added to this directory, it
    * needs a named exemption here, the same way `THIRD_PARTY_ROOT_EXCEPTIONS`
    * exempts `Toaster` above — not a silent pass.

@@ -2,14 +2,32 @@ import { describe, expect, it } from 'vitest'
 import type { Lesson, LessonProgress } from '@/fixtures/types'
 import { deriveLessonProgress, remainingSeconds } from './lesson-progress'
 
-const lesson = (id: string, durationSeconds: number, required = true): Lesson =>
-  ({ id, unitId: 'u', ordinal: 1, title: id, subtitle: '', kind: 'video', durationSeconds, required })
+const lesson = (id: string, durationSeconds: number, required = true): Lesson => ({
+  id,
+  unitId: 'u',
+  ordinal: 1,
+  title: id,
+  subtitle: '',
+  kind: 'video',
+  durationSeconds,
+  required,
+})
 
-const done = (lessonId: string, positionSeconds: number): LessonProgress =>
-  ({ id: `p_${lessonId}`, userId: 'u', lessonId, positionSeconds, completedAt: '2026-05-20T10:00:00.000Z' })
+const done = (lessonId: string, positionSeconds: number): LessonProgress => ({
+  id: `p_${lessonId}`,
+  userId: 'u',
+  lessonId,
+  positionSeconds,
+  completedAt: '2026-05-20T10:00:00.000Z',
+})
 
-const partway = (lessonId: string, positionSeconds: number): LessonProgress =>
-  ({ id: `p_${lessonId}`, userId: 'u', lessonId, positionSeconds, completedAt: null })
+const partway = (lessonId: string, positionSeconds: number): LessonProgress => ({
+  id: `p_${lessonId}`,
+  userId: 'u',
+  lessonId,
+  positionSeconds,
+  completedAt: null,
+})
 
 describe('deriveLessonProgress', () => {
   it('returns 100 for a completed lesson even when its recorded position falls short of the duration', () => {

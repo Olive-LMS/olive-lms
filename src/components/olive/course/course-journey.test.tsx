@@ -7,9 +7,21 @@ import type { JourneyUnit } from '@/server/queries/course-detail'
 // straight from `getCourseDetail` — unit 6 is the one the learner is
 // partway through, unit 8 (the final exam) sits behind it, still locked.
 const units: readonly JourneyUnit[] = [
-  { id: 'unit_psy101_1', ordinal: 1, title: 'The History and Methods of Psychology', state: 'done', detail: null },
+  {
+    id: 'unit_psy101_1',
+    ordinal: 1,
+    title: 'The History and Methods of Psychology',
+    state: 'done',
+    detail: null,
+  },
   { id: 'unit_psy101_2', ordinal: 2, title: 'Neuroscience', state: 'done', detail: null },
-  { id: 'unit_psy101_3', ordinal: 3, title: 'Sensation and Perception', state: 'done', detail: null },
+  {
+    id: 'unit_psy101_3',
+    ordinal: 3,
+    title: 'Sensation and Perception',
+    state: 'done',
+    detail: null,
+  },
   { id: 'unit_psy101_4', ordinal: 4, title: 'Learning and Memory', state: 'done', detail: null },
   { id: 'unit_psy101_5', ordinal: 5, title: 'Development', state: 'done', detail: null },
   {
@@ -49,12 +61,12 @@ function nodeFor(ordinal: number): Element {
 }
 
 /**
- * `NODE_STYLE`'s four entries, restated. Only "In progress" was pinned before
- * — the pill beside the unit title, not the node — so swapping `done` and
- * `available` in the component left all 496 tests green while every finished
- * unit rendered as a hollow circle and every unfinished one as a filled
- * check. `course-list-row.tsx` had this exact gap closed for it once already;
- * this is the same closure on the journey's own node.
+ * `NODE_STYLE`'s four entries, restated. Only "In progress" is pinned by the
+ * pill beside the unit title, not the node itself, so swapping `done` and
+ * `available` in the component would pass the rest of the suite while every
+ * finished unit rendered as a hollow circle and every unfinished one as a
+ * filled check. `course-list-row.tsx` closes the same gap for its own unit
+ * badges; this closes it for the journey's own node.
  *
  * Two of these deviate from the design's literal `var(--olive)` for contrast
  * reasons the component's own comment records, which is the other reason to

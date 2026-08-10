@@ -2,8 +2,9 @@ import type { ActivityEvent, CalendarEvent } from './types'
 
 /**
  * The week `REFERENCE_NOW` falls in (18–24 May 2026). Unit 6 supplies one
- * event per lesson; unit 7 supplies a second unit's worth of events, which is
- * what gives the dashboard's weekly view two course columns instead of one.
+ * event per lesson plus one supplementary lecture that overlaps the lab;
+ * unit 7 supplies a second unit's worth of events, which is what gives the
+ * dashboard's weekly view two course columns instead of one.
  */
 export const calendarEvents: readonly CalendarEvent[] = [
   {
@@ -25,6 +26,24 @@ export const calendarEvents: readonly CalendarEvent[] = [
     title: 'Introduction to Psychology: Carl Jung and Psychoanalytics',
     startsAt: '2026-05-20T12:30:00.000Z',
     endsAt: '2026-05-20T13:30:00.000Z',
+  },
+  {
+    id: 'cal_psy101_6_extra',
+    courseId: 'crs_psy101',
+    unitId: 'unit_psy101_6',
+    // Every other lesson of unit 6 already has its own 1:1 calendar event
+    // (6_1, 6_2, 6_3); this one is a supplementary lecture that isn't a
+    // tracked lesson page, so it gets no lessonId rather than reusing one of
+    // theirs and giving a lesson two scheduled sessions.
+    lessonId: null,
+    kind: 'lecture',
+    title: 'Case Studies in Early Intervention',
+    // Deliberately overlaps cal_psy101_6_2 (the 12:30 lab, which runs to
+    // 13:30) — this is the day's only collision, and the day-grid layout's
+    // column-splitting has no other fixture coverage for it. Do not move
+    // this off the lab's time to "resolve" the overlap.
+    startsAt: '2026-05-20T13:00:00.000Z',
+    endsAt: '2026-05-20T14:30:00.000Z',
   },
   {
     id: 'cal_psy101_6_3',

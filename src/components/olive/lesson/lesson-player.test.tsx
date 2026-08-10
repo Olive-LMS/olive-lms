@@ -39,7 +39,7 @@ describe('LessonPlayer', () => {
     )
   })
 
-  it('seeds the video stage from the lesson\'s own duration and saved position', () => {
+  it("seeds the video stage from the lesson's own duration and saved position", () => {
     render(<LessonPlayer {...props} />)
     const slider = screen.getByRole('slider')
     expect(slider).toHaveAttribute('aria-valuemax', String(props.durationSeconds))
