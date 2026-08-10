@@ -30,13 +30,19 @@ function toKebabCase(name: string): string {
 
 /**
  * react-day-picker (10.x) never renders a caller's custom `modifiers` into
- * the DOM by itself — it only folds them into the day cell's class list.
- * Nothing here can select "the days matching `hasEvent`" without reaching
- * into that class-name API. This swaps in a `data-<modifier>` attribute for
- * every non-internal modifier that's true on a given day instead, matching
- * the `data-slot` convention every other primitive in this directory
- * already exposes, so a caller can dot a day with a plain CSS selector —
- * `[data-has-event="true"]` — the same way it would style any other slot.
+ * the DOM by itself — it only folds them into the day cell's class list, so
+ * a modifier the caller set leaves no trace anything can name. This writes a
+ * `data-<modifier>` attribute for every non-internal modifier true on a
+ * given day, matching the `data-slot` convention every other primitive in
+ * this directory already exposes.
+ *
+ * That is a name for the day, not the thing that paints it. `MiniCalendar`
+ * dots its event days through `modifiersClassNames`, DayPicker's own API for
+ * exactly that, and this attribute is what lets a test say "this is the day
+ * carrying an event" — a stylesheet could select on it too, though none
+ * does. The two being independent is why `mini-calendar.test.tsx` asserts
+ * the dot's class as well as the attribute: a day could carry one without
+ * the other.
  */
 function CalendarDay({ day: _day, modifiers, ...props }: DayProps) {
   const dotAttributes: Record<string, true> = {}
@@ -49,12 +55,28 @@ function CalendarDay({ day: _day, modifiers, ...props }: DayProps) {
 }
 CalendarDay.displayName = 'CalendarDay'
 
-/** A month calendar, themed to Olive's tokens rather than DayPicker's own defaults. */
+/**
+ * A month calendar, themed to Olive's tokens rather than DayPicker's own
+ * defaults.
+ *
+ * `timeZone` defaults to `utc` because every date this app hands a calendar
+ * is an instant at UTC midnight — `2026-05-01` means the first of May, not
+ * an instant whose calendar day depends on who is reading it. DayPicker's
+ * own default `DateLib` resolves a day's year/month/date through the
+ * runtime's local accessors, so at any negative UTC offset the instant for
+ * 1 May reads as 30 April: the caption renders the previous month, and
+ * `today` and every caller modifier land a day early. Passing `utc` gives
+ * DayPicker a `TZDate`-backed `DateLib` that reads those same fields in UTC,
+ * matching the `getUTC*` discipline the rest of this codebase's date
+ * arithmetic follows. A caller that genuinely wants local-zone rendering can
+ * still pass its own `timeZone`.
+ */
 export function Calendar({
   classNames,
   components,
   showOutsideDays = true,
   weekStartsOn = 1,
+  timeZone = 'utc',
   ...props
 }: React.ComponentProps<typeof DayPicker>) {
   return (
@@ -62,6 +84,7 @@ export function Calendar({
       data-slot="calendar"
       showOutsideDays={showOutsideDays}
       weekStartsOn={weekStartsOn}
+      timeZone={timeZone}
       classNames={{
         [UI.Weekday]: 'text-muted-foreground-subtle text-[10px] font-bold',
         [UI.Day]: 'text-xs rounded-xs',

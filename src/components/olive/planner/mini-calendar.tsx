@@ -13,14 +13,10 @@ import { Calendar } from '@/components/ui/calendar'
  * A bare `YYYY-MM-DD` string, parsed at UTC midnight — the same
  * construction `calendar.test.tsx` already exercises for `Calendar`'s own
  * `month`/`modifiers` props (`new Date(Date.UTC(2026, 4, 20))`), not a
- * fresh convention invented here. `Calendar` (`react-day-picker`) resolves
- * a day's own year/month/date with its default, locally-timezoned `DateLib`
- * rather than the `getUTC*` discipline the rest of this codebase's date
- * arithmetic follows (`date-safety.test.ts`'s own scanner does not reach
- * `src/components/`, which is why that gap is `Calendar`'s to close, not
- * this file's) — this stays a plain `Date.UTC` construction, matching the
- * one usage this app already exercises in tests, rather than a second,
- * untested date-handling path.
+ * fresh convention invented here. `Calendar` reads these instants back in
+ * UTC too (it defaults `timeZone` to `utc`, for reasons its own docstring
+ * gives), so the day this names on the way in is the day the grid paints on
+ * the way out, wherever the reader sits.
  */
 function dateFromIso(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number)
