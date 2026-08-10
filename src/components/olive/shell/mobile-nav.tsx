@@ -19,11 +19,11 @@ import { activeNavId, mobileNav, type NavItem } from './nav-config'
  *
  * The active item's colour is `text-primary-strong`, not the rail's yellow
  * icon treatment: the rail's yellow reads at only 1.55:1 and is legible
- * there only because it is one signal among four — an overhanging tab, a
- * navy label, `aria-current`, and the icon colour. Neither the tab nor the
- * navy label exists in this bar, so the same yellow here would be a
- * near-invisible 1.55:1 with nothing else picking up the slack.
- * `text-primary-strong` measures 6.56:1 on `--card`.
+ * there only because it is one signal among four — an overhanging tab, the
+ * label's own shift to `--card-foreground`, `aria-current`, and the icon
+ * colour. This bar has neither the tab nor a label colour that changes, so
+ * the same yellow here would be a near-invisible 1.55:1 with nothing else
+ * picking up the slack. `text-primary-strong` measures 6.56:1 on `--card`.
  */
 export function MobileNav({ nav }: { nav: readonly NavItem[] }) {
   const pathname = usePathname()

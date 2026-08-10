@@ -167,11 +167,13 @@ information. The clearest case is the navigation rail's active icon, which
 is `--accent-yellow` at 1.55:1 against `--card` and stays that way
 deliberately. WCAG 1.4.11's non-text threshold applies to information a
 user must perceive; the rail carries the active state four independent ways
-— an overhanging white tab, a navy label colour, `aria-current="page"`, and
-the icon colour — so the colour is never the only signal. When a redundant
-signal is removed the colour has to stand on its own again: the compact
-bottom bar has neither the tab nor the navy label, so its active item is
-`text-primary-strong` (6.56:1 on `--card`) rather than the rail's yellow.
+— an overhanging tab in `--card`, the label's own shift from
+`--muted-foreground-subtle` to `--card-foreground`, `aria-current="page"`,
+and the icon colour — so the colour is never the only signal. When a
+redundant signal is removed the colour has to stand on its own again: the
+compact bottom bar has neither the tab nor a label colour that changes, so
+its active item is `text-primary-strong` (6.56:1 on `--card`) rather than
+the rail's yellow.
 
 Nothing anywhere in this codebase declares a `dark:` utility variant. Every
 component resolves in both themes either through a semantic token `.dark`
