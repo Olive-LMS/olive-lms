@@ -9,6 +9,14 @@ export const lessonHref = (courseId: string, unitId: string, lessonId: string): 
   `/courses/${courseId}/units/${unitId}/lessons/${lessonId}`
 
 /**
+ * One course's gradebook. The screen opens on a default course when the
+ * query string names none, so `/grades` on its own is a legal URL and the
+ * navigation entry uses it directly; this builds the form that names a
+ * course, which is the only form with a shape to get wrong.
+ */
+export const gradesHref = (courseId: string): string => `/grades?course=${courseId}`
+
+/**
  * The planner's own URL, `view`/`date`/`kind` always all three present.
  * Every link that can send a reader back into the planner — the Day/Week
  * toggle, each filter chip — goes through this, carrying whichever of the
