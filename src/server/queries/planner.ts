@@ -20,6 +20,23 @@ const KIND_LABEL: Record<CalendarEventKind, string> = {
 
 /** The kinds the planner's single-select chip can filter to. Anything else falls back to `all`. */
 const FILTERABLE: readonly string[] = ['lecture', 'lab', 'exam']
+
+/**
+ * `options.kind`, normalised to the value `getPlanner` actually filters by.
+ * Exported so a page building a link back into the planner — the filter
+ * chips, the Day/Week toggle — computes the same "which chip is active"
+ * answer `getPlanner` already used to build the events on screen, rather
+ * than restating this rule a second time and risking the two drifting
+ * apart. `PlannerView` itself carries the resolved `view` and `dateIso`
+ * already; `kind` has no equivalent field there, because `getPlanner`
+ * consumed it once, upstream, to build `dayEvents`/`weekDays`, and never
+ * needed to hand the normalised value back — a page reaching for it now is
+ * a second, independent caller with the same question.
+ */
+export function normalizePlannerKind(kind?: string): string {
+  return kind && FILTERABLE.includes(kind) ? kind : 'all'
+}
+
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
 
 export type PlannerEvent = {
@@ -136,7 +153,7 @@ export async function getPlanner(
   options: { view?: string; date?: string; kind?: string },
 ): Promise<PlannerView> {
   const view = options.view === 'week' ? 'week' : 'day'
-  const kind = options.kind && FILTERABLE.includes(options.kind) ? options.kind : 'all'
+  const kind = normalizePlannerKind(options.kind)
 
   const requestedDate = options.date && isCalendarDate(options.date) ? options.date : dateKey(now)
   const dateIso = requestedDate.slice(0, 10)
