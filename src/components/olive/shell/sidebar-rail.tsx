@@ -9,8 +9,10 @@ import { activeNavId, type NavItem } from './nav-config'
 /**
  * The 88px navigation rail.
  *
- * The active item renders a white tab that overhangs the rail's right edge by
- * 16px, so it reads as punched out of the canvas's rounded corner. Two things
+ * The active item renders a `--card` tab that overhangs the rail's right edge
+ * by 16px, so it reads as punched out of the canvas's rounded corner. White
+ * in the light theme, and `.dark`'s own card colour in the dark one — the
+ * label above it takes `--card-foreground` for that reason. Two things
  * make that fragile and both are load-bearing: the overhang dies under any
  * `overflow-hidden` ancestor, and the tab's `z-index: -10` only paints behind
  * the icon and label because of where it resolves. The `aside` below is the
@@ -80,11 +82,12 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
                 className={cn(
                   'grid size-5.5 place-items-center',
                   // The active state is carried four separate ways here —
-                  // this overhanging tab, the navy label colour, aria-current,
-                  // and this icon colour — so the icon is not the sole
-                  // indicator of the active state and WCAG 1.4.11's non-text
-                  // contrast threshold does not apply to it. --accent-yellow
-                  // is 1.55:1 on --card; that is intentional, not a bug.
+                  // this overhanging tab, the label's own colour shift to
+                  // --card-foreground, aria-current, and this icon colour —
+                  // so the icon is not the sole indicator of the active state
+                  // and WCAG 1.4.11's non-text contrast threshold does not
+                  // apply to it. --accent-yellow is 1.55:1 on --card; that is
+                  // intentional, not a bug.
                   isActive && 'text-accent-yellow',
                 )}
               >

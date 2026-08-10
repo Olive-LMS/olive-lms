@@ -425,7 +425,8 @@ readonly NavItem[]` (see `nav-config`) and rendering it as the persona's
 primary navigation landmark (`<nav aria-label="Primary">`).
 
 **What a reader must understand:** The active item's identity is carried
-four separate ways at once — an overhanging white tab, a navy label colour,
+four separate ways at once — an overhanging tab painted in `--card`, the
+label's own shift from `--muted-foreground-subtle` to `--card-foreground`,
 `aria-current="page"`, and a yellow icon colour — not just one. The tab is a
 `::before` pseudo-element on each nav `Link` that extends 16px past the
 rail's own right edge (`-right-4`) so it reads as punched out of the rounded
@@ -558,8 +559,9 @@ included) and two identically-named navigation landmarks would be a
 screen-reader trap wherever that held. The active item's colour is
 `text-primary-strong`, not the rail's `--accent-yellow`: the rail's yellow
 measures 1.55:1 and stays legible only because it is one signal among four —
-an overhanging punched-out tab, a navy label, `aria-current`, and the icon
-colour itself. Neither the tab nor the navy label exists in this bar, so
+an overhanging punched-out tab, the label's own shift to `--card-foreground`,
+`aria-current`, and the icon colour itself. This bar has neither the tab nor
+a label colour that changes, so
 only `aria-current` and the icon colour carry the active state here, and the
 colour has to clear real contrast on its own: `text-primary-strong`
 measures 6.56:1 against `--card`. The content canvas's rounded top-left
