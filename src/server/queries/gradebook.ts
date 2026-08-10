@@ -5,6 +5,7 @@ import { deriveCourseProgress } from '@/server/derive/course-progress'
 import { groupItemsIntoWeeks, type GradeWeekView } from '@/server/derive/grade-weeks'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
+import { gradesHref } from '@/lib/routes'
 import { enrolledCourseIds, isEnrolled, unitStatesFor } from './enrollment'
 
 export type ChainNode = { id: string; ordinal: number; title: string; state: UnitState }
@@ -72,13 +73,38 @@ export async function getGradebook(
     progress: myProgress,
   } = unitStatesFor(courseId, userId, now)
 
+  /**
+   * Only `categories` is scoped to the course. Both functions below reach an
+   * item through its category — `computeCourseGrade` collects each
+   * category's own items, `groupItemsIntoWeeks` drops an item whose category
+   * it was not given — so scoping the items as well decides nothing, and
+   * having both meant neither could be tested: each shielded the other from
+   * every mutation. `groupItemsIntoWeeks`'s own contract already reads this
+   * way, that filtering a category out takes its items with it.
+   */
   const categories = gradeCategories.filter((c) => c.courseId === courseId)
-  const items = gradeItems.filter((i) => i.courseId === courseId)
   const myGrades = grades.filter((g) => g.userId === userId)
-  const courseGrade = computeCourseGrade(categories, items, myGrades, scheme)
+  const courseGrade = computeCourseGrade(categories, gradeItems, myGrades, scheme)
 
   const term = terms.find((t) => t.id === course.termId) ?? terms[0]!
   const progressPercent = deriveCourseProgress(courseLessons, myProgress)
+
+  /**
+   * Whether the course is finished, from the lesson rows rather than from
+   * `progressPercent`. `deriveCourseProgress` rounds for display: at 199 of
+   * 200 required lessons it returns `Math.round(99.5)` — 100 — and a label
+   * reading that number would tell a learner with a lesson still to go that
+   * they are done. `deriveUnitStates` resolves the same question from the
+   * rows, and every unit `done` is every required lesson complete.
+   *
+   * The `required` guard is what keeps a course with nothing in it out of
+   * "Complete". `deriveUnitStates` calls a unit with no required lessons
+   * `done` vacuously — it has to, or an empty unit would deadlock every unit
+   * released behind it — so a course of such units is entirely `done` for a
+   * learner who has opened none of it, beside a ring reading 0%.
+   */
+  const isComplete =
+    courseLessons.some((l) => l.required) && courseUnits.every((u) => states[u.id] === 'done')
 
   return {
     tabs: courses
@@ -86,7 +112,7 @@ export async function getGradebook(
       .map((c) => ({
         courseId: c.id,
         code: c.code,
-        href: `/grades?course=${c.id}`,
+        href: gradesHref(c.id),
         isCurrent: c.id === courseId,
       })),
     courseName: course.name,
@@ -99,8 +125,8 @@ export async function getGradebook(
       title: u.title,
       state: states[u.id]!,
     })),
-    statusLabel: progressPercent >= 100 ? 'Complete' : 'In-progress',
+    statusLabel: isComplete ? 'Complete' : 'In-progress',
     gradeLabel: courseGrade ? courseGrade.letter : '—',
-    weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn),
+    weeks: groupItemsIntoWeeks(gradeItems, categories, myGrades, scheme, term.startsOn),
   }
 }
