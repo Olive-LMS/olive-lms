@@ -155,8 +155,10 @@ export async function getPlanner(
   const view = options.view === 'week' ? 'week' : 'day'
   const kind = normalizePlannerKind(options.kind)
 
-  const requestedDate = options.date && isCalendarDate(options.date) ? options.date : dateKey(now)
-  const dateIso = requestedDate.slice(0, 10)
+  // No further trimming: `isCalendarDate` only accepts a string that equals
+  // its own bare-date round trip, which is exactly ten characters, and
+  // `dateKey` produces ten by construction.
+  const dateIso = options.date && isCalendarDate(options.date) ? options.date : dateKey(now)
 
   const enrolled = enrolledCourseIds(userId)
   const codeByCourse = new Map(courses.map((c) => [c.id, c.code]))

@@ -3,14 +3,16 @@ import type { Grade, GradeCategory, GradeItem, GradingScheme } from '@/fixtures/
 /**
  * The percentage at which a result starts passing under this scheme.
  *
- * Returns Infinity when no band passes, so a caller comparing `percent >=
- * passingFloor(scheme)` credits nothing rather than crediting everything —
- * which is what `Math.min()` of an empty list would do if the sign were the
- * other way round.
+ * A scheme where no band passes has a floor of Infinity, so a caller
+ * comparing `percent >= passingFloor(scheme)` credits nothing rather than
+ * everything. That falls out of `Math.min()` itself, which answers Infinity
+ * for an empty list — the identity that makes each further argument only
+ * able to lower the result. No separate empty-list branch: one would restate
+ * the value the language already gives, while reading as though it changed
+ * the answer.
  */
 export function passingFloor(scheme: GradingScheme): number {
-  const floors = scheme.bands.filter((b) => b.isPassing).map((b) => b.min)
-  return floors.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...floors)
+  return Math.min(...scheme.bands.filter((b) => b.isPassing).map((b) => b.min))
 }
 
 const DAY_MS = 86_400_000

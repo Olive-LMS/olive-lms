@@ -26,9 +26,10 @@ export type NotificationsView = {
  * replacement happen without changing whatever calls this.
  */
 export async function getNotifications(userId: string, now: string): Promise<NotificationsView> {
+  // `filter` already returns a fresh array, so sorting it in place cannot
+  // reorder the fixture module's own export.
   const mine = notifications
     .filter((n) => n.userId === userId)
-    .slice()
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
 
   return {

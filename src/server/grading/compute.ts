@@ -27,7 +27,10 @@ export function computeCourseGrade(
   const scored: { weight: number; percent: number }[] = []
   for (const category of categories) {
     const graded = items.filter((i) => i.categoryId === category.id && gradeByItem.has(i.id))
-    if (graded.length === 0) continue
+    // No separate empty-list check: summing no points gives 0, which this
+    // guard already excludes. A category with nothing graded and a category
+    // whose graded items are all worth zero points are the same case here —
+    // there is no ratio to compute either way.
     const possible = graded.reduce((sum, i) => sum + i.pointsPossible, 0)
     if (possible === 0) continue
     const earned = graded.reduce((sum, i) => sum + gradeByItem.get(i.id)!.points, 0)
@@ -41,10 +44,20 @@ export function computeCourseGrade(
   return { percent, letter: letterFor(percent, scheme) }
 }
 
-/** The first band whose floor the percentage reaches. Bands run high to low. */
+/**
+ * The first band whose floor the percentage reaches. Bands run high to low.
+ *
+ * A scheme with no band this percentage reaches is malformed — every usable
+ * scheme has a lowest band with a floor of zero, which any non-negative
+ * percentage clears, and `fixtures.test.ts` holds the shipped one to that.
+ * Falling back to the lowest band instead of saying so would answer a
+ * scheme that cannot grade the result with a letter it did not define, which
+ * reads as a grade rather than as the data defect it is.
+ */
 export function letterFor(percent: number, scheme: GradingScheme): string {
-  for (const band of scheme.bands) {
-    if (percent >= band.min) return band.letter
+  const band = scheme.bands.find((b) => percent >= b.min)
+  if (!band) {
+    throw new Error(`no band in grading scheme ${scheme.id} covers ${percent}%`)
   }
-  return scheme.bands[scheme.bands.length - 1]!.letter
+  return band.letter
 }
