@@ -74,13 +74,14 @@ const HAS_EVENT_CLASS =
   'after:-translate-x-1/2 after:rounded-full after:bg-olive after:content-[""]'
 
 /**
- * The planner's right-rail month calendar: `Calendar` (Task 11), given the
- * month `dateIso` falls in, the day itself marked with the same audited
- * `--pill-blue` pair `Calendar` already uses for "today" (`Calendar` has no
- * separate "selected day" concept of its own — the design's `.today` and
- * `.selected` rules paint identically, so reusing `today` for "the day this
- * screen is currently showing" reproduces that shared treatment rather than
- * inventing a second one), and every date in `eventDates` dotted.
+ * The planner's right-rail month calendar: `Calendar`
+ * (`src/components/ui/calendar.tsx`), given the month `dateIso` falls in,
+ * the day itself marked with the same audited `--pill-blue` pair `Calendar`
+ * already uses for "today" (`Calendar` has no separate "selected day"
+ * concept of its own — the design's `.today` and `.selected` rules paint
+ * identically, so reusing `today` for "the day this screen is currently
+ * showing" reproduces that shared treatment rather than inventing a second
+ * one), and every date in `eventDates` dotted.
  *
  * No month navigation: the design's own header carries prev/next buttons,
  * but this screen has no client state for them to update, the same reason
@@ -96,9 +97,9 @@ const HAS_EVENT_CLASS =
  * way down to `Calendar` and fail at request time with "Functions cannot be
  * passed directly to Client Components". `vitest`'s `jsdom` environment
  * renders straight to React with no server/client split at all, so nothing
- * in this file's own test suite can see this failure — only an actual
- * `next dev` render surfaced it, which is why the brief's own Step 6 (open
- * a browser) is not a formality.
+ * in this file's own test suite can see this failure — only rendering the
+ * page through an actual server surfaces it, which is why a component test
+ * suite alone cannot be trusted to prove this route works.
  */
 export function MiniCalendar({ dateIso, eventDates }: { dateIso: string; eventDates: string[] }) {
   const viewedDate = dateFromIso(dateIso)

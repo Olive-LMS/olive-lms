@@ -73,8 +73,8 @@ describe('PlannerPage', () => {
 
   // The toggle sits outside PlannerFilters — its own href-building code, so
   // PlannerFilters' own href tests prove nothing about it. Dropping `date`
-  // or `kind` here is the same real bug the brief calls out for the filter
-  // chips: switching view would silently jump back to today, or clear
+  // or `kind` here causes the same real bug a chip that drops either one
+  // causes: switching view would silently jump back to today, or clear
   // whatever filter was active.
   it('carries the viewed date and the active filter on the toggle links, not only on the filter chips', async () => {
     await renderPage({ date: '2026-05-21', kind: 'lab' })

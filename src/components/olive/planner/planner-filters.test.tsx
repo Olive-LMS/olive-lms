@@ -46,10 +46,10 @@ describe('PlannerFilters', () => {
     expect(classes).not.toContain('bg-olive')
   })
 
-  // The brief's own concern: a chip that dropped `view` or `date` from its
-  // href would silently move the reader to another day, or another view,
-  // the moment they touched a filter — a real bug a user hits, not a
-  // theoretical one. Checking only the "Labs" chip (the test above) leaves
+  // A chip that dropped `view` or `date` from its href would silently move
+  // the reader to another day, or another view, the moment they touched a
+  // filter — a real bug a user hits, not a theoretical one. Checking only
+  // the "Labs" chip (the test above) leaves
   // the other three chips' hrefs unasserted; a mutation that broke only
   // "All", "Lectures", or "Exams" would pass every test above. This reads
   // all four hrefs, in order, from one render — a positional array
@@ -68,10 +68,11 @@ describe('PlannerFilters', () => {
     ])
   })
 
-  // Test 3 above only ever exercises 'lab' as the active kind, alongside
-  // 'all' staying inactive in the same render. A chip-to-kind mapping bug
-  // affecting only 'lecture' or 'exam' — the two kinds no other test in
-  // this file marks active — would pass every assertion above it.
+  // "marks the active filter for assistive technology" above only ever
+  // exercises 'lab' as the active kind, alongside 'all' staying inactive in
+  // the same render. A chip-to-kind mapping bug affecting only 'lecture' or
+  // 'exam' — the two kinds no other test in this file marks active — would
+  // pass every assertion above it.
   it.each([
     ['all', 'All'],
     ['lecture', 'Lectures'],
