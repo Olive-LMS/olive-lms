@@ -87,11 +87,23 @@ function WeekVerdict({ isPassing }: { isPassing: boolean | null }) {
  * `aria-label` gives assistive technology the same word without adding a
  * second on-page copy of it. The fill itself is the same non-text 3:1 case
  * `WeekVerdict`'s own circle is, audited alongside it.
+ *
+ * `role="img"` is what makes the `aria-label` legal here, not decoration:
+ * a bare `span` carries the implicit ARIA role `generic`, which the ARIA
+ * spec excludes from name calculation altogether, so `aria-label` on one is
+ * prohibited outright — axe's `aria-prohibited-attr` rule catches exactly
+ * this, on exactly this element, in a real browser; nothing under jsdom
+ * evaluates ARIA role/attribute legality, so no unit test could have. `img`
+ * is the smallest role that both accepts a label and fits what the chip
+ * actually is: a small painted icon standing in for a word, the same
+ * reasoning a `role="img"` `<span>` icon carries anywhere else one replaces
+ * an `<img>` with no bitmap behind it.
  */
 function ItemVerdict({ isPassing }: { isPassing: boolean | null }) {
   if (isPassing === null) return <span>{EM_DASH}</span>
   return (
     <span
+      role="img"
       aria-label={isPassing ? 'Passed' : 'Not passed'}
       className={cn(
         'grid size-[18px] place-items-center rounded-full',

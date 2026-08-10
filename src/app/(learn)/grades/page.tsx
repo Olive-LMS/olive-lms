@@ -20,6 +20,14 @@ const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
  * has no counterpart in the design's own single-course mock either, but
  * `GradebookView.tabs` exists for exactly this purpose — reusing the same
  * pill-nav treatment `CourseDetailPage`'s own section tabs already carry.
+ *
+ * The sole `<h2 className="sr-only">` below exists for the same reason
+ * `CoursesPage`'s own identical comment already gives: `AccordionHeader`
+ * (inside `GradeWeek`, by way of `src/components/ui/accordion.tsx`) renders
+ * an actual `<h3>` around every week's trigger, unconditionally — Radix's
+ * own implementation, not a prop this page or `GradeWeek` can turn off. Left
+ * with nothing between it and this page's one `<h1>`, that h3 jumps two
+ * levels and fails axe's heading-order rule.
  */
 export default async function GradesPage({
   searchParams,
@@ -77,6 +85,8 @@ export default async function GradesPage({
           <ScoreRing value={view.gradeLabel} label="Course grade" tone="yellow" />
         </div>
       </div>
+
+      <h2 className="sr-only">Weekly grades</h2>
 
       {/* One shared root, not one per week: Radix's roving tabindex — the
           ArrowUp/ArrowDown/Home/End keyboard pattern the ARIA APG accordion
