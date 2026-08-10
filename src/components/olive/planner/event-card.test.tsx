@@ -99,6 +99,19 @@ describe('PlannerEventCard', () => {
     expect(screen.getByText('9am, 20 May')).toHaveClass('bg-pill-dark')
   })
 
+  // A narrow lane — the week grid's own day columns, not the day grid's
+  // wide one — can squeeze this card well below the width its two badges
+  // and their gap want. Without a way to stop content escaping the card's
+  // own box, the row overflows past the card's right edge and, in a narrow
+  // enough neighbour, bleeds into the day column beside it: confirmed by
+  // rendering the pair in a real browser at week-grid column widths before
+  // this class existed, screenshotted, and watched with `overflow-hidden`
+  // removed — see `docs/notes/planner-grades-notifications.md`.
+  it("clips its own content at its own edge, rather than letting it escape into a neighbour's column", () => {
+    render(<PlannerEventCard event={event({ column: 1, columnCount: 2 })} />)
+    expect(screen.getByRole('link')).toHaveClass('overflow-hidden')
+  })
+
   // `toHaveAccessibleName` above can pass from `aria-label` alone, even if
   // the title or course code were never actually painted as visible text —
   // aria-label overrides the browser's default name computation entirely,
