@@ -58,8 +58,21 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
                 // behind the icon and label there.
                 'before:absolute before:top-0.5 before:bottom-0.5 before:left-1.5 before:-right-4',
                 'before:rounded-l-[14px] before:bg-card before:shadow-card before:-z-10 before:content-[""]',
+                // The active label is `--card-foreground`, not the design's
+                // own `--accent-navy`. The two are near-identical dark inks
+                // in the light theme, but only one of them moves with the
+                // surface underneath it: this label sits on the tab's
+                // `bg-card`, and `.dark` takes `--card` to `#171A21` while
+                // `--accent-navy` (`#011948`) stays put — navy on that
+                // measures 1.02:1, an active nav label that is simply not
+                // there in dark mode. `--card-foreground` is the token for
+                // text on this exact surface and carries its own dark value,
+                // which is the same rule every other colour in this codebase
+                // already follows: a semantic token `.dark` redefines, or a
+                // brand-fixed pair whose contrast is self-contained. Raw
+                // `--accent-navy` is neither.
                 isActive
-                  ? 'text-accent-navy before:opacity-100'
+                  ? 'text-card-foreground before:opacity-100'
                   : 'text-muted-foreground-subtle before:opacity-0 hover:text-foreground',
               )}
             >

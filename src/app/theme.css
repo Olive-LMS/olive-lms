@@ -290,10 +290,10 @@
      relationship the light theme has is kept, without either value being a
      light-mode colour rendered unchanged on a dark surface. --foreground
      (dark theme) clears AA against both — 13.15:1 on --note-surface, 10.43:1
-     on --note-body, the same arithmetic as the :root note above — so no
-     fallback to a different text tier was needed in this theme either; that
-     was checked, not assumed, against several candidate pairs before these
-     were chosen. */
+     on --note-body, the same arithmetic as the :root note above — so this
+     theme needs no fallback to a different text tier either.
+     theme.contrast.test.ts asserts both ratios, so a later edit to any of
+     the three tokens cannot quietly drop one under the floor. */
   --note-surface: #2a2116;
   --note-body: #2e3344;
 
