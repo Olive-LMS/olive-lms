@@ -220,9 +220,9 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
  * the same way the `--pill-*` pairs are: white on `#011948` measures about
  * 17:1 and neither side moves between themes, so no `.dark` value is missing
  * and no pairing here could drift. What it must never be is *text* over a
- * surface `.dark` redefines; on `--card` in dark it measures 1.02:1. The rail
- * used it that way once and now uses `--card-foreground`, the pair directly
- * above.
+ * surface `.dark` redefines: on `--card` in dark it measures 1.02:1, which
+ * is why the rail's active label takes `--card-foreground`, the pair
+ * directly above, rather than the design's own navy.
  */
 
 /** Every surface a control or a focus ring can land on in this app. */

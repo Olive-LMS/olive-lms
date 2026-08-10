@@ -107,10 +107,10 @@ describe('the local-accessor scanner', () => {
   })
 
   /**
-   * A component is where this guard's own blind spot used to be, so the one
-   * thing that could reopen it gets a case of its own: parsing JSX as if it
-   * were plain TypeScript. That misparse throws nothing and reports nothing
-   * — it returns an empty list, which reads exactly like a clean file.
+   * The one thing that could blind this scan to a whole component gets a
+   * case of its own: parsing JSX as if it were plain TypeScript. That
+   * misparse throws nothing and reports nothing — it returns an empty list,
+   * which reads exactly like a clean file.
    */
   it('finds an accessor called inside JSX', () => {
     expect(localAccessorsIn('const el = <time title={d.getMonth()} />', 'probe.tsx')).toEqual([

@@ -77,10 +77,11 @@ export async function getGradebook(
    * Only `categories` is scoped to the course. Both functions below reach an
    * item through its category — `computeCourseGrade` collects each
    * category's own items, `groupItemsIntoWeeks` drops an item whose category
-   * it was not given — so scoping the items as well decides nothing, and
-   * having both meant neither could be tested: each shielded the other from
-   * every mutation. `groupItemsIntoWeeks`'s own contract already reads this
-   * way, that filtering a category out takes its items with it.
+   * it was not given — so scoping the items as well would decide nothing,
+   * and would leave neither filter testable: each would shield the other
+   * from every mutation aimed at it. `groupItemsIntoWeeks`'s own contract
+   * already reads this way, that filtering a category out takes its items
+   * with it.
    */
   const categories = gradeCategories.filter((c) => c.courseId === courseId)
   const myGrades = grades.filter((g) => g.userId === userId)
