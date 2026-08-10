@@ -203,7 +203,27 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   // 4.5:1 text floor this pair checks.
   ['--foreground', '--muted'],
   ['--foreground', '--border'],
+  // sidebar-rail.tsx: the active nav item's label, on the overhanging tab's
+  // own bg-card. Listed as its own pair rather than folded into
+  // ['--foreground', '--card'] above, even though the two foregrounds hold
+  // equal values in both themes today: a later change to --card-foreground
+  // alone would move this call site and nothing else, and this is the
+  // assertion that would notice.
+  ['--card-foreground', '--card'],
 ]
+
+/**
+ * `--accent-navy` is deliberately absent from the list above, and it is the
+ * one raw palette colour where that needs saying. It carries text in exactly
+ * one place — `score-ring.tsx`'s label pill, `bg-accent-navy` under a literal
+ * `text-white` — where it is the *background*, brand-fixed, and self-contained
+ * the same way the `--pill-*` pairs are: white on `#011948` measures about
+ * 17:1 and neither side moves between themes, so no `.dark` value is missing
+ * and no pairing here could drift. What it must never be is *text* over a
+ * surface `.dark` redefines; on `--card` in dark it measures 1.02:1. The rail
+ * used it that way once and now uses `--card-foreground`, the pair directly
+ * above.
+ */
 
 /** Every surface a control or a focus ring can land on in this app. */
 const SURFACES = ['--background', '--card', '--muted'] as const
