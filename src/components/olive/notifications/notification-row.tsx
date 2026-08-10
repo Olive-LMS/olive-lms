@@ -40,10 +40,13 @@ const KIND_STYLE: Record<NotificationKind, { icon: IconName; circle: string; gly
  *
  * The source design carries "unread" in a 6%-alpha wash over the row, a
  * 40%-alpha ring, and bold body text. None of that reaches a screen reader,
- * so an unread row also opens with a visually-hidden "Unread." span inside
- * the link, landing the fact in the row's accessible name rather than only
- * its paint — `notification-row.test.tsx` fails "announces unread rather
- * than only tinting them" once that span is removed.
+ * so an unread row also carries a visually-hidden "Unread." span, first
+ * inside the text column and so first in the link's accessible name — the
+ * kind circle sits ahead of it in the DOM but is `aria-hidden`, and
+ * contributes nothing to that name. The fact lands in what the row is
+ * announced as rather than only in its paint; `notification-row.test.tsx`
+ * fails "announces unread rather than only tinting them" once that span is
+ * removed.
  *
  * The wash and the ring are two independent layers, not one stacked class
  * list, and that split is load-bearing rather than decorative. `cn()` is
