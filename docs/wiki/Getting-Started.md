@@ -38,11 +38,11 @@ until every service's own healthcheck reports healthy.
 
 ## What Docker gives you
 
-| Service | Port | Purpose |
-|---|---|---|
-| postgres | 5432 | Application database |
-| minio | 9000 / 9001 | S3-compatible object storage; console on 9001 |
-| mailpit | 1025 / 8025 | Catches outgoing mail; inbox on 8025 |
+| Service  | Port        | Purpose                                       |
+| -------- | ----------- | --------------------------------------------- |
+| postgres | 5432        | Application database                          |
+| minio    | 9000 / 9001 | S3-compatible object storage; console on 9001 |
+| mailpit  | 1025 / 8025 | Catches outgoing mail; inbox on 8025          |
 
 Local development defaults to `EMAIL_PROVIDER=smtp` pointed at mailpit
 (already set in `.env.example`), so nothing sent through the email adapter
@@ -51,7 +51,7 @@ ever leaves your machine.
 ## Checks
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test    # unit
+pnpm typecheck && pnpm lint && pnpm format && pnpm test   # unit; format is a check, not a rewrite
 pnpm test:e2e                                # Playwright, against a real production build
 ```
 

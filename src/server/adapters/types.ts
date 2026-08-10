@@ -35,7 +35,10 @@ export interface IdentityProvider {
 }
 
 export interface ObjectStorage {
-  presignUpload(key: string, contentType: string): Promise<{ url: string; fields: Record<string, string> }>
+  presignUpload(
+    key: string,
+    contentType: string,
+  ): Promise<{ url: string; fields: Record<string, string> }>
   presignDownload(key: string, expiresInSeconds: number): Promise<string>
   delete(key: string): Promise<void>
 }

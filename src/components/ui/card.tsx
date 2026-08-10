@@ -31,7 +31,7 @@ export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement>
    * it is depends on where the card sits in the page's outline — a page
    * whose cards are the first tier under its `<h1>` needs `<h2>`, or the
    * document skips a level and fails axe's heading-order check. Defaults
-   * to 3, the level this component has always rendered.
+   * to 3.
    */
   level?: 1 | 2 | 3 | 4 | 5 | 6
 }

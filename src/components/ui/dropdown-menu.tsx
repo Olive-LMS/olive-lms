@@ -9,9 +9,9 @@ const DropdownMenu = (props: React.ComponentProps<typeof DropdownMenuPrimitive.R
   <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 )
 
-const DropdownMenuPortal = (
-  props: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>,
-) => <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+const DropdownMenuPortal = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) => (
+  <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+)
 
 const DropdownMenuSub = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) => (
   <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />
@@ -66,8 +66,9 @@ const DropdownMenuContent = React.forwardRef<
 ))
 DropdownMenuContent.displayName = 'DropdownMenuContent'
 
-export interface DropdownMenuItemProps
-  extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> {
+export interface DropdownMenuItemProps extends React.ComponentPropsWithoutRef<
+  typeof DropdownMenuPrimitive.Item
+> {
   inset?: boolean
   variant?: 'default' | 'destructive'
 }
@@ -156,8 +157,9 @@ const DropdownMenuRadioItem = React.forwardRef<
 ))
 DropdownMenuRadioItem.displayName = 'DropdownMenuRadioItem'
 
-export interface DropdownMenuLabelProps
-  extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> {
+export interface DropdownMenuLabelProps extends React.ComponentPropsWithoutRef<
+  typeof DropdownMenuPrimitive.Label
+> {
   inset?: boolean
 }
 
@@ -200,8 +202,9 @@ const DropdownMenuShortcut = React.forwardRef<HTMLSpanElement, React.ComponentPr
 )
 DropdownMenuShortcut.displayName = 'DropdownMenuShortcut'
 
-export interface DropdownMenuSubTriggerProps
-  extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> {
+export interface DropdownMenuSubTriggerProps extends React.ComponentPropsWithoutRef<
+  typeof DropdownMenuPrimitive.SubTrigger
+> {
   inset?: boolean
 }
 

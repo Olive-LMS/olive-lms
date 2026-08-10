@@ -5,10 +5,19 @@ import { join, relative, resolve } from 'node:path'
 const css = readFileSync(resolve(process.cwd(), 'src/app/theme.css'), 'utf8')
 const globals = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf8')
 
-/** Read a custom property's value out of a given selector block. */
+/**
+ * Read a custom property's value out of a given selector block, lowercased
+ * so a hex literal compares equal regardless of the case it's written in —
+ * `#51B688` and `#51b688` are the same colour, and Prettier's own CSS
+ * formatter normalizes to lowercase, which this file's assertions should
+ * not need to track.
+ */
 function token(selector: string, name: string): string | undefined {
   const block = css.split(selector)[1]?.split('}')[0] ?? ''
-  return block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim()
+  return block
+    .match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
+    ?.trim()
+    .toLowerCase()
 }
 
 /** Every property declared in a given selector block, in source order. */
@@ -28,20 +37,20 @@ function componentSources(dir = resolve(process.cwd(), 'src')): string[] {
 
 describe('Olive design tokens', () => {
   it('pins the brand palette to the handoff values', () => {
-    expect(token(':root {', '--olive')).toBe('#51B688')
+    expect(token(':root {', '--olive')).toBe('#51b688')
     expect(token(':root {', '--olive-dark')).toBe('#178654')
-    expect(token(':root {', '--olive-mint')).toBe('#8EDAB7')
-    expect(token(':root {', '--olive-pale')).toBe('#E6F5EE')
+    expect(token(':root {', '--olive-mint')).toBe('#8edab7')
+    expect(token(':root {', '--olive-pale')).toBe('#e6f5ee')
   })
 
   it('maps shadcn semantic names onto Olive values', () => {
     expect(token(':root {', '--primary')).toBe('#178654')
-    expect(token(':root {', '--background')).toBe('#FFFFFF')
-    expect(token(':root {', '--foreground')).toBe('#1C1C28')
-    expect(token(':root {', '--muted')).toBe('#F6F8FA')
-    expect(token(':root {', '--border')).toBe('#E4E4EB')
-    expect(token(':root {', '--accent-foreground')).toBe('#0F6B42')
-    expect(token(':root {', '--destructive')).toBe('#D32F2F')
+    expect(token(':root {', '--background')).toBe('#ffffff')
+    expect(token(':root {', '--foreground')).toBe('#1c1c28')
+    expect(token(':root {', '--muted')).toBe('#f6f8fa')
+    expect(token(':root {', '--border')).toBe('#e4e4eb')
+    expect(token(':root {', '--accent-foreground')).toBe('#0f6b42')
+    expect(token(':root {', '--destructive')).toBe('#d32f2f')
   })
 
   it('carries the handoff layout constants', () => {
@@ -69,15 +78,16 @@ describe('Olive design tokens', () => {
   })
 
   it('keeps the raw brand green available for non-text surfaces', () => {
-    expect(token(':root {', '--olive')).toBe('#51B688')
+    expect(token(':root {', '--olive')).toBe('#51b688')
     expect(token(':root {', '--primary')).not.toBe(token(':root {', '--olive'))
   })
 
   it('keeps the radius ladder monotonic by deriving it all from --radius', () => {
-    // Remapping --radius-lg alone left Tailwind's defaults either side of
-    // it, so rounded-xl (12px) came out smaller than rounded-lg (20px) and
-    // a shadcn Dialog or Input added later would render tighter than a
-    // Card. Every step is now an offset from --radius, in order.
+    // Remapping only --radius-lg would leave Tailwind's defaults on either
+    // side of it: rounded-xl (12px) would come out smaller than rounded-lg
+    // (20px), and a shadcn Dialog or Input added later would render tighter
+    // than a Card. Every step is an offset from --radius, in order, to keep
+    // the ladder monotonic.
     const base = 20 // --radius: 1.25rem
     const offsets = new Map<string, number>()
     for (const [, step, sign, px] of globals.matchAll(
@@ -98,12 +108,13 @@ describe('Olive design tokens', () => {
   it('gives every shadow a dark value', () => {
     // A shadow is depth against a surface, and every surface in this app
     // moves between themes, so a shadow tuned for one and left undeclared in
-    // the other paints the wrong thing on half the screens. `--shadow-strip`
-    // was exactly that for a while, and it was invisible because it was not
-    // a token at all — it lived as a literal in the component, where a scan
-    // of theme.css could not see it. A shadow that genuinely should not move
-    // needs naming as an exemption here, the same way `Toaster` is named in
-    // the data-slot guard, rather than quietly omitting a `.dark` line.
+    // the other paints the wrong thing on half the screens. A shadow written
+    // as a literal in a component rather than as a token in theme.css would
+    // be invisible to this check entirely — `--shadow-strip` avoids that by
+    // living here as a named token instead. A shadow that genuinely should
+    // not move needs naming as an exemption here, the same way `Toaster` is
+    // named in the data-slot guard, rather than quietly omitting a `.dark`
+    // line.
     const light = tokenNames(':root {').filter((name) => name.startsWith('--shadow-'))
     const dark = new Set(tokenNames('.dark {'))
     expect(light.length).toBeGreaterThan(0)
@@ -113,10 +124,9 @@ describe('Olive design tokens', () => {
   })
 
   it('keeps every colour a component paints in theme.css, whatever utility carries it', () => {
-    // The narrower version of this check was a grep for `bg-[#`, `text-[#`
-    // and `border-[#` — run by hand, and it did catch a real defect (the
-    // video frame's background and gradient, written as literals). It could
-    // not have caught the next one: the continue strip's drop shadow was an
+    // A grep for `bg-[#`, `text-[#` and `border-[#` alone would catch a
+    // defect like the video frame's background and gradient, written as
+    // literals — but not one like the continue strip's drop shadow, an
     // `rgba()` inside `shadow-[…]`, which is neither a hex nor any of those
     // three prefixes. What both have in common is the shape, not the prefix
     // — a colour written inside a Tailwind arbitrary value — so that is what
@@ -127,7 +137,9 @@ describe('Olive design tokens', () => {
     const offenders: string[] = []
     for (const file of componentSources()) {
       const source = readFileSync(file, 'utf8')
-      for (const [match] of source.matchAll(/[\w.-]+-\[[^\]]*(?:#[0-9a-fA-F]{3,8}|rgba?\()[^\]]*\]/g)) {
+      for (const [match] of source.matchAll(
+        /[\w.-]+-\[[^\]]*(?:#[0-9a-fA-F]{3,8}|rgba?\()[^\]]*\]/g,
+      )) {
         offenders.push(`${relative(process.cwd(), file)}: ${match}`)
       }
     }
@@ -136,8 +148,8 @@ describe('Olive design tokens', () => {
 
   it('separates text-bearing tokens from their raw decorative counterparts', () => {
     // Raw handoff values fail AA behind text; the semantic tokens are safe.
-    expect(token(':root {', '--accent-red')).toBe('#E73D3E')
-    expect(token(':root {', '--destructive')).toBe('#D32F2F')
-    expect(token(':root {', '--secondary-foreground')).toBe('#1C1C28')
+    expect(token(':root {', '--accent-red')).toBe('#e73d3e')
+    expect(token(':root {', '--destructive')).toBe('#d32f2f')
+    expect(token(':root {', '--secondary-foreground')).toBe('#1c1c28')
   })
 })

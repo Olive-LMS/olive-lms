@@ -9,8 +9,10 @@ import { activeNavId, type NavItem } from './nav-config'
 /**
  * The 88px navigation rail.
  *
- * The active item renders a white tab that overhangs the rail's right edge by
- * 16px, so it reads as punched out of the canvas's rounded corner. Two things
+ * The active item renders a `--card` tab that overhangs the rail's right edge
+ * by 16px, so it reads as punched out of the canvas's rounded corner. White
+ * in the light theme, and `.dark`'s own card colour in the dark one — the
+ * label above it takes `--card-foreground` for that reason. Two things
  * make that fragile and both are load-bearing: the overhang dies under any
  * `overflow-hidden` ancestor, and the tab's `z-index: -10` only paints behind
  * the icon and label because of where it resolves. The `aside` below is the
@@ -30,9 +32,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
   const active = activeNavId(nav, pathname)
 
   return (
-    <aside
-      className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5"
-    >
+    <aside className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5">
       <Link
         href="/dashboard"
         aria-label="Olive home"
@@ -41,7 +41,10 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
         <Icon name="leaf" size={26} aria-hidden />
       </Link>
 
-      <nav aria-label="Primary" className="relative flex w-full flex-1 flex-col items-center gap-0.5 pt-1.5">
+      <nav
+        aria-label="Primary"
+        className="relative flex w-full flex-1 flex-col items-center gap-0.5 pt-1.5"
+      >
         {nav.map((item) => {
           const isActive = item.id === active
           return (
@@ -57,8 +60,21 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
                 // behind the icon and label there.
                 'before:absolute before:top-0.5 before:bottom-0.5 before:left-1.5 before:-right-4',
                 'before:rounded-l-[14px] before:bg-card before:shadow-card before:-z-10 before:content-[""]',
+                // The active label is `--card-foreground`, not the design's
+                // own `--accent-navy`. The two are near-identical dark inks
+                // in the light theme, but only one of them moves with the
+                // surface underneath it: this label sits on the tab's
+                // `bg-card`, and `.dark` takes `--card` to `#171A21` while
+                // `--accent-navy` (`#011948`) stays put — navy on that
+                // measures 1.02:1, an active nav label that is simply not
+                // there in dark mode. `--card-foreground` is the token for
+                // text on this exact surface and carries its own dark value,
+                // which is the same rule every other colour in this codebase
+                // already follows: a semantic token `.dark` redefines, or a
+                // brand-fixed pair whose contrast is self-contained. Raw
+                // `--accent-navy` is neither.
                 isActive
-                  ? 'text-accent-navy before:opacity-100'
+                  ? 'text-card-foreground before:opacity-100'
                   : 'text-muted-foreground-subtle before:opacity-0 hover:text-foreground',
               )}
             >
@@ -66,11 +82,12 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
                 className={cn(
                   'grid size-5.5 place-items-center',
                   // The active state is carried four separate ways here —
-                  // this overhanging tab, the navy label colour, aria-current,
-                  // and this icon colour — so the icon is not the sole
-                  // indicator of the active state and WCAG 1.4.11's non-text
-                  // contrast threshold does not apply to it. --accent-yellow
-                  // is 1.55:1 on --card; that is intentional, not a bug.
+                  // this overhanging tab, the label's own colour shift to
+                  // --card-foreground, aria-current, and this icon colour —
+                  // so the icon is not the sole indicator of the active state
+                  // and WCAG 1.4.11's non-text contrast threshold does not
+                  // apply to it. --accent-yellow is 1.55:1 on --card; that is
+                  // intentional, not a bug.
                   isActive && 'text-accent-yellow',
                 )}
               >

@@ -58,7 +58,11 @@ export default async function CourseDetailPage({
       >
         {COURSE_TABS.map((tab) =>
           tab.href ? (
-            <Link key={tab.label} href={tab.href} className={`${TAB_CLASS} text-muted-foreground-subtle`}>
+            <Link
+              key={tab.label}
+              href={tab.href}
+              className={`${TAB_CLASS} text-muted-foreground-subtle`}
+            >
               {tab.label}
             </Link>
           ) : (
@@ -112,7 +116,9 @@ export default async function CourseDetailPage({
                 >
                   <span className="min-w-0">
                     <span className="block text-xs font-semibold text-foreground">{item.body}</span>
-                    <span className="block text-[10px] text-muted-foreground-subtle">{item.agoLabel}</span>
+                    <span className="block text-[10px] text-muted-foreground-subtle">
+                      {item.agoLabel}
+                    </span>
                   </span>
                 </li>
               ))}

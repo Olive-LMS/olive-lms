@@ -2,14 +2,30 @@ import { describe, expect, it } from 'vitest'
 import type { Lesson, LessonProgress } from '@/fixtures/types'
 import { deriveCourseProgress } from './course-progress'
 
-const lesson = (id: string, required = true): Lesson =>
-  ({ id, unitId: 'u', ordinal: 1, title: id, subtitle: '', kind: 'video', durationSeconds: 100, required })
-const done = (lessonId: string): LessonProgress =>
-  ({ id: `p_${lessonId}`, userId: 'u', lessonId, positionSeconds: 100, completedAt: '2026-05-20T10:00:00.000Z' })
+const lesson = (id: string, required = true): Lesson => ({
+  id,
+  unitId: 'u',
+  ordinal: 1,
+  title: id,
+  subtitle: '',
+  kind: 'video',
+  durationSeconds: 100,
+  required,
+})
+const done = (lessonId: string): LessonProgress => ({
+  id: `p_${lessonId}`,
+  userId: 'u',
+  lessonId,
+  positionSeconds: 100,
+  completedAt: '2026-05-20T10:00:00.000Z',
+})
 
 const run = (total: number, complete: number, required = true) => {
   const lessons = Array.from({ length: total }, (_, i) => lesson(`l${i}`, required))
-  return deriveCourseProgress(lessons, lessons.slice(0, complete).map((l) => done(l.id)))
+  return deriveCourseProgress(
+    lessons,
+    lessons.slice(0, complete).map((l) => done(l.id)),
+  )
 }
 
 describe('deriveCourseProgress', () => {
@@ -28,11 +44,15 @@ describe('deriveCourseProgress', () => {
     expect(run(40, 23)).toBe(58)
   })
 
-  it.each([[20, 14, 70], [20, 9, 45], [25, 3, 12], [4, 0, 0], [10, 10, 100]])(
-    'returns %i of %i as %i%%', (total, complete, expected) => {
-      expect(run(total, complete)).toBe(expected)
-    },
-  )
+  it.each([
+    [20, 14, 70],
+    [20, 9, 45],
+    [25, 3, 12],
+    [4, 0, 0],
+    [10, 10, 100],
+  ])('returns %i of %i as %i%%', (total, complete, expected) => {
+    expect(run(total, complete)).toBe(expected)
+  })
 
   it('excludes optional lessons from both sides of the ratio', () => {
     const lessons = [lesson('a'), lesson('b'), lesson('c', false)]
@@ -46,7 +66,13 @@ describe('deriveCourseProgress', () => {
 
   it('does not count a started-but-unfinished lesson', () => {
     const lessons = [lesson('a'), lesson('b')]
-    const partway: LessonProgress = { id: 'p', userId: 'u', lessonId: 'a', positionSeconds: 99, completedAt: null }
+    const partway: LessonProgress = {
+      id: 'p',
+      userId: 'u',
+      lessonId: 'a',
+      positionSeconds: 99,
+      completedAt: null,
+    }
     expect(deriveCourseProgress(lessons, [partway])).toBe(0)
   })
 })

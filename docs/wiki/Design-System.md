@@ -1,7 +1,7 @@
 # Design System
 
 Olive's visual language is token-driven. `src/app/theme.css` is the one place
-a colour is defined, and the one place a radius or shadow *value* is defined.
+a colour is defined, and the one place a radius or shadow _value_ is defined.
 Tailwind picks them up through the `@theme inline` block in
 `src/app/globals.css`, and the shadcn/ui primitives under
 `src/components/ui/` read them through their semantic names — so they render
@@ -31,15 +31,17 @@ before you go looking for a token that is not there:
 
 Browse it live at `/design-system`: eight colours from the raw brand palette,
 every `Button` and `Badge` variant (six and eight), one working example of
-each of the fourteen component families in `src/components/ui/`, all 50
-icons, and both brand illustrations, in either theme.
+fourteen of `src/components/ui/`'s fifteen component families — `Calendar`
+is the exception, composed directly into the planner screen rather than
+shown here — all 50 icons, and both brand illustrations, in either theme.
 
 The colour strip there is a sample of the palette, not the token list.
-`theme.css`'s `:root` declares 57 colour-valued custom properties; the eight
-on the page are brand and accent values, and every semantic, pill, note,
-video and chart token — along with `--olive-2`, `--accent-yellow-2`,
-`--accent-orange`, `--accent-blue-deep` and `--accent-purple` — is defined
-only in `theme.css`. Read that file for the full set.
+`theme.css`'s `:root` declares 69 custom properties in total, most of them
+colour; the eight on the page are brand and accent values, and every
+semantic, pill, note, video and chart token — along with `--olive-2`,
+`--accent-yellow-2`, `--accent-orange`, `--accent-blue-deep` and
+`--accent-purple` — is defined only in `theme.css`. Read that file for the
+full set.
 
 ## The short version
 
@@ -53,7 +55,7 @@ figures.
    `shadow-[…rgba(…)…]` alike, since both have shipped here once. The
    `white`/`black` exceptions above are on the record, not a precedent.
 2. **Text takes an ink tier; fills take a fill token.** `--primary` is a
-   fill. Primary-coloured *text* is `--primary-strong`.
+   fill. Primary-coloured _text_ is `--primary-strong`.
 3. **De-emphasis comes from the surface, never from opacity.** No component
    in this repository fades text to make it recede.
 4. **Match a radius by its pixel value, not by its name.** This app's radius
@@ -78,13 +80,13 @@ Every ratio below is recomputed from `theme.css` with the same
 relative-luminance arithmetic `src/app/theme.contrast.test.ts` runs, light
 theme first, dark theme second.
 
-| Text token | on `--background` | on `--card` | on `--muted` |
-|---|---|---|---|
-| `--foreground` | 16.85 / 15.69 | 16.85 / 14.47 | 15.83 / 13.55 |
-| `--muted-foreground` | 7.04 / 7.30 | 7.04 / 6.73 | 6.61 / 6.30 |
-| `--muted-foreground-subtle` | 4.86 / 5.46 | 4.86 / 5.04 | 4.56 / 4.72 |
-| `--primary` *(as text)* | 4.59 / 9.63 | 4.59 / 8.88 | **4.31** / 8.32 |
-| `--primary-strong` | 6.56 / 11.56 | 6.56 / 10.66 | 6.16 / 9.99 |
+| Text token                  | on `--background` | on `--card`   | on `--muted`    |
+| --------------------------- | ----------------- | ------------- | --------------- |
+| `--foreground`              | 16.85 / 15.69     | 16.85 / 14.47 | 15.83 / 13.55   |
+| `--muted-foreground`        | 7.04 / 7.30       | 7.04 / 6.73   | 6.61 / 6.30     |
+| `--muted-foreground-subtle` | 4.86 / 5.46       | 4.86 / 5.04   | 4.56 / 4.72     |
+| `--primary` _(as text)_     | 4.59 / 9.63       | 4.59 / 8.88   | **4.31** / 8.32 |
+| `--primary-strong`          | 6.56 / 11.56      | 6.56 / 10.66  | 6.16 / 9.99     |
 
 `--primary` is the one that fails: as text on `--muted` it is 4.31:1, under
 AA's 4.5:1 floor for normal text. It is a **fill** token — a button
@@ -114,25 +116,28 @@ unmeasured, not that it is safe.
 Four colour pairs exist only to be a pill: a background token and its own
 foreground token, used together and never apart.
 
-| Pair | Ratio |
-|---|---|
-| `--pill-dark-foreground` on `--pill-dark` | 7.04:1 |
-| `--pill-grey-foreground` on `--pill-grey` | 12.53:1 |
-| `--pill-blue-foreground` on `--pill-blue` | 7.85:1 |
+| Pair                                          | Ratio   |
+| --------------------------------------------- | ------- |
+| `--pill-dark-foreground` on `--pill-dark`     | 7.04:1  |
+| `--pill-grey-foreground` on `--pill-grey`     | 12.53:1 |
+| `--pill-blue-foreground` on `--pill-blue`     | 7.85:1  |
 | `--pill-yellow-foreground` on `--pill-yellow` | 10.98:1 |
 
 Each figure holds in both themes, because `.dark` does not redefine any of
 the eight tokens. That is not an oversight — it is the property that makes
 them usable. A pill is its own background: it is not layered over `--card`,
 so nothing behind it changes when the theme does, and its contrast is
-self-contained. A translucent fill has no such guarantee, and this codebase
-has already been bitten by one. A current unit's node on the course journey
-was first built as `--accent-yellow` at 15% opacity over `--card`. In the
-light theme that composites to `rgb(255,247,223)` with `--accent-navy` on it
-at 15.90:1 — comfortably safe. `.dark` redefines `--card` to `#171A21`, the
-same composite lands on `rgb(58,52,35)`, and the same navy measures 1.37:1.
-The numeral was unreadable, and no amount of light-theme arithmetic could
-have seen it. The node now fills solid with the `--pill-yellow` pair.
+self-contained. A translucent fill has no such guarantee — its rendered
+result depends on whatever sits behind it, and a token like `--card` that
+`.dark` redefines can move that backdrop without the arithmetic noticing.
+The course journey's current-unit node shows the failure concretely: at
+`--accent-yellow` painted at 15% opacity over `--card`, the light theme
+composites to `rgb(255,247,223)` with `--accent-navy` on it at 15.90:1 —
+comfortably safe — but `.dark` redefines `--card` to `#171A21`, where the
+same composite lands on `rgb(58,52,35)` and the same navy measures 1.37:1:
+the numeral is unreadable, and no amount of light-theme arithmetic sees it
+coming. The node fills solid with the `--pill-yellow` pair instead, a
+brand-fixed pair whose contrast is self-contained the same way a pill's is.
 
 Reach for these through `Badge`: four of its variants — `dark`, `grey`,
 `blue`, `yellow` — are exactly these four pairs. Never assemble a pill from a
@@ -149,24 +154,26 @@ handoff, and several of its values fail AA outright once text sits on them.
 They are for fills, rails, dots and icons that carry no text. Each has a
 text-safe counterpart to substitute:
 
-| Raw token | As text | Use instead |
-|---|---|---|
-| `--olive` (`#51B688`) | 2.50:1 on white | `--primary` to fill under white; `--primary-strong` for text |
-| `--olive-mint` (`#8EDAB7`) | 1.63:1 under white | `--secondary` with `--secondary-foreground` (10.32:1 on the mint) |
-| `--accent-yellow` (`#FFC82C`) | 1.55:1 on `--card` | the `--pill-yellow` pair |
-| `--accent-yellow-2` (`#F0C419`) | 1.66:1 on white | the `--pill-yellow` pair |
-| `--accent-red` (`#E73D3E`) | 4.09:1 under white | `--destructive` with `--destructive-foreground` |
+| Raw token                       | As text            | Use instead                                                       |
+| ------------------------------- | ------------------ | ----------------------------------------------------------------- |
+| `--olive` (`#51B688`)           | 2.50:1 on white    | `--primary` to fill under white; `--primary-strong` for text      |
+| `--olive-mint` (`#8EDAB7`)      | 1.63:1 under white | `--secondary` with `--secondary-foreground` (10.32:1 on the mint) |
+| `--accent-yellow` (`#FFC82C`)   | 1.55:1 on `--card` | the `--pill-yellow` pair                                          |
+| `--accent-yellow-2` (`#F0C419`) | 1.66:1 on white    | the `--pill-yellow` pair                                          |
+| `--accent-red` (`#E73D3E`)      | 4.09:1 under white | `--destructive` with `--destructive-foreground`                   |
 
 A sub-3:1 fill is defensible only when it is not the sole carrier of the
 information. The clearest case is the navigation rail's active icon, which
 is `--accent-yellow` at 1.55:1 against `--card` and stays that way
 deliberately. WCAG 1.4.11's non-text threshold applies to information a
 user must perceive; the rail carries the active state four independent ways
-— an overhanging white tab, a navy label colour, `aria-current="page"`, and
-the icon colour — so the colour is never the only signal. When a redundant
-signal is removed the colour has to stand on its own again: the compact
-bottom bar has neither the tab nor the navy label, so its active item is
-`text-primary-strong` (6.56:1 on `--card`) rather than the rail's yellow.
+— an overhanging tab in `--card`, the label's own shift from
+`--muted-foreground-subtle` to `--card-foreground`, `aria-current="page"`,
+and the icon colour — so the colour is never the only signal. When a
+redundant signal is removed the colour has to stand on its own again: the
+compact bottom bar has neither the tab nor a label colour that changes, so
+its active item is `text-primary-strong` (6.56:1 on `--card`) rather than
+the rail's yellow.
 
 Nothing anywhere in this codebase declares a `dark:` utility variant. Every
 component resolves in both themes either through a semantic token `.dark`
@@ -183,10 +190,10 @@ The design's activity feed fades its two trailing rows to 0.45 and 0.25
 opacity so the list reads as continuing past the edge of the card. Measured
 against this repository's tokens over `--card`:
 
-| Text token | at 0.45 | at 0.25 |
-|---|---|---|
-| `--foreground` | 2.84:1 | 1.70:1 |
-| `--muted-foreground-subtle` | 1.83:1 | 1.38:1 |
+| Text token                  | at 0.45 | at 0.25 |
+| --------------------------- | ------- | ------- |
+| `--foreground`              | 2.84:1  | 1.70:1  |
+| `--muted-foreground-subtle` | 1.83:1  | 1.38:1  |
 
 All four are far under 4.5:1, and there is no opacity value that rescues the
 faintest of them: `--muted-foreground-subtle` is already 4.86:1 at full
@@ -228,7 +235,7 @@ it. The suite asserts the alias itself, because reverting it to `--border`
 would notice.
 
 One consequence is visible: upstream shadcn's `Switch` uses `--input` as the
-*fill* of its unchecked track, not as a border. Because our `--input` is a
+_fill_ of its unchecked track, not as a border. Because our `--input` is a
 mid-grey rather than a pale hairline, the track reads darker than the
 shadcn documentation will lead you to expect. That is deliberate — a track
 is a control boundary in its own right and needs the same 3:1.
@@ -245,7 +252,7 @@ Focus is handled once, in `globals.css`:
 
 The visible indicator is the opaque outline. `--ring` is translucent
 (1.31:1 composited on white) and only decorates a ring that already passes;
-the suite asserts that it never *becomes* the outline colour. `outline`
+the suite asserts that it never _becomes_ the outline colour. `outline`
 rather than `box-shadow` alone, because box-shadow is not painted in
 forced-colors mode — there is a `@media (forced-colors: active)` fallback,
 and the suite asserts that too.
@@ -253,9 +260,10 @@ and the suite asserts that too.
 **Do not add a `focus-visible:` utility to a component.** Tailwind's
 utilities layer resolves after this project's `@layer base`, so a
 component-local `focus-visible:outline-*` beats the base rule rather than
-losing to it. That has already happened once here: a component's own
-`focus-visible:outline-ring` swapped an audited 4.6:1 outline for `--ring`'s
-1.31:1, and nothing caught it until a human read the diff.
+losing to it: a component's own `focus-visible:outline-ring` would swap the
+audited 4.6:1 outline for `--ring`'s 1.31:1, and no automated check in this
+repository would notice — the contrast suite measures token pairs, not which
+outline rule wins the cascade at runtime.
 
 The single exception, and the shape any future one must take: a component
 that paints its own opaque surface owns its own ring against that surface,
@@ -276,25 +284,25 @@ does, so it stays monotonic. The source design has its own ladder, and the
 two are offset from each other. **Matching a radius by token name is wrong;
 matching by pixel value is right.**
 
-| Pixels | This app | The source design |
-|---|---|---|
-| 6 | — | `--r-xs` |
-| 8 | `rounded-xs` | — |
-| 10 | — | `--r-sm` |
-| 12 | `rounded-sm` | `--r-md` |
-| 16 | `rounded-md` | `--r-lg` |
-| 20 | `rounded-lg` | `--r-xl` |
-| 24 | `rounded-xl` | `--r-2xl` |
-| 28 | `rounded-2xl` | — |
-| 32 | `rounded-3xl` | — |
-| 40 | `rounded-4xl` | — |
+| Pixels | This app      | The source design |
+| ------ | ------------- | ----------------- |
+| 6      | —             | `--r-xs`          |
+| 8      | `rounded-xs`  | —                 |
+| 10     | —             | `--r-sm`          |
+| 12     | `rounded-sm`  | `--r-md`          |
+| 16     | `rounded-md`  | `--r-lg`          |
+| 20     | `rounded-lg`  | `--r-xl`          |
+| 24     | `rounded-xl`  | `--r-2xl`         |
+| 28     | `rounded-2xl` | —                 |
+| 32     | `rounded-3xl` | —                 |
+| 40     | `rounded-4xl` | —                 |
 
 From `--r-md` upward, each of the design's steps carries the name one rung
-*lower* here. So a design element on `var(--r-lg)` is 16px, which is
+_lower_ here. So a design element on `var(--r-lg)` is 16px, which is
 `rounded-md` — reading across by name and writing `rounded-lg` renders 20px,
-a quarter too round. Several values were wrong exactly that way before
-anyone measured them, in components whose tests assert structure and text
-and therefore cannot see a computed style at all.
+a quarter too round. A value can be wrong exactly that way without any test
+noticing, in components whose tests assert structure and text and therefore
+cannot see a computed style at all.
 
 Values with no rung on this ladder are written as arbitrary values rather
 than rounded to the nearest step: `rounded-[14px]` on the quick-add button,
@@ -326,19 +334,19 @@ rather than rendering: several of these primitives need a Radix provider, a
 portal target, or specific props just to mount, and for a plain string
 literal a text check is both cheaper and just as reliable.
 
-Two ways it has been fooled, both now closed, and both worth knowing before
-you write a guard of your own:
+Two ways a guard like this can be fooled, both worth knowing before you write
+one of your own:
 
-- A looser first version only asked whether *any* `data-slot=` appeared
-  inside a component's declaration. It kept passing after
-  `data-slot="switch"` was deleted from `Switch`'s root, because the nested,
-  unexported `switch-thumb` slot satisfied it. Matching the exact expected
-  value, closing quote included, fixes that.
-- A version that discovered exports only from trailing `export { … }` blocks
-  found nothing at all in a file using inline `export const X = …` — and a
-  file contributing zero findings is indistinguishable from a clean one. A
-  separate test now fails loudly on any file from which no exported
-  component is discovered.
+- Checking only whether _any_ `data-slot=` appears inside a component's
+  declaration is not enough: a nested, unexported child can carry its own
+  slot value and satisfy that check even when the component's own root has
+  none — `Switch`'s `Thumb`, for instance, carries `data-slot="switch-thumb"`
+  regardless of what `Switch`'s own root carries. Matching the exact expected
+  value, closing quote included, rules that out.
+- Discovering exports only from a trailing `export { … }` block misses a
+  component exported inline (`export const X = …`), and a file contributing
+  zero findings is indistinguishable from a clean one. A separate test fails
+  loudly on any file from which no exported component is discovered.
 
 One component is exempt. `Toaster` wraps `sonner`'s own `Toaster`, whose
 props type destructures a closed set with no rest-spread onto its root
@@ -370,34 +378,37 @@ else in this repository.** That is the gap worth understanding before you
 trust a green build:
 
 - **Axe's `color-contrast` rule evaluates text only.** Every accessibility
-  scan in `e2e/` runs `@axe-core/playwright` — the design-system page, the
-  three persona shells at two widths in both themes (twelve scans), and the
-  four learner screens at two widths in both themes (sixteen more). Not one
-  of them checks a focus indicator, a control boundary, or a state
-  indicator. WCAG 1.4.11 passes straight through a browser scan whatever
+  scan in `e2e/` runs `@axe-core/playwright` — the design-system page in
+  both themes, the three persona shells at two widths in both themes (twelve
+  scans), the four learner screens at two widths in both themes (sixteen
+  more), and the planner, gradebook and notifications screens at 1280px in
+  both themes (twelve more: three planner views, two gradebook states, and
+  the notifications list). Not one of them checks a focus indicator, a
+  control boundary, or a state indicator. WCAG 1.4.11 passes straight through a browser scan whatever
   colour those are. That gap is the entire reason the unit-level suite
   exists.
 - **It measures the pairs someone listed.** A new token, or an existing
   token used in a new place, is unmeasured until it is added to
-  `TEXT_PAIRS`, `SURFACE_SAFE_TEXT` or `COMPOSITE_PAIRS`. The header's search
-  field once carried `border-transparent`, overriding `Input`'s own audited
-  border and leaving `--muted` against `--card` — 1.06:1 light, 1.07:1 dark
-  — as the only edge the control had. The suite was green throughout: it
-  asserts that `--input-border` clears 3:1, and nothing forced that call
-  site to use it.
+  `TEXT_PAIRS`, `SURFACE_SAFE_TEXT` or `COMPOSITE_PAIRS`. If the header's
+  search field carried `border-transparent`, overriding `Input`'s own
+  audited border, the suite would stay green throughout: it asserts that
+  `--input-border` clears 3:1, but nothing forces a given call site to use
+  it, and the only edge such a field would have left — `--muted` against
+  `--card`, 1.06:1 light, 1.07:1 dark — is never checked because no test
+  reads that call site's actual class list.
 - **It measures tokens, not what paints.** A browser scan sees a composited
   colour that arithmetic over token values never reaches. Setting the
   activity feed's body text to `text-muted-foreground-subtle opacity-25`
-  failed four dashboard scans immediately, with axe reporting the real
+  fails all four dashboard scans, with axe reporting the real
   composited ratio in each theme; the token suite would not have moved. The
   two are complements, not substitutes.
 
 Where the two meet, bind the assertion to the source. `COMPOSITE_PAIRS`
 reads the alpha out of the component that paints it rather than restating
-it — a hardcoded alpha measures a surface nobody renders. That was not
-hypothetical: with the alpha written as a literal, reverting
-`dropdown-menu.tsx`'s destructive focus fill to `bg-destructive/10` — a real
-4.28:1 AA failure — left the suite entirely green.
+it as a literal: a hardcoded alpha measures a surface nobody renders, and
+would stay green even if `dropdown-menu.tsx`'s destructive focus fill
+reverted to `bg-destructive/10` — a real 4.28:1 AA failure the suite would
+otherwise miss entirely.
 
 One shortfall is on the record rather than fixed, and is documented here so
 it is not rediscovered as a surprise: the video seek rail's resting track
@@ -410,10 +421,11 @@ full AA. Revisit the figure if that composition changes.
 
 ## Components
 
-Fourteen primitive families live in `src/components/ui/`: `Accordion`,
-`Avatar`, `Badge`, `Button`, `Card`, `DropdownMenu`, `Input`, `Progress`,
-`Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, and the `Toaster`/`toast`
-pair. Each was hand-adapted from the shadcn reference source — so the
+Fifteen primitive families live in `src/components/ui/`: `Accordion`,
+`Avatar`, `Badge`, `Button`, `Calendar`, `Card`, `DropdownMenu`, `Input`,
+`Progress`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, and the
+`Toaster`/`toast` pair. Each was hand-adapted from the shadcn reference
+source — so the
 project's pinned dependency versions and `components.json` conventions stay
 intact — rather than generated by the shadcn CLI, and each was re-themed
 off the CLI's defaults onto the tokens above.
@@ -480,3 +492,157 @@ they render at 48px and 50px; on `/design-system` they render at their own
 88px and 100px defaults. They are the only hand-authored SVGs in the repository
 and deliberately sit outside the icon layer; adding a third is a decision,
 not a continuation of a pattern.
+
+## Planner, gradebook, and notifications
+
+Three more screens compose the same tokens and primitives above rather than
+inventing their own. What follows is what each adds.
+
+**Two tokens.** `--accent-blue-strong` is the planner's hour gutter: the
+planner's own `--accent-blue` (`#3E7BFA`) measures 3.88:1 against
+`--background`/`--card` and 3.64:1 against `--muted`, under AA for running
+text, so the gutter reaches for the deeper `#0050A3` instead (7.85:1
+against `--background`/`--card`, 7.37:1 against `--muted`), the same
+relationship
+`--primary-strong` already has to `--primary`. Its dark value is `#5B9BFF`
+(6.81:1 / 6.28:1 / 5.88:1) rather than the light value carried over
+unchanged, which would fail all three dark surfaces. `--accent-blue-strong`
+is in `SURFACE_SAFE_TEXT`. `--planner-stripe` is the day grid's diagonal
+hatch — paint across a span of cells, not a glyph or a control edge — so
+neither the 4.5:1 text floor nor WCAG 1.4.11's 3:1 non-text floor applies to
+it, the same reasoning `theme.css` already gives for `--border`; it carries
+no `theme.contrast.test.ts` pairing. It still needs its own dark value,
+since the light theme's pale grey wash would all but disappear on a dark
+canvas: the dark theme washes the grid in low-alpha white instead of
+low-alpha grey.
+
+**The `Calendar` primitive.** `src/components/ui/calendar.tsx` wraps
+`react-day-picker`'s `DayPicker`, themed to four Olive tokens (a
+`--muted-foreground-subtle` weekday header, `--pill-blue`/
+`--pill-blue-foreground` for today) rather than the library's own defaults.
+`react-day-picker` never renders a caller's custom `modifiers` as DOM
+attributes — only into a day cell's class list — so `Calendar` supplies its
+own `Day` component, `CalendarDay`, that turns every non-internal, truthy
+modifier into a `data-<kebab-case-name>` attribute (`hasEvent: true` becomes
+`data-has-event="true"`), a selector-friendly shape in the same spirit as
+`data-slot` elsewhere in this directory. That names the day; it does not
+paint it. `MiniCalendar` dots its event days through `modifiersClassNames`,
+`react-day-picker`'s own API for that, and the attribute is what lets a test
+say which day carries an event — a stylesheet could select on it too, though
+none does. `timeZone` defaults to `utc`, because every date this app hands a
+calendar is an instant at UTC midnight and the library's own default
+`DateLib` would resolve its calendar fields in the reader's local zone,
+rendering the previous day — and, at the turn of a month, the previous
+month — for anyone west of Greenwich. `showOutsideDays`
+defaults to `true` and `weekStartsOn` to `1` (Monday), both overridable,
+because `react-day-picker`'s own unset defaults are the opposite of what
+this app's calendars need.
+
+**Score ring and progress chain.** `ScoreRing` and `ProgressChain`
+(`src/components/olive/grades/`) reuse `CourseJourney`'s own node colours —
+`done` on `--primary`/`--primary-foreground`, `available` on `--accent`/
+`--primary-strong`, `current` on `--pill-yellow`/`--pill-yellow-foreground`
+— for the same reason: raw `--olive` fails both the 4.5:1 text floor and the
+3:1 non-text floor a filled node needs, and a translucent wash composited
+over `--card` breaks the day `.dark` redefines that token underneath it.
+Unlike the journey, no chain node carries a coloured border: the design's
+own per-state border would reintroduce that exact problem for a ring with
+no text of its own to fail a floor over, so every state here is a plain
+fill instead. Every node shows its own ordinal in every state, `done`
+included — the one place this chain does not mirror the journey's
+check/lock glyphs, matching the source design's own markup rather than a
+CSS reading of it. A connector is solid when the node to its left is
+`done`, dashed otherwise, read off the design's actual rendered markup
+rather than inferred from its CSS class rules alone. `ScoreRing`'s dashed
+border substitutes `--secondary` for the design's literal `--olive-mint`
+(the same hex in the light theme, but `--secondary` is the token `.dark`
+redefines) and `--pill-yellow` for `--accent-yellow` on its `yellow` tone,
+brand-fixed rather than composited.
+
+**The gradebook week table.** `GradeWeek` (`src/components/olive/grades/`)
+renders one `AccordionItem` and holds no disclosure state of its own — it
+is built to sit inside one shared `Accordion type="multiple"` root spanning
+the whole week list, because Radix's roving-tabindex keyboard pattern
+(`ArrowUp`/`ArrowDown`/`Home`/`End` across headers) only works within a
+single root; a private root per week would leave those keys doing nothing.
+`gradeWeekAccordionValue(weekNumber)` gives the page and any test the same
+id string rather than each deriving its own. The week header's own pass/fail
+word renders `text-foreground`, not the `--primary`/`--destructive` pairing
+its filled verdict circle uses: the design's own cascade scopes the coloured
+word rule to `.grade-table` (the item rows) and never to the week header's
+own badge, and neither `--primary` (4.31:1 on `--muted`, 3.63:1 on
+`--border`) nor `--destructive` (3.94:1 on `--border`) clears AA as text on
+this component's two backgrounds regardless. The filled circle behind the
+check or cross stays `--primary`/`--destructive`, since a filled icon only
+needs WCAG 1.4.11's 3:1 non-text floor, which both tokens clear. An item
+row's own verdict carries the word in `aria-label` only, never as visible
+text: the design repeats "Passed" once per graded row beside the week's own
+single verdict, indistinguishable at a glance or by screen reader from it.
+
+**Planner event card and the now-line.** `PlannerEventCard`
+(`src/components/olive/planner/`) does exactly one piece of arithmetic —
+turning `column`/`columnCount` into a percentage `left`/`width` — everything
+else it paints is handed to it by `getPlanner`/`layoutDayEvents`. Every
+event kind reaches for one of `Badge`'s audited pairs rather than a raw
+token: `lecture` → `pill-blue`, `lab` → `primary`, `exam` → `destructive`,
+`assignment-due` → `pill-yellow` — the design's own literal fills
+(`--accent-blue` at 3.88:1, `--olive` at 2.50:1) both fail AA behind white
+text. `NowLine`'s pill, dot, and rule are all `--destructive`, not the
+design's `--accent-red` (4.09:1, under AA): only the pill carries text, but
+`theme.css`'s own comment on the token pair states the split plainly —
+`--destructive` is for text, `--accent-red` for dots and rails without any
+— and one marker painted consistently reads better than a pill in one red
+and a dot in another. `NowLine` is never `aria-hidden`: its time label is
+the only place the current time is drawn anywhere on the screen.
+
+**Day and week grids.** `PlannerDayGrid` and `PlannerWeekGrid`
+(`src/components/olive/planner/`) place every child — hour labels, event
+cards, the now-line — by an explicit pixel or percentage offset, never by a
+parent's own CSS padding: an absolutely-positioned descendant's containing
+block is its nearest positioned ancestor's _padding box_, so a parent's
+`padding-left` does nothing to a child positioned with `left: 0`. The day
+grid paints `--planner-stripe`'s hatch as an inline `backgroundImage`
+rather than a Tailwind `bg-[...]` class, because `background` is a
+shorthand — a class built from it would reset `background-color` to its
+initial value even though `twMerge` keeps both classes, silently erasing
+the card surface underneath the hatch. `PlannerEventCard` carries
+`overflow-hidden`: in a week-grid column, which can run under 200px wide, a
+two-badge row can lay out wider than the space left for it, and a badge's
+own pill would otherwise paint past the card's edge into the neighbouring
+day's column.
+
+**Mini calendar, filters, and the planner route.** This screen holds no
+client state at all — not for the active filter, the active view, or the
+calendar's own highlighted day. `plannerHref({ view, date, kind })`
+(`src/lib/routes.ts`) builds the one query-string shape both the Day/Week
+toggle and every `PlannerFilters` chip use, so "choosing" any of them is
+navigation, never a state update. `PlannerFilters` renders only the four
+chips that filter a real `CalendarEventKind` (All, Lectures, Labs, Exams);
+the design's own "Filters" and "Assignments" chips open to nothing and are
+both omitted. `MiniCalendar` composes `Calendar` entirely through its
+public props and reuses its `today` prop to mean "the day this screen is
+showing" rather than inventing a second highlight concept. It carries
+`'use client'` because it passes a function prop (`labels.labelGridcell`)
+to `Calendar`, and a Server Component cannot hand a function across that
+boundary — the one finding here a component-level test cannot see at all,
+since `jsdom` renders with no server/client split to violate.
+
+**What browser-only checks caught.** `e2e/planner.spec.ts`,
+`e2e/grades.spec.ts`, and `e2e/notifications.spec.ts` scan all three
+screens with `@axe-core/playwright`. The gradebook scan found two real
+violations that only appear on a course with marked weeks (the accordion
+markup an empty course never renders): `aria-prohibited-attr`, from an
+`aria-label` on a bare `<span>` — whose implicit `generic` role the ARIA
+spec excludes from name calculation, so the label was silently discarded —
+fixed by giving the verdict chip `role="img"`; and `heading-order`, from
+`AccordionHeader`'s unconditional `<h3>` landing directly under the page's
+own `<h1>`, fixed the same way `CoursesPage` already fixes the identical
+gap, with a `<h2 className="sr-only">`. `e2e/geometry.spec.ts` pins five
+more literal pixel values a unit suite cannot see because `jsdom` resolves
+no layout at all: the day grid's 80px hour spacing, the event card's 16px
+radius, the gradebook chain node's 32px diameter, the score ring's 76px
+diameter, and the notification row's 36px kind circle — plus one
+non-numeric check that a two-column planner event's badge row paints
+nothing past its own week-grid day column, the fix `overflow-hidden` above
+makes provable in a real browser rather than merely present in the class
+list.

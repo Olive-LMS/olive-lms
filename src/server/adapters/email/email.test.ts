@@ -64,43 +64,46 @@ const cases = [
   },
 ] as const
 
-describe.each(cases)('EmailTransport contract: $name', ({ name, env, successResponse, expectedId, simulateFailure }) => {
-  let transport: EmailTransport
+describe.each(cases)(
+  'EmailTransport contract: $name',
+  ({ name, env, successResponse, expectedId, simulateFailure }) => {
+    let transport: EmailTransport
 
-  beforeEach(async () => {
-    sendMock.mockReset()
-    sendMock.mockResolvedValue(successResponse)
-    const { createEmailTransport } = await import('./index')
-    transport = createEmailTransport(env as never)
-  })
-
-  it('sends a message and returns the provider-issued id', async () => {
-    const result = await transport.send({
-      to: 'student@olive.test',
-      subject: 'Your lecture starts in an hour',
-      html: '<p>See you there.</p>',
+    beforeEach(async () => {
+      sendMock.mockReset()
+      sendMock.mockResolvedValue(successResponse)
+      const { createEmailTransport } = await import('./index')
+      transport = createEmailTransport(env as never)
     })
-    expect(result.id).toBe(expectedId)
-    expect(sendMock).toHaveBeenCalledOnce()
-    expect(sendMock.mock.calls[0][0]).toBe(name)
-  })
 
-  it('rejects a message with no recipient', async () => {
-    await expect(
-      transport.send({ to: '', subject: 'x', html: '<p>x</p>' }),
-    ).rejects.toThrow(/recipient/i)
-  })
+    it('sends a message and returns the provider-issued id', async () => {
+      const result = await transport.send({
+        to: 'student@olive.test',
+        subject: 'Your lecture starts in an hour',
+        html: '<p>See you there.</p>',
+      })
+      expect(result.id).toBe(expectedId)
+      expect(sendMock).toHaveBeenCalledOnce()
+      expect(sendMock.mock.calls[0][0]).toBe(name)
+    })
 
-  it('rejects a message with no subject', async () => {
-    await expect(
-      transport.send({ to: 'a@olive.test', subject: '', html: '<p>x</p>' }),
-    ).rejects.toThrow(/subject/i)
-  })
+    it('rejects a message with no recipient', async () => {
+      await expect(transport.send({ to: '', subject: 'x', html: '<p>x</p>' })).rejects.toThrow(
+        /recipient/i,
+      )
+    })
 
-  it('rejects when the provider reports failure', async () => {
-    simulateFailure()
-    await expect(
-      transport.send({ to: 'student@olive.test', subject: 'x', html: '<p>x</p>' }),
-    ).rejects.toThrow()
-  })
-})
+    it('rejects a message with no subject', async () => {
+      await expect(
+        transport.send({ to: 'a@olive.test', subject: '', html: '<p>x</p>' }),
+      ).rejects.toThrow(/subject/i)
+    })
+
+    it('rejects when the provider reports failure', async () => {
+      simulateFailure()
+      await expect(
+        transport.send({ to: 'student@olive.test', subject: 'x', html: '<p>x</p>' }),
+      ).rejects.toThrow()
+    })
+  },
+)

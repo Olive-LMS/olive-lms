@@ -138,11 +138,11 @@ test.describe('the course journey screens', () => {
 
     await page.evaluate(() => document.documentElement.classList.add('dark'))
     const dark = await shadowOf()
-    // The strip's shadow lived as a literal rgba() in the component, which
-    // meant it had no dark value and painted a light-tuned drop on a dark
-    // screen. It is a token now, and this is the assertion that would notice
-    // it going back: both halves of the value move — the drop because .dark
-    // restates it, the hairline because it reads --border.
+    // A literal rgba() value for the strip's shadow would have no dark
+    // value and would paint a light-tuned drop on a dark screen. This is
+    // the assertion that would catch that: both halves of the token-based
+    // value move — the drop because .dark restates it, the hairline because
+    // it reads --border.
     expect(dark).not.toBe(light)
   })
 

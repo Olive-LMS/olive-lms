@@ -17,12 +17,24 @@ export type NavItem = {
 export type Persona = 'learn' | 'teach' | 'admin'
 
 export const LEARNER_NAV: readonly NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'graduate', matches: ['/notifications'] },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    href: '/dashboard',
+    icon: 'graduate',
+    matches: ['/notifications'],
+  },
   { id: 'courses', label: 'Courses', href: '/courses', icon: 'book', matches: ['/search'] },
   { id: 'planner', label: 'Planner', href: '/planner', icon: 'calendar' },
   { id: 'messages', label: 'Messages', href: '/messages', icon: 'community' },
   { id: 'grades', label: 'Grades', href: '/grades', icon: 'list' },
-  { id: 'settings', label: 'Settings', href: '/settings', icon: 'gear', matches: ['/profile', '/support'] },
+  {
+    id: 'settings',
+    label: 'Settings',
+    href: '/settings',
+    icon: 'gear',
+    matches: ['/profile', '/support'],
+  },
 ]
 
 export const EDUCATOR_NAV: readonly NavItem[] = [

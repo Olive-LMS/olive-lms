@@ -6,9 +6,9 @@
  * cross-field check that requires the matching key from this object, and
  * `createEmailTransport` reads the same object to find the key it needs.
  * Adding a provider is therefore one edit here plus its transport, rather
- * than two independent lists a human has to keep in step — the previous
- * arrangement, where the factory's non-null assertions were only sound
- * because someone remembered to add the provider to the schema check too.
+ * than two independent lists a human has to keep in step by hand: the
+ * alternative is a factory whose non-null assertions stay sound only for as
+ * long as every provider is also remembered in the schema check.
  *
  * This lives in its own module rather than in `./index.ts` because
  * `env.ts` imports it: `./index.ts` pulls in all three vendor SDKs, so

@@ -34,15 +34,14 @@ const ROW_GRID = 'grid grid-cols-[44px_1fr] items-center gap-[18px]'
  * (#0F6B42, 6.56:1), the text-safe green `breadcrumbs.tsx` already
  * documents for exactly this reason.
  *
- * `current` does not reproduce the design's literal `#FFF7DC` pale fill: an
- * early version approximated it as `--accent-yellow` at 15% over `--card`,
- * which composites to within a rounding error of that hex in light mode —
- * but `--card` is one of the tokens `.dark` redefines (`#171A21`, not
- * white), so the same utility composites to a dark, muddy yellow there,
- * under `--accent-navy` text with no contrast to speak of. Rendering both
- * themes and looking, not just computing the light-mode ratio, is what
- * caught it. `--pill-yellow` / `--pill-yellow-foreground` is what this
- * becomes instead: the same solid fill `current`'s "In progress" pill and
+ * `current` does not reproduce the design's literal `#FFF7DC` pale fill:
+ * `--accent-yellow` at 15% over `--card` composites to within a rounding
+ * error of that hex in light mode, but `--card` is one of the tokens `.dark`
+ * redefines (`#171A21`, not white), so the same utility would composite to a
+ * dark, muddy yellow there, under `--accent-navy` text with no contrast to
+ * speak of — a defect only visible by rendering both themes, not by
+ * computing the light-mode ratio alone. `--pill-yellow` /
+ * `--pill-yellow-foreground` is what this uses instead: the same solid fill `current`'s "In progress" pill and
  * the bottom cap already use, brand-fixed and unchanged under `.dark`
  * because the pair is self-contained rather than composited over a surface
  * that moves. No component in this codebase reaches for a `dark:` utility
@@ -95,10 +94,9 @@ function JourneyNode({ unit }: { unit: JourneyUnit }) {
  *
  * The bold line is the lesson's kind (`detail.badge` — "Practice", "Video",
  * …), not its title: that is the design's own hierarchy — `.lbl` is the
- * card's bold primary line, `.desc` beneath it is muted — and an earlier
- * version of this component inverted it, putting the lesson title in bold
- * and demoting the kind to a pill. The title and subtitle share the single
- * muted line instead, dash-joined the same way the design's own `.desc`
+ * card's bold primary line, `.desc` beneath it is muted — so putting the
+ * lesson title in bold and demoting the kind to a pill would invert it. The
+ * title and subtitle share the single muted line instead, dash-joined the same way the design's own `.desc`
  * text is. `padding-bottom: 12px` on `.journey .detail-row` (`pb-3` on the
  * wrapping row here) is load-bearing, not decorative: without it the card
  * sits flush against the following node instead of the gap the design
@@ -201,7 +199,10 @@ export function CourseJourney({
 
       <ul role="list" className="relative">
         {climbing.map((unit) => (
-          <li key={unit.id} aria-label={`Unit ${unit.ordinal}, ${unit.title}, ${STATE_LABEL[unit.state]}`}>
+          <li
+            key={unit.id}
+            aria-label={`Unit ${unit.ordinal}, ${unit.title}, ${STATE_LABEL[unit.state]}`}
+          >
             <div className={cn(ROW_GRID, 'py-2.5')}>
               <JourneyNode unit={unit} />
               <span

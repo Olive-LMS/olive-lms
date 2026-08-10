@@ -6,6 +6,8 @@ import { activityEvents, calendarEvents } from './activity'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from './assessment'
 import { courses, enrollments, terms } from './catalog'
 import { lessons, transcriptCues, units } from './content'
+import { notifications } from './notifications'
+import { REFERENCE_NOW } from './now'
 import { lessonProgress, notes } from './progress'
 
 /**
@@ -147,7 +149,12 @@ describe('fixtures store facts', () => {
 describe('catalog and content', () => {
   it('carries the six courses the design shows', () => {
     expect(courses.map((c) => c.code)).toEqual([
-      'PSY101', 'SOC101', 'MAT201', 'PHY101', 'PHI102', 'POL101',
+      'PSY101',
+      'SOC101',
+      'MAT201',
+      'PHY101',
+      'PHI102',
+      'POL101',
     ])
   })
 
@@ -173,7 +180,10 @@ describe('catalog and content', () => {
 
   it('numbers units from one, without gaps, within each course', () => {
     for (const c of courses) {
-      const ordinals = units.filter((u) => u.courseId === c.id).map((u) => u.ordinal).sort((a, b) => a - b)
+      const ordinals = units
+        .filter((u) => u.courseId === c.id)
+        .map((u) => u.ordinal)
+        .sort((a, b) => a - b)
       expect(ordinals, c.code).toEqual(ordinals.map((_, i) => i + 1))
     }
   })
@@ -189,8 +199,12 @@ describe('catalog and content', () => {
   })
 
   it.each([
-    ['crs_psy101', 20], ['crs_soc101', 20], ['crs_mat201', 25],
-    ['crs_phy101', 25], ['crs_phi102', 4], ['crs_pol101', 4],
+    ['crs_psy101', 20],
+    ['crs_soc101', 20],
+    ['crs_mat201', 25],
+    ['crs_phy101', 25],
+    ['crs_phi102', 4],
+    ['crs_pol101', 4],
   ])('gives %s exactly %i lessons', (courseId, count) => {
     const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
     expect(lessons.filter((l) => unitIds.includes(l.unitId))).toHaveLength(count)
@@ -203,8 +217,12 @@ describe('catalog and content', () => {
 
 describe('progress, assessment, and activity', () => {
   it.each([
-    ['crs_psy101', 14], ['crs_soc101', 9], ['crs_mat201', 7],
-    ['crs_phy101', 3], ['crs_phi102', 0], ['crs_pol101', 0],
+    ['crs_psy101', 14],
+    ['crs_soc101', 9],
+    ['crs_mat201', 7],
+    ['crs_phy101', 3],
+    ['crs_phi102', 0],
+    ['crs_pol101', 0],
   ])('records %i completed lessons for %s', (courseId, done) => {
     const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
     const lessonIds = lessons.filter((l) => unitIds.includes(l.unitId)).map((l) => l.id)
@@ -215,7 +233,9 @@ describe('progress, assessment, and activity', () => {
   })
 
   it('leaves the lesson on screen partly watched', () => {
-    const p = lessonProgress.find((r) => r.lessonId === 'lsn_psy101_6_2' && r.userId === 'usr_donna')
+    const p = lessonProgress.find(
+      (r) => r.lessonId === 'lsn_psy101_6_2' && r.userId === 'usr_donna',
+    )
     expect(p).toMatchObject({ positionSeconds: 1638, completedAt: null })
   })
 
@@ -230,13 +250,16 @@ describe('progress, assessment, and activity', () => {
   it('never records a position beyond a lesson duration', () => {
     const byId = new Map(lessons.map((l) => [l.id, l]))
     for (const p of lessonProgress) {
-      expect(p.positionSeconds, p.lessonId).toBeLessThanOrEqual(byId.get(p.lessonId)!.durationSeconds)
+      expect(p.positionSeconds, p.lessonId).toBeLessThanOrEqual(
+        byId.get(p.lessonId)!.durationSeconds,
+      )
     }
   })
 
   it('sums each course’s category weights to 100', () => {
     const byCourse = new Map<string, number>()
-    for (const c of gradeCategories) byCourse.set(c.courseId, (byCourse.get(c.courseId) ?? 0) + c.weight)
+    for (const c of gradeCategories)
+      byCourse.set(c.courseId, (byCourse.get(c.courseId) ?? 0) + c.weight)
     for (const [courseId, total] of byCourse) expect(total, courseId).toBe(100)
   })
 
@@ -246,9 +269,24 @@ describe('progress, assessment, and activity', () => {
     expect(grades.filter((g) => g.gradeItemId === finals[0].id)).toHaveLength(0)
   })
 
+  it('puts every grade item in a category belonging to the item’s own course', () => {
+    // `getGradebook` scopes a course's items by category alone. That is only
+    // the same partition as scoping by `courseId` while these two fields
+    // agree, so the agreement is checked rather than assumed.
+    const byId = new Map(gradeCategories.map((c) => [c.id, c]))
+    for (const i of gradeItems) {
+      expect(byId.get(i.categoryId)?.courseId, `${i.id} names a category in another course`).toBe(
+        i.courseId,
+      )
+    }
+  })
+
   it('gives ungraded courses no categories at all', () => {
     for (const courseId of ['crs_phy101', 'crs_phi102', 'crs_pol101']) {
-      expect(gradeCategories.filter((c) => c.courseId === courseId), courseId).toHaveLength(0)
+      expect(
+        gradeCategories.filter((c) => c.courseId === courseId),
+        courseId,
+      ).toHaveLength(0)
     }
   })
 
@@ -256,6 +294,38 @@ describe('progress, assessment, and activity', () => {
     for (const s of gradingSchemes) {
       const mins = s.bands.map((b) => b.min)
       expect(mins, s.id).toEqual([...mins].sort((a, b) => b - a))
+    }
+  })
+
+  it('bottoms every grading scheme out at zero, so any result gets a letter', () => {
+    // `letterFor` throws rather than inventing a letter for a percentage no
+    // band covers. That branch is unreachable for a scheme shaped like this
+    // one, and this is what keeps it that way.
+    for (const s of gradingSchemes) {
+      expect(Math.min(...s.bands.map((b) => b.min)), s.id).toBe(0)
+    }
+  })
+
+  it('points every calendar event at a lesson that exists in the unit it names', () => {
+    // A wrong id here is invisible in the planner — the event still renders,
+    // still shows its title, still links somewhere — and only fails when a
+    // reader clicks it and the lesson route calls `notFound()`. Nothing else
+    // in the suite reads these two ids together.
+    const byId = new Map(lessons.map((l) => [l.id, l]))
+    const unitById = new Map(units.map((u) => [u.id, u]))
+    for (const e of calendarEvents) {
+      // Both ids are nullable — an event need not be tied to a unit or a
+      // lesson at all, and `getPlanner` links such an event to its course
+      // instead. What is checked is the pair when it is present.
+      if (e.unitId !== null) {
+        expect(unitById.get(e.unitId)?.courseId, `${e.id} names a unit outside its course`).toBe(
+          e.courseId,
+        )
+      }
+      if (e.lessonId === null) continue
+      const lesson = byId.get(e.lessonId)
+      expect(lesson, `${e.id} names a lesson that does not exist`).toBeDefined()
+      expect(lesson!.unitId, `${e.id}'s lesson belongs to the wrong unit`).toBe(e.unitId)
     }
   })
 
@@ -280,5 +350,38 @@ describe('progress, assessment, and activity', () => {
 
   it('gives the lesson on screen its notes', () => {
     expect(notes.filter((n) => n.lessonId === 'lsn_psy101_6_2').length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('notifications', () => {
+  it('gives the learner both unread and read rows, so neither state is unreachable', () => {
+    const mine = notifications.filter((n) => n.userId === 'usr_donna')
+    expect(mine.some((n) => n.readAt === null)).toBe(true)
+    expect(mine.some((n) => n.readAt !== null)).toBe(true)
+  })
+
+  it('carries an unread row belonging to someone else', () => {
+    const foreign = notifications.filter((n) => n.userId !== 'usr_donna')
+    expect(foreign.length).toBeGreaterThan(0)
+    expect(foreign.some((n) => n.readAt === null)).toBe(true)
+  })
+
+  it('covers every kind, so no icon or colour branch is unreachable', () => {
+    expect(new Set(notifications.map((n) => n.kind))).toEqual(
+      new Set(['due', 'lesson', 'grade', 'message']),
+    )
+  })
+
+  it('never occurs after the reference clock', () => {
+    for (const n of notifications) {
+      expect(Date.parse(n.occurredAt), n.id).toBeLessThanOrEqual(Date.parse(REFERENCE_NOW))
+    }
+  })
+
+  it('reads a notification no earlier than it occurred', () => {
+    for (const n of notifications) {
+      if (n.readAt === null) continue
+      expect(Date.parse(n.readAt), n.id).toBeGreaterThanOrEqual(Date.parse(n.occurredAt))
+    }
   })
 })

@@ -40,7 +40,7 @@ describe('getDashboard', () => {
     expect(new Set(view.activity.map((row) => row.body)).size).toBe(5)
   })
 
-  it('does not leak another learner\'s activity onto this one\'s dashboard', async () => {
+  it("does not leak another learner's activity onto this one's dashboard", async () => {
     // act_anisha_overdue_1 belongs to usr_anisha, not CURRENT_USER_ID. If
     // getDashboard ever stopped filtering activityEvents by userId, this row
     // and act_carl_teamwork_1 would both appear alongside Donna's five and
@@ -51,7 +51,9 @@ describe('getDashboard', () => {
 
   it('points continueLesson at the lesson Donna is partway through', async () => {
     const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
-    expect(view.continueLesson?.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
+    expect(view.continueLesson?.href).toBe(
+      lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'),
+    )
   })
 
   it("reports continueLesson's progress through that lesson, not through its course", async () => {

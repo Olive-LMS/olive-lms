@@ -1,10 +1,51 @@
 import {
-  Bell, BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
-  ChevronUp, CircleCheck, CircleHelp, CirclePlay, Cloud, CloudUpload, Clock,
-  Ellipsis, EllipsisVertical, FileText, Flag, Flame, GraduationCap, Info, Leaf,
-  ListChecks, Lock, LogOut, Mail, Maximize2, Menu, MessageCircle, Minimize2,
-  Paperclip, Pause, Play, Plus, Puzzle, Reply, Search, Send, Settings,
-  SlidersHorizontal, SquarePen, Star, Trash2, Users, Video, Volume2, X,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleCheck,
+  CircleHelp,
+  CirclePlay,
+  Cloud,
+  CloudUpload,
+  Clock,
+  Ellipsis,
+  EllipsisVertical,
+  FileText,
+  Flag,
+  Flame,
+  GraduationCap,
+  Info,
+  Leaf,
+  ListChecks,
+  Lock,
+  LogOut,
+  Mail,
+  Maximize2,
+  Menu,
+  MessageCircle,
+  Minimize2,
+  Paperclip,
+  Pause,
+  Play,
+  Plus,
+  Puzzle,
+  Reply,
+  Search,
+  Send,
+  Settings,
+  SlidersHorizontal,
+  SquarePen,
+  Star,
+  Trash2,
+  Users,
+  Video,
+  Volume2,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -78,8 +119,10 @@ export const ICON_NAMES = Object.keys(ICONS) as readonly IconName[]
 /** Names that render as a solid glyph rather than an outline. */
 const FILLED = new Set<IconName>(['star-f'])
 
-export interface IconProps
-  extends Omit<React.SVGProps<SVGSVGElement>, 'ref' | 'fill' | 'stroke' | 'width' | 'height'> {
+export interface IconProps extends Omit<
+  React.SVGProps<SVGSVGElement>,
+  'ref' | 'fill' | 'stroke' | 'width' | 'height'
+> {
   name: IconName
   size?: number
   strokeWidth?: number
@@ -90,13 +133,7 @@ export interface IconProps
  * with a 1.8 stroke; lucide defaults to 24px at 2, so the defaults are
  * corrected once here rather than at each call site.
  */
-export function Icon({
-  name,
-  size = 20,
-  strokeWidth = 1.8,
-  className,
-  ...props
-}: IconProps) {
+export function Icon({ name, size = 20, strokeWidth = 1.8, className, ...props }: IconProps) {
   const Glyph = ICONS[name]
   const ariaLabel = props['aria-label']
   const labelled =

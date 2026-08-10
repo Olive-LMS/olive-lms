@@ -14,7 +14,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -25,7 +30,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import { Toaster, toast } from '@/components/ui/sonner'
 import { Icon, ICON_NAMES } from '@/components/olive/icon'
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
@@ -54,9 +65,7 @@ export default function DesignSystemPage() {
           <p className="text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground">
             Olive
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-            Design system
-          </h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Design system</h1>
         </div>
         <ThemeToggle />
       </header>

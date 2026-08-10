@@ -38,11 +38,10 @@ describe('ActivityFeed', () => {
     //
     // `getAttribute('class')` rather than `.className`: for an SVG element
     // (the chevron icon here) `.className` is an `SVGAnimatedString`, and
-    // `.toString()` on that yields the literal text "[object
-    // SVGAnimatedString]", not the class list — confirmed empirically in
-    // this project's jsdom environment. `getAttribute('class')` returns the
-    // actual attribute string for both SVG and HTML elements alike, so the
-    // icon is covered along with everything else.
+    // `.toString()` on that yields the literal text
+    // "[object SVGAnimatedString]", not the class list. `getAttribute('class')`
+    // returns the actual attribute string for both SVG and HTML elements
+    // alike, so the icon is covered along with everything else.
     const { container } = render(<ActivityFeed items={items} />)
     const everyElement = [container, ...Array.from(container.querySelectorAll('*'))]
     for (const el of everyElement) {

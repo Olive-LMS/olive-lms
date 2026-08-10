@@ -32,7 +32,13 @@ describe('VideoStage', () => {
   it('does not seek past either end', async () => {
     const onSeek = vi.fn()
     render(
-      <VideoStage {...props} currentTime={4678} onPlay={vi.fn()} onPause={vi.fn()} onSeek={onSeek} />,
+      <VideoStage
+        {...props}
+        currentTime={4678}
+        onPlay={vi.fn()}
+        onPause={vi.fn()}
+        onSeek={onSeek}
+      />,
     )
     screen.getByRole('slider').focus()
     await userEvent.keyboard('{ArrowRight}')
