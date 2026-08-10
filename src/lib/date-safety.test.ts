@@ -108,18 +108,22 @@ describe('the local-accessor scanner', () => {
  * arithmetic, not what a spec happens to construct while asserting on it.
  *
  * `src/server/` and `src/lib/` are where every date computation in this
- * codebase currently lives — `weekNumberOf` and `groupItemsIntoWeeks` in
- * `grade-weeks.ts`, `formatRelative`/`formatEventTime`/`formatWeekLabel` in
- * `format.ts`, and the current-week arithmetic in
- * `server/queries/dashboard.ts`. (Two more files under these roots,
- * `server/derive/unit-state.ts` and `server/queries/course-detail.ts`, only
- * ever compare raw millisecond instants through `Date.parse` and never
- * extract a calendar field from either side, so they have no local-vs-UTC
- * question to get wrong — this guard still scans them, and correctly finds
- * nothing.) Scanning both trees whole, rather than naming only today's known
- * offenders' files, is what makes this guard catch a module that does not
- * exist yet: a new file dropped into either tree is scanned the moment it
- * lands, with no second step to remember.
+ * codebase currently lives. Five files under these roots extract a calendar
+ * field from an instant: `weekNumberOf` and `groupItemsIntoWeeks` in
+ * `grade-weeks.ts`; `formatRelative`, `formatEventTime`, and
+ * `formatWeekLabel` in `format.ts`; the current-week arithmetic in
+ * `server/queries/dashboard.ts`; `deriveNowLine` in
+ * `server/derive/day-layout.ts`; and the weekday/day-of-month labelling in
+ * `server/queries/planner.ts` — every one of them already through the
+ * matching `getUTC*` accessor, which is exactly what this guard exists to
+ * hold in place. Other files under these roots only ever compare raw
+ * millisecond instants through `Date.parse` (`server/derive/unit-state.ts`,
+ * `server/queries/course-detail.ts`, among others) and so have no
+ * local-vs-UTC question to get wrong at all — this guard still scans them,
+ * and correctly finds nothing. Scanning both trees whole, rather than
+ * naming only today's known offenders' files, is what makes this guard
+ * catch a module that does not exist yet: a new file dropped into either
+ * tree is scanned the moment it lands, with no second step to remember.
  */
 const SCAN_ROOTS = ['src/server', 'src/lib']
 

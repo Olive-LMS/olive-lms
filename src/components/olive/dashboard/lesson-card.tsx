@@ -21,10 +21,12 @@ const STATUS_LABEL: Record<DashboardLesson['status'], string> = {
  * so every combination is already guaranteed AA, independent of this file.
  *
  * The glyph itself is not here. It comes from `LESSON_KIND_ICON`, which the
- * lesson screen's stepper reads too — two independently maintained maps
- * could drift out of sync, as they would for `reading` and `quiz`, showing a
- * learner two different glyphs for the same kind across two screens. The
- * fill stays local because only this card paints one.
+ * lesson screen's stepper reads too — a second, independently maintained map
+ * here could assign `reading` a different glyph than the stepper's `book` or
+ * `quiz` a different one than its `edit`, with neither file's own tests able
+ * to see the mismatch, showing a learner two different glyphs for the same
+ * kind across two screens. The fill stays local because only this card
+ * paints one.
  */
 const KIND_FILL: Record<DashboardLesson['kind'], string> = {
   video: 'bg-pill-blue text-pill-blue-foreground',

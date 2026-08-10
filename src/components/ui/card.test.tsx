@@ -18,7 +18,7 @@ describe('Card', () => {
 })
 
 describe('CardTitle', () => {
-  it('renders an h3 by default, as it always has', () => {
+  it('renders an h3 by default', () => {
     render(<CardTitle>Lesson 5</CardTitle>)
     expect(screen.getByRole('heading', { name: 'Lesson 5', level: 3 })).toBeInTheDocument()
   })

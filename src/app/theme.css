@@ -1,46 +1,46 @@
 :root {
   /* ---- Olive brand (verbatim from the handoff) ---- */
-  --olive: #51B688;
-  --olive-2: #6C9D66;
+  --olive: #51b688;
+  --olive-2: #6c9d66;
   --olive-dark: #178654;
-  --olive-mint: #8EDAB7;
-  --olive-pale: #E6F5EE;
+  --olive-mint: #8edab7;
+  --olive-pale: #e6f5ee;
 
   /* ---- Accents ---- */
-  --accent-yellow: #FFC82C;
-  --accent-yellow-2: #F0C419;
-  --accent-red: #E73D3E;
-  --accent-orange: #E0855C;
-  --accent-blue: #3E7BFA;
-  --accent-blue-deep: #0050A3;
+  --accent-yellow: #ffc82c;
+  --accent-yellow-2: #f0c419;
+  --accent-red: #e73d3e;
+  --accent-orange: #e0855c;
+  --accent-blue: #3e7bfa;
+  --accent-blue-deep: #0050a3;
   --accent-navy: #011948;
-  --accent-purple: #7B61FF;
+  --accent-purple: #7b61ff;
 
   /* ---- shadcn semantic layer ---- */
-  --background: #FFFFFF;
-  --foreground: #1C1C28;
-  --card: #FFFFFF;
-  --card-foreground: #1C1C28;
-  --popover: #FFFFFF;
-  --popover-foreground: #1C1C28;
+  --background: #ffffff;
+  --foreground: #1c1c28;
+  --card: #ffffff;
+  --card-foreground: #1c1c28;
+  --popover: #ffffff;
+  --popover-foreground: #1c1c28;
   /* --primary is the semantic token components pair with
      --primary-foreground, so it must carry white text at WCAG AA. The raw
      brand green --olive (#51B688) is only 2.50:1 against white, so it is
      reserved for fills, rails, and accents that carry no text. */
   --primary: #178654;
-  --primary-hover: #0F6B42;
+  --primary-hover: #0f6b42;
   /* --primary is a fill token. As *text* it is 4.31:1 on --muted, under AA,
      so primary-coloured text uses this instead: 6.56:1 on white, 6.16:1 on
      --muted. Same value as --primary-hover, named separately because one is
      an interaction state and the other is a text colour, and a future change
      to either must not silently move the other. */
-  --primary-strong: #0F6B42;
-  --primary-foreground: #FFFFFF;
+  --primary-strong: #0f6b42;
+  --primary-foreground: #ffffff;
   /* Mint carries dark text: white on #8EDAB7 is 1.63:1 and fails even the
      large-text threshold. */
-  --secondary: #8EDAB7;
-  --secondary-foreground: #1C1C28;
-  --muted: #F6F8FA;
+  --secondary: #8edab7;
+  --secondary-foreground: #1c1c28;
+  --muted: #f6f8fa;
   --muted-foreground: #555770;
   /* Third ink tier. The handoff's own --ink-faint (#8F90A6) is 3.13:1 on
      white and 2.94:1 on the canvas, and it is the colour of the inactive
@@ -49,12 +49,12 @@
      4.56:1 on --muted, keeping the design's three-step hierarchy
      (#1C1C28 -> #555770 -> #707081) with every tier able to carry text. */
   --muted-foreground-subtle: #707081;
-  --accent: #E6F5EE;
-  --accent-foreground: #0F6B42;
+  --accent: #e6f5ee;
+  --accent-foreground: #0f6b42;
   /* --destructive carries text, so it is a shade deeper than the raw
      --accent-red, which stays for dots, rails, and badges without text. */
-  --destructive: #D32F2F;
-  --destructive-foreground: #FFFFFF;
+  --destructive: #d32f2f;
+  --destructive-foreground: #ffffff;
   /* --border is a decorative hairline: it separates surfaces and carries no
      meaning on its own, so WCAG 1.4.11's 3:1 non-text threshold does not
      apply to it. --input-border is the boundary of an interactive control
@@ -65,8 +65,8 @@
      styled with `border-input` inherits that guarantee for free.
      #87889B is 3.49:1 on --background/--card (#FFFFFF) and 3.27:1 on
      --muted (#F6F8FA). */
-  --border: #E4E4EB;
-  --input-border: #87889B;
+  --border: #e4e4eb;
+  --input-border: #87889b;
   --input: var(--input-border);
   /* The focus ring is a soft brand-green glow, painted as a halo *outside*
      an opaque 2px --primary outline rather than as the indicator itself.
@@ -87,17 +87,17 @@
      deeper blue, rather than --accent-blue (#3E7BFA), which is only
      3.88:1 against white and stays reserved for non-text use. */
   --pill-dark: #555770;
-  --pill-dark-foreground: #FFFFFF;
-  --pill-grey: #D6DEE7;
+  --pill-dark-foreground: #ffffff;
+  --pill-grey: #d6dee7;
   --pill-grey-foreground: #011948;
-  --pill-blue: #0050A3;
-  --pill-blue-foreground: #FFFFFF;
-  --pill-yellow: #FFC82C;
+  --pill-blue: #0050a3;
+  --pill-blue-foreground: #ffffff;
+  --pill-yellow: #ffc82c;
   --pill-yellow-foreground: #011948;
 
   /* Brand-fixed highlight used by the journey illustrations. Not redefined
      under .dark — those markers render identically in both modes. */
-  --illustration-highlight: #FFFFFF;
+  --illustration-highlight: #ffffff;
 
   /* The lesson video's own screen: an opaque base plus a decorative wash of
      two brand-tinted radial gradients over a vertical light-to-dark linear
@@ -120,10 +120,11 @@
      contrast-audited `--video-scrim` above — so nothing here is a pairing
      for `theme.contrast.test.ts` to assert; if that ever stops being true,
      assert it there. */
-  --video-frame: #1C1C28;
-  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+  --video-frame: #1c1c28;
+  --video-frame-wash:
+    radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
     radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
-    linear-gradient(180deg, var(--video-frame), #2A2A3D);
+    linear-gradient(180deg, var(--video-frame), #2a2a3d);
 
   /* The lesson video's transport bar. The design paints it
      `rgba(46,46,64,0.92)` over `.video-frame`'s own dark screen — composited,
@@ -155,8 +156,8 @@
      codebase's convention against component-level `focus-visible` styling
      exists to prevent; this is the opposite case, a component fixing a
      real, measured shortfall the page-level rule cannot reach. */
-  --video-scrim: #2E2E40;
-  --video-scrim-foreground: #FFFFFF;
+  --video-scrim: #2e2e40;
+  --video-scrim-foreground: #ffffff;
 
   /* The lesson screen's notes panel: a cream card fill and a paler fill for
      each note's own body, neither of which matched an existing token, so
@@ -169,20 +170,20 @@
      either forward unchanged — a cream panel this light would be the
      brightest thing on an otherwise dark screen — so it declares its own
      values below instead. */
-  --note-surface: #FFF8E5;
-  --note-body: #DEE3F4;
+  --note-surface: #fff8e5;
+  --note-body: #dee3f4;
 
   /* Hover states that keep their pairing legible — --secondary and
      --destructive both carry text, so their hover fill can't be an
      unchecked opacity blend or an unrelated token. */
-  --secondary-hover: #6FC9A0;
-  --destructive-hover: #B71C1C;
+  --secondary-hover: #6fc9a0;
+  --destructive-hover: #b71c1c;
 
   /* Blue as *text* — the planner's hour gutter. --accent-blue (#3E7BFA) is
      the design's own value and is under AA against every app surface, so it
      stays a fill. This is the same relationship --primary and
      --primary-strong already have. */
-  --accent-blue-strong: #0050A3;
+  --accent-blue-strong: #0050a3;
 
   /* The day grid's diagonal hatching, painted across a span of grid cells to
      mark them (past hours, hours outside the day's schedule) — a decorative
@@ -194,14 +195,14 @@
      covers are already distinguishable by their position and by the events
      (or absence of events) painted on them. A literal rgba in the design,
      which would stay pale-grey over a dark canvas and vanish. */
-  --planner-stripe: rgba(214, 222, 231, 0.20);
+  --planner-stripe: rgba(214, 222, 231, 0.2);
 
   /* ---- Chart series ---- */
-  --chart-1: #51B688;
-  --chart-2: #3E7BFA;
-  --chart-3: #FFC82C;
-  --chart-4: #7B61FF;
-  --chart-5: #E0855C;
+  --chart-1: #51b688;
+  --chart-2: #3e7bfa;
+  --chart-3: #ffc82c;
+  --chart-4: #7b61ff;
+  --chart-5: #e0855c;
 
   /* ---- Radii ---- */
   --radius: 1.25rem;
@@ -210,7 +211,7 @@
   /* ---- Shadows ---- */
   --shadow-card: 0 0 0 1px rgba(218, 222, 234, 0.45), 0 1px 4px rgba(166, 177, 212, 0.32);
   --shadow-card-lg: 0 24px 40px rgba(96, 97, 112, 0.08), 0 0 0 1px rgba(218, 222, 234, 0.35);
-  --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.10);
+  --shadow-pop: 0 2px 11px rgba(0, 0, 0, 0.1);
   --shadow-fab: 0 4px 16px rgba(75, 172, 128, 0.44);
   /* The continue strip's own lift. The design writes this one as a literal
      rather than reaching for one of its own shadow tokens, and it stayed a
@@ -235,31 +236,31 @@
 .dark {
   /* Derived, not ported — the handoff is light-only. The primary is
      lightened so it holds AA contrast against a dark surface. */
-  --background: #0F1117;
-  --foreground: #E8EAF0;
-  --card: #171A21;
-  --card-foreground: #E8EAF0;
-  --popover: #171A21;
-  --popover-foreground: #E8EAF0;
-  --primary: #6ECBA0;
-  --primary-hover: #8EDAB7;
-  --primary-strong: #8EDAB7;  /* 11.56 bg / 10.66 card / 9.99 muted */
-  --primary-foreground: #0F1117;
-  --secondary: #2F4A3E;
-  --secondary-foreground: #D6F0E3;
-  --secondary-hover: #3B6353;
-  --muted: #1C2029;
-  --muted-foreground: #9BA1B0;
-  --muted-foreground-subtle: #858A97;  /* 5.46 bg / 5.04 card / 4.72 muted */
-  --accent: #1E2E27;
-  --accent-foreground: #8EDAB7;
-  --destructive: #F2585A;
-  --destructive-foreground: #0F1117;
-  --destructive-hover: #F57B7D;
-  --border: #2A2F3A;
+  --background: #0f1117;
+  --foreground: #e8eaf0;
+  --card: #171a21;
+  --card-foreground: #e8eaf0;
+  --popover: #171a21;
+  --popover-foreground: #e8eaf0;
+  --primary: #6ecba0;
+  --primary-hover: #8edab7;
+  --primary-strong: #8edab7; /* 11.56 bg / 10.66 card / 9.99 muted */
+  --primary-foreground: #0f1117;
+  --secondary: #2f4a3e;
+  --secondary-foreground: #d6f0e3;
+  --secondary-hover: #3b6353;
+  --muted: #1c2029;
+  --muted-foreground: #9ba1b0;
+  --muted-foreground-subtle: #858a97; /* 5.46 bg / 5.04 card / 4.72 muted */
+  --accent: #1e2e27;
+  --accent-foreground: #8edab7;
+  --destructive: #f2585a;
+  --destructive-foreground: #0f1117;
+  --destructive-hover: #f57b7d;
+  --border: #2a2f3a;
   /* 3.76:1 on --card (#171A21), 4.07:1 on --background (#0F1117), and
      3.52:1 on --muted (#1C2029) — see the :root note above. */
-  --input-border: #6F7488;
+  --input-border: #6f7488;
   --input: var(--input-border);
   /* 2.37:1 composited over the dark surfaces — decorative, same as light. */
   --ring: rgba(110, 203, 160, 0.38);
@@ -268,8 +269,9 @@
      screen reads as the same object in both themes rather than one looking
      mistaken. The wash's two radial tints are untouched — brand accents,
      not derived from either base colour. */
-  --video-frame: #22222E;
-  --video-frame-wash: radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
+  --video-frame: #22222e;
+  --video-frame-wash:
+    radial-gradient(circle at 20% 30%, rgba(81, 182, 136, 0.25), transparent 50%),
     radial-gradient(circle at 80% 70%, rgba(62, 123, 250, 0.22), transparent 55%),
     linear-gradient(180deg, var(--video-frame), #303043);
   /* A step lighter than the light theme's value so the bar keeps some
@@ -279,8 +281,8 @@
      dark surfaces generally) clears the focus indicator's 3:1 floor here at
      5.37:1 — the light theme's outline shortfall noted above does not
      recur in dark mode. */
-  --video-scrim: #3D3D54;
-  --video-scrim-foreground: #FFFFFF;
+  --video-scrim: #3d3d54;
+  --video-scrim-foreground: #ffffff;
 
   /* A deep warm tint for the panel and a muted slate for a note's own body,
      not the light theme's literal cream and pale blue — those would be the
@@ -292,8 +294,8 @@
      fallback to a different text tier was needed in this theme either; that
      was checked, not assumed, against several candidate pairs before these
      were chosen. */
-  --note-surface: #2A2116;
-  --note-body: #2E3344;
+  --note-surface: #2a2116;
+  --note-body: #2e3344;
 
   --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-card-lg: 0 24px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -308,6 +310,6 @@
      this block has already redefined above. */
   --shadow-strip: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
 
-  --accent-blue-strong: #5B9BFF;  /* 6.81 bg / 6.28 card / 5.88 muted */
+  --accent-blue-strong: #5b9bff; /* 6.81 bg / 6.28 card / 5.88 muted */
   --planner-stripe: rgba(255, 255, 255, 0.06);
 }

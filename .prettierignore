@@ -9,10 +9,3 @@ src/db/migrations/**
 # Verbatim upstream template (Contributor Covenant). Kept byte-identical so
 # a future upstream diff stays clean.
 CODE_OF_CONDUCT.md
-
-# Prettier lowercases hex colour literals in CSS with no option to keep them
-# uppercase. This file's hex values are transcribed verbatim from the design
-# handoff (see docs/adr/0002-token-driven-theming.md) and matched by exact
-# case in `theme.test.ts` and throughout the engineering notes, so
-# lowercasing them is churn that also breaks the suite.
-src/app/theme.css

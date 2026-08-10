@@ -315,8 +315,9 @@ this file — see the next entry.
 
 **Audience:** Contributors adding or reviewing any module that turns a
 stored ISO timestamp into a calendar day, a week number, or a relative label
-— today `grade-weeks.ts`, `format.ts`, and `server/queries/dashboard.ts`,
-and anything added to `src/server/` or `src/lib/` after them.
+— today `grade-weeks.ts`, `format.ts`, `server/queries/dashboard.ts`,
+`server/derive/day-layout.ts`, and `server/queries/planner.ts`, and
+anything added to `src/server/` or `src/lib/` after them.
 
 **Public surface:** `src/lib/date-safety.test.ts`. Scans every non-test
 `.ts` module under `src/server/` and `src/lib/` for seven local-timezone
@@ -326,7 +327,9 @@ accessor, if it finds one. Nothing else in this codebase reads a date field thro
 of these; every date field goes through the matching `getUTC*` accessor
 instead, in `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`, in
 `format.ts`'s `formatRelative`, `formatEventTime`, and `formatWeekLabel`,
-and in `dashboard.ts`'s search for the Monday that opens the current week.
+in `dashboard.ts`'s search for the Monday that opens the current week, in
+`day-layout.ts`'s `deriveNowLine`, and in `planner.ts`'s weekday and
+day-of-month labelling.
 
 **What a reader must understand:** The same instant reads as a different
 calendar day depending on the reader's timezone — a bare due date read
@@ -377,23 +380,27 @@ their output, so an empty `scannedFiles` list has to fail loudly on its own
 rather than let the accessor check pass by vacuum.
 
 **Why it is this way:** Scanning `src/server/` and `src/lib/` whole, rather
-than naming only `grade-weeks.ts` and `format.ts` — today's two known
-offenders' files — is what makes this guard catch a module that doesn't
-exist yet. Two more files in that scope construct `new Date(` at all:
-`server/queries/dashboard.ts` does genuine calendar-day arithmetic
-(`getUTCDay`, and `Date.UTC` built from
+than naming only `grade-weeks.ts` and `format.ts` — the two files this guard
+was written for — is what makes this guard catch a module that doesn't
+exist yet, and it already does: three more files in that scope extract a
+calendar field from an instant. `server/queries/dashboard.ts` does genuine
+calendar-day arithmetic (`getUTCDay`, and `Date.UTC` built from
 `getUTCFullYear`/`getUTCMonth`/`getUTCDate`, to find the Monday that opens
-the current week) and belongs in this guard's scope for exactly the same
-reason `grade-weeks.ts` does; `server/derive/unit-state.ts` and
-`server/queries/course-detail.ts` only ever compare raw millisecond instants
-through `Date.parse`, never extract a calendar field from either side, and
-so have no local-vs-UTC question to get wrong in the first place — scanning
-them costs nothing and finds nothing, which is the correct answer, not an
-oversight. A new file dropped into either tree next month is scanned the
-moment it lands, with no second step to remember, whichever kind of date
-handling it turns out to need. Test files are excluded the same way
-`theme.test.ts`'s colour-literal scan excludes `.test.tsx` files: this
-guards production date arithmetic, not whatever a spec happens to construct
+the current week); `server/derive/day-layout.ts`'s `deriveNowLine` reads the
+current time's `getUTCHours`/`getUTCMinutes` to label the now-line marker;
+and `server/queries/planner.ts` reads `getUTCDay`/`getUTCDate` to build the
+week grid's day headers — all three belong in this guard's scope for the
+same reason `grade-weeks.ts` does. `server/derive/unit-state.ts` and
+`server/queries/course-detail.ts`, by contrast, only ever compare raw
+millisecond instants through `Date.parse`, never extract a calendar field
+from either side, and so have no local-vs-UTC question to get wrong in the
+first place — scanning them costs nothing and finds nothing, which is the
+correct answer, not an oversight. A new file dropped into either tree next
+month is scanned the moment it lands, with no second step to remember,
+whichever kind of date handling it turns out to need. Test files are
+excluded the same way `theme.test.ts`'s colour-literal scan excludes
+`.test.tsx` files: this guards production date arithmetic, not whatever a
+spec happens to construct
 while asserting on it.
 
 **Wiki page this feeds:** Architecture-Overview.md
@@ -574,31 +581,25 @@ order, or at `units` at all, having already found its one unit by id before
 use for order is not a compromise here; it is free for that caller, which is
 exactly why the function does not bother making it conditional.
 
-That last point names a real difference `unitStatesFor` flattens. `getLesson`
-used to build its unit-state input with a plain `units.filter((u) =>
-u.courseId === course.id)` and no sort at all, while `getCourseList` and
-`getCourseDetail` both sorted; `unitStatesFor` now sorts for all three. The
-flattening is real, not merely apparent, and it is safe for the reason two
-paragraphs up: `getLesson` discards the array's order entirely, so a sort it
-never asked for costs it nothing.
-
-None of the four callers changed in what they compute otherwise, only in
-where the computation lives. `getDashboard` calls `enrolledCourseIds` alone,
+Each of the four callers reaches the same enrollment and unit-state facts
+through this one shared implementation rather than a copy of its own —
+which is what keeps four independent call sites from drifting apart from
+each other the way a hand-repeated preamble eventually does. `getDashboard` calls `enrolledCourseIds` alone,
 because the dashboard has no per-course unit journey to resolve — it names
 its local `Set` `enrolledCourseIds`, the same as the imported function, so
 the import is aliased (`enrolledCourseIds as getEnrolledCourseIds`) rather
 than the call site renamed. `getCourseList` calls `enrolledCourseIds` once
 for the whole `Set`, then `unitStatesFor` once per enrolled course inside
-its `.map()`, taking `units`, `lessons`, `states`, and now `progress` from
-each call rather than filtering `lessonProgress` separately beforehand.
-`getCourseDetail` calls `isEnrolled` once as its single-course gate — it
-used to look a course up and check enrollment in the same `.find()`
-predicate; now it checks `isEnrolled` first and looks the course up second,
-which only changes behaviour if a real course could exist with an enrollment
-row pointing at a course id absent from `courses` (`enrollments` is built
-directly from `courses` in `src/fixtures/catalog.ts`, so that cannot occur)
-— then calls `unitStatesFor` once, taking `progress` the same way
-`getCourseList` does instead of computing its own. `getLesson` calls
+its `.map()`, taking `units`, `lessons`, `states`, and `progress` all from
+that one call rather than filtering `lessonProgress` separately.
+`getCourseDetail` calls `isEnrolled` once as its single-course gate, checked
+before the course itself is looked up rather than folded into the same
+`.find()` predicate — a distinction that would only matter if a real course
+could exist with an enrollment row pointing at a course id absent from
+`courses`, which `enrollments` being built directly from `courses` in
+`src/fixtures/catalog.ts` rules out — then calls `unitStatesFor` once,
+taking `progress` the same way `getCourseList` does rather than computing
+its own. `getLesson` calls
 `isEnrolled` the same way as its gate, then `unitStatesFor`, taking `states`
 and `progress` and discarding `units`/`lessons` — both were already unused
 at that call site beforehand too, since `getLesson` looks up its
@@ -1337,19 +1338,18 @@ the 70% case already reached, 99 pins everything up to but not including
 the true boundary, and 100 pins the boundary itself.
 
 A second learner sharing a grade item with the first is exactly the shape a
-green suite does not catch on its own — the gap surfaced one file over, not
-in this one. `src/server/derive/grade-weeks.test.ts`'s own `psyWeeks()`
-helper, which most of that file's tests read through, passed the fixture
+green suite does not catch on its own. `src/server/derive/grade-weeks.test.ts`'s own `psyWeeks()`
+helper, which most of that file's tests read through, passes the fixture
 set's entire, unfiltered `grades` array into `groupItemsIntoWeeks`, which
 keys grades by `gradeItemId` in a `Map`. Carl's mark on `gitm_psy101_quiz_1`
-sits later in that array than Donna's mark on the same item, so it silently
-wins the Map's last-write-wins semantics: every call through `psyWeeks()`
-scored Donna's week 4 from Carl's 14 points, not her own 18, from the moment
-his fixture row landed — `psyWeeks().find((w) => w.weekNumber ===
-4)!.items[0]!.points` read `14` rather than `18`. Nothing in that file
-asserted on week 4's content — only its presence in the returned
-week-number list — so the whole suite, this one included, kept reporting
-green regardless. `psyWeeks()` and the file's four other call sites that
+sits later in that array than Donna's mark on the same item, so it would
+silently win the Map's last-write-wins semantics: every call through
+`psyWeeks()` would score Donna's week 4 from Carl's 14 points, not her own
+18 — `psyWeeks().find((w) => w.weekNumber ===
+4)!.items[0]!.points` would read `14` rather than `18`. Nothing in that file
+asserts on week 4's content — only its presence in the returned
+week-number list — so the rest of the suite stays green regardless of
+which learner's mark wins. `psyWeeks()` and the file's four other call sites that
 read `grades` unfiltered are repointed through a `mine()` helper — the same
 owner-scoping every production query here already applies before calling a
 function exactly like this one — and "scores week 4 from Donna's own quiz
@@ -1487,7 +1487,7 @@ A ninth test, "stays opaque on its own card surface even when unread," catches t
 
 `Calendar` closes that gap with its own `CalendarDay`, passed to `DayPicker` as `components={{ Day: CalendarDay }}`. It takes the `modifiers` object DayPicker already computed for a given cell and, for every entry that's `true` and isn't one of DayPicker's own nine internal flags (`disabled`, `hidden`, `outside`, `focused`, `today`, `selected`, `range_start`, `range_middle`, `range_end`), writes a `data-<kebab-case-name>` attribute onto the cell — `hasEvent: true` becomes `data-has-event="true"`, the same shape `data-slot` already establishes across this directory, so a caller can dot a day with `[data-has-event="true"]` in CSS rather than reaching into `react-day-picker`'s own class-name API. Six of the nine excluded keys (everything but the three `range_*` ones) coincide exactly with attributes DayPicker already writes onto the same cell through its own dedicated props — excluding them avoids a pointless duplicate assignment, not a value conflict, since both sides always compute the same boolean. The three `range_*` keys are not natively exposed as attributes at all; excluding them is a deliberate choice to keep this generic dot-a-day mechanism from also becoming the public surface for `react-day-picker`'s own selection vocabulary, which nothing in this component's required scope exercises or tests.
 
-`classNames` maps four keys to Olive tokens, merged so a caller's own `classNames` prop still overrides any one of them: the weekday header (`UI.Weekday`) gets `text-muted-foreground-subtle text-[10px] font-bold`; a plain day cell (`UI.Day`) gets `text-xs rounded-xs`; an outside-month day (`DayFlag.outside`) adds `text-muted-foreground-subtle`; today (`DayFlag.today`) adds `bg-pill-blue text-pill-blue-foreground` — never `--accent-blue`, which measures 3.88:1 against `--background`/`--card` and fails AA behind text, the same reason the lecture pill and the planner's hour gutter both reach past it already. `showOutsideDays` defaults to `true` and `weekStartsOn` defaults to `1` (Monday), both still overridable by a caller — and both are genuine departures from `DayPicker`'s own defaults, not restatements of them: with `showOutsideDays` left unset, `!showOutsideDays` reads `true` for `undefined`, so an outside day is hidden — rendered as an empty cell with no day number — unless something sets it explicitly, which is exactly what this wrapper now does by default.
+`classNames` maps four keys to Olive tokens, merged so a caller's own `classNames` prop still overrides any one of them: the weekday header (`UI.Weekday`) gets `text-muted-foreground-subtle text-[10px] font-bold`; a plain day cell (`UI.Day`) gets `text-xs rounded-xs`; an outside-month day (`DayFlag.outside`) adds `text-muted-foreground-subtle`; today (`DayFlag.today`) adds `bg-pill-blue text-pill-blue-foreground` — never `--accent-blue`, which measures 3.88:1 against `--background`/`--card` and fails AA behind text, the same reason the lecture pill and the planner's hour gutter both reach past it already. `showOutsideDays` defaults to `true` and `weekStartsOn` defaults to `1` (Monday), both still overridable by a caller — and both are genuine departures from `DayPicker`'s own defaults, not restatements of them: with `showOutsideDays` left unset, `!showOutsideDays` reads `true` for `undefined`, so an outside day is hidden — rendered as an empty cell with no day number — unless something sets it explicitly, which is exactly what this wrapper does by default.
 
 **Why it is this way:** A test asserting a specific `data-<modifier>` attribute shape is only as trustworthy as what it is checked against — a documented API or a prior major version's behaviour is not the same claim as what the installed package actually renders. `react-day-picker` 10.0.1's own source (`getClassNamesForModifiers.js`, `createGetModifiers.js`, `components/Day.js`, `DayPicker.js`) and a real render's `container.innerHTML` agree: no native `data-<modifier>` attribute exists at all in this major — the shape exists only because `CalendarDay` produces it. `calendar.test.tsx`'s "marks the days a modifier names" assertion accordingly pins behaviour this wrapper owns, not a description of `react-day-picker` itself.
 
@@ -1721,7 +1721,7 @@ Three of the mutations above — the active chip's fill, the mini calendar's "vi
 
 `planner.spec.ts` scans `/planner` three ways — the default day view, `?view=week`, and `?kind=lab` as a filtered view — each in light and dark, six scans total. `grades.spec.ts` gains the same pattern for two courses: `/grades` (Donna's default, PSY101, marked and non-empty) and `/grades?course=crs_phy101` (no grade categories at all for her — `gradebook.test.ts`'s own "shows an em-dash for a course with nothing graded" pins the identical fact at the data layer). `notifications.spec.ts` scans `/notifications` once, in both themes — Donna's inbox is never empty, so there is only ever the populated list to scan. All three files copy `shell.spec.ts`'s own `freezeAnimation` helper verbatim rather than importing it, the same duplication `journey.spec.ts`'s own comment on the same helper already explains: a spec file that exports turns into a module Playwright still collects as a test file, and four duplicated lines cost less than a shared-helper module none of these files otherwise needs.
 
-Running the new gradebook scans surfaced two real violations, both on `/grades` with a course that has marks, neither on the empty one — proof in itself that both trace to the week accordion's own markup, which an empty course never renders. `aria-prohibited-attr`: `ItemVerdict`'s own chip carried `aria-label="Passed"`/`"Not passed"` on a bare `<span>`, whose implicit ARIA role (`generic`) the ARIA spec excludes from name calculation entirely — the label was being silently thrown away, not merely undecorated. `role="img"` fixes it: the smallest role that both accepts a label and fits what the chip is, a small painted icon standing in for a word. `heading-order`: `AccordionHeader` (`src/components/ui/accordion.tsx`, inside `GradeWeek`) wraps every week's trigger in an actual `<h3>`, unconditionally — Radix's own implementation, not a prop either component can turn off — and `GradesPage` had nothing between that h3 and its own single `<h1>`. `CoursesPage` solved the identical problem for `CourseListRow`'s own accordion already; `GradesPage` now carries the same `<h2 className="sr-only">Weekly grades</h2>`, real heading text a sighted reader never needs since the page already says as much out loud, landing between the two levels for exactly the reason `CoursesPage`'s own comment on its `<h2 className="sr-only">Enrolled courses</h2>` gives.
+Two real violations trace to the week accordion's own markup, both on `/grades` with a course that has marks, neither on the empty one — proof in itself that both trace to markup an empty course never renders. `aria-prohibited-attr`: `ItemVerdict`'s own chip carries `aria-label="Passed"`/`"Not passed"` on a bare `<span>`, whose implicit ARIA role (`generic`) the ARIA spec excludes from name calculation entirely, silently discarding the label rather than merely leaving it undecorated — `role="img"` fixes it: the smallest role that both accepts a label and fits what the chip is, a small painted icon standing in for a word. `heading-order`: `AccordionHeader` (`src/components/ui/accordion.tsx`, inside `GradeWeek`) wraps every week's trigger in an actual `<h3>`, unconditionally — Radix's own implementation, not a prop either component can turn off — with nothing otherwise sitting between that h3 and `GradesPage`'s own single `<h1>`. `GradesPage` carries a `<h2 className="sr-only">Weekly grades</h2>`, real heading text a sighted reader never needs since the page already says as much out loud, landing between the two levels for the same reason `CoursesPage`'s own `<h2 className="sr-only">Enrolled courses</h2>` does for the identical problem in its own accordion.
 
 `geometry.spec.ts` gains six tests, five pinning a single literal pixel value apiece — the day grid's `HOUR_PX`/`DAY_WINDOW.hourPx` (80, measured as the vertical gap between two adjacent hour labels rather than read off any one element's own style, since the value is a spacing, not a size), the planner event card's own radius (16, `.event`'s `var(--r-lg)`), the gradebook chain node's diameter (32, `.progress-chain .node`), the score ring's diameter (76, `.score-ring`, checked on both of the gradebook's own rings independently so neither can stand in for the other), and the notification row's kind circle (36, `.notif .ic-circle`). None of the five had ever shipped wrong; each guards against the day a fixed pixel size stops being immune to the same failure mode the file's first eleven values already suffered, on an axis jsdom is exactly as blind to whether the number is right or wrong.
 

@@ -28,7 +28,7 @@ src/server/derive/    unit state, course progress, lesson progress
 src/server/grading/   the course percentage and its letter
       │
       ▼
-src/server/queries/   four view-model builders, one per screen
+src/server/queries/   seven view-model builders, one per screen
       │
       ▼
 src/app/(learn)/…     React Server Components — render, and nothing else
@@ -38,7 +38,7 @@ Everything flows one way. A screen calls exactly one query and renders what
 comes back.
 
 **No screen imports fixture data and no screen calls a derivation
-function.** Each of the four learner screens imports precisely two constants
+function.** Each of the seven learner screens imports precisely two constants
 from `src/fixtures/` — `CURRENT_USER_ID` and `REFERENCE_NOW` — hands them to
 its query, and everything else on the page arrives in that one return value.
 Presentation components go one step further: their props are _types_ from the
@@ -50,7 +50,7 @@ disappears at compile time.
 
 Two things follow from that, and both are the reason for the rule:
 
-- **There is one seam to replace.** When a database arrives, four function
+- **There is one seam to replace.** When a database arrives, seven function
   bodies change. Nothing above them does — see below.
 - **A computed value is computed once.** If a screen could reach past the
   query layer, the same percentage would end up derived in two places, and
@@ -156,10 +156,26 @@ assigning `undefined` to `process.env.TZ` stores the literal string
 `"undefined"`, which is not a zone, and every later test in the file then
 runs under whatever Node falls back to.
 
+A boundary test like that one is only as reliable as the zone the machine
+running it happens to sit in — at UTC+0, a local-timezone accessor and its
+`getUTC*` equivalent return the same number, so a mutation that swaps one
+for the other can pass the exact test built to catch it. `src/lib/date-safety.test.ts`
+closes that gap at the source instead of at one boundary: it parses the
+real AST of every non-test module under `src/server/` and `src/lib/` and
+fails, naming the file and the accessor, if any of the seven local-timezone
+`Date` methods (`getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
+`getMinutes`, `getSeconds`) appears anywhere in it — regardless of which
+timezone the suite happens to run under, and regardless of whether the file
+existed when this guard was written. `weekNumberOf`/`groupItemsIntoWeeks`
+(`grade-weeks.ts`), every calendar-facing function in `format.ts`, the
+current-week arithmetic in `dashboard.ts`, `deriveNowLine`
+(`day-layout.ts`), and the week-grid labelling in `planner.ts` all read
+exclusively through the matching `getUTC*` accessor instead.
+
 When real data arrives, `now` comes from the request instead of a constant.
 No signature changes.
 
-## The four queries
+## The seven queries
 
 | Route                                             | Query                                                | Returns                    |
 | ------------------------------------------------- | ---------------------------------------------------- | -------------------------- |
@@ -171,7 +187,7 @@ No signature changes.
 | `/grades`                                         | `getGradebook(userId, courseId, now)`                | `GradebookView \| null`    |
 | `/notifications`                                  | `getNotifications(userId, now)`                      | `NotificationsView`        |
 
-Four properties they share, all of which matter once storage changes:
+Five properties worth knowing, though not all seven share every one of them:
 
 - **Each is `async`**, even though every fixture read inside is synchronous.
   A caller already writing `await getCourseList(…)` does not change when the
@@ -181,23 +197,31 @@ Four properties they share, all of which matter once storage changes:
   catalog-wide, and they deliberately carry rows belonging to other learners
   so that a query which forgot to filter would have something real to
   wrongly return.
-- **Each gates on an enrollment row**, so a course that exists but that this
-  learner has no enrollment in is invisible at every depth of its URL, not
-  just at the top. `getDashboard`, `getCourseList`, and `getPlanner` build
-  only from the courses the learner has a row for; `getCourseDetail`,
-  `getLesson`, and `getGradebook`, which each resolve a course id out of the
-  URL, return `null` when there is none — the same answer they give an id
-  that names nothing at all. A gate on the course screen alone would not be
-  one: the lesson URL underneath it is guessable from ids the course screen
-  never has to show, and the lesson view carries every lesson title in its
-  unit. `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` in
+- **Six of the seven gate on an enrollment row** — `getNotifications` is the
+  exception, since a notification belongs to a user regardless of which
+  courses they are enrolled in, and filters by `userId` alone. For the other
+  six, a course that exists but that this learner has no enrollment in is
+  invisible at every depth of its URL, not just at the top.
+  `getDashboard`, `getCourseList`, and `getPlanner` build only from the
+  courses the learner has a row for; `getCourseDetail`, `getLesson`, and
+  `getGradebook`, which each resolve a course id out of the URL — a path
+  segment for the first two, a `?course=` query-string parameter for the
+  third, since `/grades` has no bracketed segment of its own — return
+  `null` when there is none, the same answer they give an id that names
+  nothing at all. A gate on the course screen alone would not be one: the
+  lesson URL underneath it is guessable from ids the course screen never has
+  to show, and the lesson view carries every lesson title in its unit.
+  `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` in
   `src/server/queries/enrollment.ts` hold this gate and the unit-state
-  resolution it depends on once, rather than each query repeating its own
-  version — extracted once seven call sites made the repetition a real
-  maintenance cost rather than a coincidence.
+  resolution it depends on once, in one place, rather than each of the
+  seven queries carrying its own copy — a short preamble repeated across
+  that many call sites is exactly the shape of duplication that drifts out
+  of sync one query at a time.
 - **Each takes `now` explicitly** rather than reading a clock.
-- **The three that resolve a dynamic URL segment return `null`** rather than
-  a partial view, and their routes call `notFound()`.
+- **Three return `null` for an id that fails to resolve** rather than a
+  partial view, and their routes call `notFound()`: `getCourseDetail` and
+  `getLesson` for a dynamic path segment, `getGradebook` for the
+  query-string parameter above.
 
 `getLesson` is the one to read if you are adding a route with more than one
 segment. It takes the course, unit and lesson ids and checks each against
@@ -219,15 +243,14 @@ A read state that is only painted is not accessible, and `NotificationRow`
 is the concrete case: the source design carries "unread" as a wash, a ring,
 and bold text, none of which reaches a screen reader, so an unread row also
 opens with a visually-hidden "Unread." span, landing the fact in the row's
-accessible name rather than only its colour. The ring's own alpha is
-derived the same way a contrast figure is elsewhere in this codebase —
-raised until the pairing actually clears WCAG 1.4.11's 3:1 non-text floor in
-both themes, rather than picked and asserted — because the design's own 40%
-measures 1.72:1 and 2.50:1, both short of it.
+accessible name rather than only its colour. The ring's own alpha is 75%,
+not the design's 40%: at 40% the ring measures 1.72:1 light and 2.50:1
+dark against `--card`, both short of WCAG 1.4.11's 3:1 non-text floor, and
+75 is the lowest whole percent that clears it in both themes.
 
 ## Where a real database lands
 
-In four function bodies, and nowhere else.
+In seven function bodies, and nowhere else.
 
 The layer above them is already shaped for it: the signatures return
 promises, the return types are view models rather than rows, and the screens
@@ -262,8 +285,9 @@ Small, pure, and each testable on hand-built inputs.
 | `layoutDayEvents(events, grid)`                                        | each event's column, height, and top offset on one day's hour grid, with overlapping events sharing width                      |
 | `deriveNowLine(now, grid)`                                             | the current-time marker's position on that same grid, or `null` when `now` falls outside it                                    |
 | `groupItemsIntoWeeks(items, categories, grades, scheme, termStartsOn)` | a course's grade items grouped into the term weeks their due dates fall in, each week carrying its own points-based percentage |
+| `passingFloor(scheme)`                                                 | the lowest percentage a passing band in this scheme starts at, or `Infinity` when no band passes                               |
 
-Six rules inside them that are not obvious from the signatures:
+Seven rules inside them that are not obvious from the signatures:
 
 **Unit state resolves per course, never per unit.** An `afterUnit` release
 rule has to know whether the unit it names is complete, and that is itself
@@ -318,6 +342,20 @@ percentage is a plain points-earned-over-points-possible ratio across its
 graded items, not a weighted rollup: category weights answer what a course
 is worth, which is a different question from what one week's items add up
 to.
+
+**Whether a result passes is a fact the scheme declares, not a guess from
+band order.** Each band in a `GradingScheme` carries its own `isPassing`
+flag alongside `letter` and `min`; `passingFloor(scheme)` is simply the
+lowest `min` among the bands with `isPassing: true`, or `Infinity` when
+none pass, so `percent >= passingFloor(scheme)` can never credit a result
+by accident. The alternative — reading off the lowest band in the list and
+calling everything above it passing — happens to work only when the lowest
+band is also the only failing one; a scheme with separate `F`/`F+` bands,
+or one whose lowest band is a `D`, would read wrongly under that guess.
+`isPassing` is a fact the scheme owns, the same standing as `letter` and
+`min`, and is deliberately not on `fixtures.test.ts`'s banned-key list —
+unlike a stored `passed` flag on a learner's result, which would be a
+cached answer about a computation and belongs on that list.
 
 One arithmetic convention worth copying: both percentage calculations
 multiply before dividing — `complete * 100 / total`, not
@@ -384,7 +422,7 @@ drops there and stays reachable from the header's account menu.
 | `src/components/olive/`                     | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                    |
 | `src/fixtures/`                             | Facts, plus `REFERENCE_NOW` and `CURRENT_USER_ID`. No derived values, no presentation state                                                |
 | `src/server/derive/`, `src/server/grading/` | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing |
-| `src/server/queries/`                       | The four view-model builders. The seam a database replaces                                                                                 |
+| `src/server/queries/`                       | The seven view-model builders, plus `enrollment.ts`'s shared gate. The seam a database replaces                                            |
 | `src/server/adapters/`                      | External service interfaces; email is the one with real implementations                                                                    |
 | `src/db/schema/`                            | Drizzle schema, one file per bounded area — `organizations` today                                                                          |
 | `src/lib/`                                  | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                  |

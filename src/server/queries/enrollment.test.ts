@@ -7,12 +7,13 @@ import type { Unit } from '@/fixtures/types'
 // data that isn't already sorted, and every real course in
 // `src/fixtures/content.ts` already lists its units ordinal-ascending, so no
 // call against real fixture data could ever tell a sorted result from an
-// unsorted one. Reordering the fixture file itself would have a blast radius
-// well past this one question: real tests (`course-list.test.ts`'s
-// per-course unit-state assertions among them) key off the current authored
-// order. Mocking `@/fixtures/content` — merging these three units in
-// alongside the real ones via `importOriginal` — proves the sort in
-// isolation without moving a single line in the fixture file itself.
+// unsorted one. `unitStatesFor` sorts by `ordinal`, not by array position, so
+// reordering the real fixture's declarations would not even change what a
+// consumer like `course-list.test.ts` sees — but it would still be real
+// production data reordered to serve one test's own needs. Mocking
+// `@/fixtures/content` — merging these three units in alongside the real
+// ones via `importOriginal` — proves the sort in isolation without moving a
+// single line in the fixture file itself.
 const OUT_OF_ORDER_UNITS = vi.hoisted((): Unit[] => [
   {
     id: 'unit_sortprobe_c',

@@ -43,11 +43,12 @@ describe('LessonCard', () => {
 
   it('draws each kind the glyph the lesson screen draws for it', () => {
     // The card and the lesson screen's stepper share a single map
-    // (`LESSON_KIND_ICON`) rather than each keeping its own: two
-    // independently maintained maps could drift out of sync — as they would
-    // for `reading` and `quiz` — showing a learner one glyph for a kind on
-    // the dashboard and a different one on the screen it linked to. This
-    // asserts the card actually goes through the shared map, since a component
+    // (`LESSON_KIND_ICON`) rather than each keeping its own: a second,
+    // independently maintained map here could assign `reading` or `quiz` a
+    // different glyph than the stepper's `book`/`edit`, with neither file's
+    // own tests able to see the mismatch, showing a learner one glyph for a
+    // kind on the dashboard and a different one on the screen it linked to.
+    // This asserts the card actually goes through the shared map, since a component
     // that quietly reintroduced its own would still render *an* icon and pass
     // every other test here. A lucide icon carries no name in its markup, so
     // the check renders the mapped icon standalone with the card's own props

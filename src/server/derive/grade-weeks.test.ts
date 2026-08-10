@@ -32,7 +32,7 @@ const psy = <T extends { courseId: string }>(list: readonly T[]): T[] =>
 /**
  * Scopes fixture grade rows to the learner these tests are actually about.
  * `groupItemsIntoWeeks` keys grades by `gradeItemId` in a `Map`, and
- * `src/fixtures/assessment.ts` now carries a second learner's row on
+ * `src/fixtures/assessment.ts` carries a second learner's row on
  * `gitm_psy101_quiz_1`, the same item Donna's own mark is on — an
  * unfiltered `grades` array lets that row silently overwrite hers for that
  * item's week, the same owner-scoping every production query in this

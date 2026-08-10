@@ -8,16 +8,19 @@ import { resolve } from 'node:path'
  * every primitive here is a thin wrapper — a plain element or a Radix
  * `Primitive.Root` — so a `data-slot="…"` string literal in its own
  * declaration is a reliable proxy for the DOM carrying it, without the cost
- * or fragility of mounting fifteen components (several need a Radix
- * provider, a portal target, or specific props just to render). Nothing
+ * or fragility of mounting the fifty-plus components fifteen files export
+ * between them (several need a Radix provider, a portal target, or specific
+ * props just to render). Nothing
  * else renders or asserts on the attribute, so a `data-slot` dropped from a
  * component's declaration produces no visible or behavioural symptom on its
  * own; this guard catches that class of regression at the source instead.
  *
  * The check is stricter than "a data-slot exists somewhere nearby": every
- * exported component here already follows one convention (confirmed by
- * reading all fifteen) — its `data-slot` value is its own name in
- * kebab-case, e.g. `AvatarFallback` carries `data-slot="avatar-fallback"`.
+ * exported component here follows one convention — its `data-slot` value is
+ * its own name in kebab-case, e.g. `AvatarFallback` carries
+ * `data-slot="avatar-fallback"` — and the assertion below derives the
+ * expected value from each component's own name rather than trusting that
+ * convention to hold.
  * Checking merely that some `data-slot=` string appears within a
  * component's declaration is not enough: a nested, unexported child can
  * carry its own `data-slot` and satisfy that check even when the
