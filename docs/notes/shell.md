@@ -357,9 +357,11 @@ second time redundantly from the button's content. The badge and dot both
 read `bg-destructive` (`text-destructive-foreground` on the badge's "25")
 rather than the raw `--accent-red` theme.css reserves for exactly this kind
 of textless dot — `--accent-red` has no Tailwind class, since it was never
-added to `globals.css`'s `@theme inline` block, and extending that block was
-out of scope here. `bg-destructive` is the same choice `Badge`'s existing
-`red` variant already makes, so this isn't a one-off substitution. The
+added to `globals.css`'s `@theme inline` block, and adding one there to
+save a single textless dot from reaching for an already-audited pair
+instead is not a trade worth making. `bg-destructive` is the same choice
+`Badge`'s existing `red` variant already makes, so this isn't a one-off
+substitution. The
 header now collapses at the same 768px breakpoint the rail and the compact
 bottom bar switch on: the centred `<form role="search">` is `hidden
 md:flex`, and a `Search`-labelled icon button, `md:hidden`, opens a `Sheet`
@@ -600,8 +602,8 @@ job.
 auditing the three persona shells for an accessibility regression.
 
 **Public surface:** `/design-system` renders a live example of fourteen of
-`src/components/ui`'s component families — `Calendar`, added afterward, is
-not yet among them — alongside the colour, button, pill, icon and
+`src/components/ui`'s component families; `Calendar` is not yet among them
+— alongside the colour, button, pill, icon and
 illustration sections already there: `Input`, `Switch`, `Avatar`, `DropdownMenu`, `Tabs`,
 `Accordion`, `Progress`, `Skeleton`, `Table`, `Sheet`, and the `Toaster`/
 `toast` pair from `sonner`, plus `Button`, `Badge` and `Card`. This is

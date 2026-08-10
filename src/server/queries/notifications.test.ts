@@ -9,10 +9,12 @@ import type { Notification } from '@/fixtures/types'
 // is (see that module's own comment), so no call against real fixture data
 // could ever tell a sorted result from an unsorted one — a version of
 // `getNotifications` with no sort at all would pass every ordering assertion
-// built from `usr_donna`'s rows too. Reordering the fixture file itself would
-// carry the same blast radius `enrollment.test.ts` avoids for
-// `crs_sortprobe`: real tests key off the current authored order, so moving
-// it would ripple well past this one question. Mocking
+// built from `usr_donna`'s rows too. `getNotifications` sorts by
+// `occurredAt`, not by array position, so reordering the real fixture's
+// declarations would not even change what a consumer sees — but it would
+// still be real production data reordered to serve one test's own needs,
+// the same reason `enrollment.test.ts` mocks a synthetic `crs_sortprobe`
+// course rather than reordering `src/fixtures/content.ts`. Mocking
 // `@/fixtures/notifications` — merging these three rows in alongside the
 // real ones via `importOriginal` — proves the sort in isolation without
 // moving a line in the fixture file itself.

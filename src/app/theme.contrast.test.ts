@@ -5,12 +5,14 @@ import { resolve } from 'node:path'
 /**
  * Executes the WCAG contrast arithmetic the token layer is designed around.
  *
- * The ratios justifying `theme.css` are documented only as prose, in ADR
- * 0002 — nothing fails automatically if a pair drifts out of step with it.
- * The e2e axe scan does not close that gap either: axe's `color-contrast` rule evaluates
- * *text* only, so focus indicators and control boundaries (WCAG 1.4.11
- * non-text contrast, 3:1) pass straight through it no matter what colour
- * they are. Those are checked here instead.
+ * The ratios justifying `theme.css` are asserted here, at every pair listed
+ * below, rather than left as prose in ADR 0002 for a reader to trust on
+ * faith — a pair that drifts out of step with its stated floor fails the
+ * build. The e2e axe scan does not close a different gap this file also
+ * covers: axe's `color-contrast` rule evaluates *text* only, so focus
+ * indicators and control boundaries (WCAG 1.4.11 non-text contrast, 3:1)
+ * pass straight through it no matter what colour they are. Those are
+ * checked here too.
  */
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8')
@@ -244,27 +246,28 @@ function paintedAlpha(file: string, utility: string): number {
  * than full alpha (a Tailwind `bg-<token>/<pct>` utility) over a named
  * backdrop, with the foreground token that actually sits on it. `ratio()`
  * cannot measure any of these — the background is translucent by
- * construction — which is exactly why they went unaudited until now.
+ * construction — which is exactly why this list exists as a separate check
+ * rather than folding into `TEXT_PAIRS`.
  *
- * Two more surfaces were weighed for this list and both were rejected —
- * recorded here so neither gets re-added on the same reasoning that
- * excluded it the first time. `video-stage.tsx`'s centre play button
- * (`bg-white/12`) is the only other translucent-and-visible surface in this
- * codebase with something painted on it, but it fails on two independent
- * grounds: it is `aria-hidden` and pulled out of tab order — a visual
- * duplicate of the transport bar's own play/pause button, and `theme.css`'s
- * own comment on `--video-frame-wash` already excludes it as carrying no
- * meaning to convey — and what sits behind it is `--video-frame-wash`, a
- * multi-stop gradient `parseColor()` cannot parse and this file has no
- * business approximating as a flat token just to force a number out of it.
- * That would be the exact failure mode this list exists to remove, dressed
- * as a composite instead of a hardcoded alpha. Its seek rail (`bg-white/15`)
+ * Two more surfaces are deliberately not on this list, for reasons worth
+ * recording so neither gets added later on the same reasoning that keeps
+ * it off now. `video-stage.tsx`'s centre play button (`bg-white/12`) is the
+ * only other translucent-and-visible surface in this codebase with
+ * something painted on it, but it fails on two independent grounds: it is
+ * `aria-hidden` and pulled out of tab order — a visual duplicate of the
+ * transport bar's own play/pause button, and `theme.css`'s own comment on
+ * `--video-frame-wash` already excludes it as carrying no meaning to
+ * convey — and what sits behind it is `--video-frame-wash`, a multi-stop
+ * gradient `parseColor()` cannot parse and this file has no business
+ * approximating as a flat token just to force a number out of it. That
+ * would be the exact failure mode this list exists to remove, dressed as a
+ * composite instead of a hardcoded alpha. Its seek rail (`bg-white/15`)
  * has a clean opaque backdrop (`--video-scrim`) but no text or icon painted
  * on it at all — nothing for a foreground/surface pair to check. See the
  * "video stage seek rail state" describe block below for what the rail
  * actually needs (a 3:1 non-text check on its fill and thumb, not a 4.5:1
- * text check on the track). `--note-surface` and `--note-body` were also
- * considered: both are opaque hex values in `theme.css`, no component ever
+ * text check on the track). `--note-surface` and `--note-body` are also
+ * excluded: both are opaque hex values in `theme.css`, no component ever
  * applies a Tailwind opacity suffix to either, so every pairing on them
  * (including notes-panel.tsx's `--primary-strong` timestamp label) is a
  * plain token pair in `TEXT_PAIRS` above, not a composite.
@@ -278,8 +281,8 @@ const COMPOSITE_PAIRS: ReadonlyArray<{
 }> = [
   {
     // dropdown-menu.tsx: DropdownMenuItem's destructive variant focus fill.
-    // destructive/10 over --popover measured 4.28:1 in the light theme —
-    // under AA — which is why the class now reads destructive/5.
+    // destructive/10 over --popover measures 4.28:1 in the light theme —
+    // under AA — which is why the class reads destructive/5 instead.
     name: 'DropdownMenuItem destructive focus fill over --popover',
     foreground: '--destructive',
     surface: '--destructive',
@@ -442,9 +445,9 @@ describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s th
  * The track itself (`bg-white/15`, the rail's own resting fill before either
  * the olive portion or the thumb are counted) is deliberately not asserted
  * here. Composited over `--video-scrim` and measured against that same
- * `--video-scrim` backdrop, it is 1.60:1 in the light theme and 1.57:1 in
- * dark — both recomputed directly against this file's own arithmetic, not
- * assumed — far under 3:1. It is left unaudited on purpose rather than
+ * `--video-scrim` backdrop, using this file's own arithmetic, it is 1.60:1
+ * in the light theme and 1.57:1 in dark — far under 3:1. It is left
+ * unaudited on purpose rather than
  * fixed or silently ignored: the track alone does not identify the control
  * or its state, since the olive fill and the thumb both already do and both
  * clear 3:1 comfortably (5.31:1 / 4.21:1 and 8.57:1 / 6.80:1). The track's
@@ -516,13 +519,13 @@ describe.each(THEMES)('WCAG contrast — grade week verdict badge — %s theme',
  * `ring-inset`) as its only colour-bearing indicator — WCAG 1.4.11 requires
  * 3:1 for the visual information that identifies a control's state, the same
  * requirement the seek rail's own filled portion and thumb clear above. At
- * the source design's own 40% the ring failed that floor in both themes
+ * the source design's own 40%, the ring fails that floor in both themes
  * (1.72:1 light, 2.50:1 dark, both against `--card`, the surface an inset
- * ring reveals on both sides of its own 1px line). Rather than accept the
- * shortfall the way the seek rail's own track does below, the alpha was
- * raised until this check passed, not picked and asserted: 75 is the lowest
- * whole percent that clears 3:1 in both themes, at 3.01:1 light and 5.54:1
- * dark. `paintedAlpha` reads the literal class out of `notification-row.tsx`'s
+ * ring reveals on both sides of its own 1px line). Unlike the seek rail's
+ * own track below, this shortfall is not accepted: the alpha painted is 75,
+ * the lowest whole percent that clears 3:1 in both themes (3.01:1 light,
+ * 5.54:1 dark) — a value derived from the floor this check enforces, not an
+ * arbitrary pick. `paintedAlpha` reads the literal class out of `notification-row.tsx`'s
  * own source, the same way each `COMPOSITE_PAIRS` entry below binds itself
  * to whatever a component actually paints, so lowering the alpha back down
  * fails this suite instead of leaving it quietly wrong.

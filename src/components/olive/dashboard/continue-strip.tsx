@@ -33,8 +33,8 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * 68px of the viewport at every width, and paints above this strip; this
  * strip's own right edge sits 16px in, which leaves the button overlapping
  * its last 52px. Anything inside that overlap is unclickable — `document.
- * elementFromPoint` at any point in that band resolves to the quick-add
- * icon, not whatever sits beneath it, since `Fab` paints above this strip.
+ * elementFromPoint` at the dismiss button's own centre resolves to the
+ * quick-add icon, not the button, since `Fab` paints above this strip.
  * Padding the content clear of it (52px of overlap plus the 8px gap used
  * between the strip's other controls) keeps the strip's own controls
  * reachable without moving the strip's box, which stays exactly on the

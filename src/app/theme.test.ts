@@ -5,10 +5,19 @@ import { join, relative, resolve } from 'node:path'
 const css = readFileSync(resolve(process.cwd(), 'src/app/theme.css'), 'utf8')
 const globals = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf8')
 
-/** Read a custom property's value out of a given selector block. */
+/**
+ * Read a custom property's value out of a given selector block, lowercased
+ * so a hex literal compares equal regardless of the case it's written in —
+ * `#51B688` and `#51b688` are the same colour, and Prettier's own CSS
+ * formatter normalizes to lowercase, which this file's assertions should
+ * not need to track.
+ */
 function token(selector: string, name: string): string | undefined {
   const block = css.split(selector)[1]?.split('}')[0] ?? ''
-  return block.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]?.trim()
+  return block
+    .match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
+    ?.trim()
+    .toLowerCase()
 }
 
 /** Every property declared in a given selector block, in source order. */
@@ -28,20 +37,20 @@ function componentSources(dir = resolve(process.cwd(), 'src')): string[] {
 
 describe('Olive design tokens', () => {
   it('pins the brand palette to the handoff values', () => {
-    expect(token(':root {', '--olive')).toBe('#51B688')
+    expect(token(':root {', '--olive')).toBe('#51b688')
     expect(token(':root {', '--olive-dark')).toBe('#178654')
-    expect(token(':root {', '--olive-mint')).toBe('#8EDAB7')
-    expect(token(':root {', '--olive-pale')).toBe('#E6F5EE')
+    expect(token(':root {', '--olive-mint')).toBe('#8edab7')
+    expect(token(':root {', '--olive-pale')).toBe('#e6f5ee')
   })
 
   it('maps shadcn semantic names onto Olive values', () => {
     expect(token(':root {', '--primary')).toBe('#178654')
-    expect(token(':root {', '--background')).toBe('#FFFFFF')
-    expect(token(':root {', '--foreground')).toBe('#1C1C28')
-    expect(token(':root {', '--muted')).toBe('#F6F8FA')
-    expect(token(':root {', '--border')).toBe('#E4E4EB')
-    expect(token(':root {', '--accent-foreground')).toBe('#0F6B42')
-    expect(token(':root {', '--destructive')).toBe('#D32F2F')
+    expect(token(':root {', '--background')).toBe('#ffffff')
+    expect(token(':root {', '--foreground')).toBe('#1c1c28')
+    expect(token(':root {', '--muted')).toBe('#f6f8fa')
+    expect(token(':root {', '--border')).toBe('#e4e4eb')
+    expect(token(':root {', '--accent-foreground')).toBe('#0f6b42')
+    expect(token(':root {', '--destructive')).toBe('#d32f2f')
   })
 
   it('carries the handoff layout constants', () => {
@@ -69,7 +78,7 @@ describe('Olive design tokens', () => {
   })
 
   it('keeps the raw brand green available for non-text surfaces', () => {
-    expect(token(':root {', '--olive')).toBe('#51B688')
+    expect(token(':root {', '--olive')).toBe('#51b688')
     expect(token(':root {', '--primary')).not.toBe(token(':root {', '--olive'))
   })
 
@@ -139,8 +148,8 @@ describe('Olive design tokens', () => {
 
   it('separates text-bearing tokens from their raw decorative counterparts', () => {
     // Raw handoff values fail AA behind text; the semantic tokens are safe.
-    expect(token(':root {', '--accent-red')).toBe('#E73D3E')
-    expect(token(':root {', '--destructive')).toBe('#D32F2F')
-    expect(token(':root {', '--secondary-foreground')).toBe('#1C1C28')
+    expect(token(':root {', '--accent-red')).toBe('#e73d3e')
+    expect(token(':root {', '--destructive')).toBe('#d32f2f')
+    expect(token(':root {', '--secondary-foreground')).toBe('#1c1c28')
   })
 })

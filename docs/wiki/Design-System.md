@@ -36,11 +36,12 @@ is the exception, composed directly into the planner screen rather than
 shown here — all 50 icons, and both brand illustrations, in either theme.
 
 The colour strip there is a sample of the palette, not the token list.
-`theme.css`'s `:root` declares 57 colour-valued custom properties; the eight
-on the page are brand and accent values, and every semantic, pill, note,
-video and chart token — along with `--olive-2`, `--accent-yellow-2`,
-`--accent-orange`, `--accent-blue-deep` and `--accent-purple` — is defined
-only in `theme.css`. Read that file for the full set.
+`theme.css`'s `:root` declares 69 custom properties in total, most of them
+colour; the eight on the page are brand and accent values, and every
+semantic, pill, note, video and chart token — along with `--olive-2`,
+`--accent-yellow-2`, `--accent-orange`, `--accent-blue-deep` and
+`--accent-purple` — is defined only in `theme.css`. Read that file for the
+full set.
 
 ## The short version
 
@@ -126,14 +127,17 @@ Each figure holds in both themes, because `.dark` does not redefine any of
 the eight tokens. That is not an oversight — it is the property that makes
 them usable. A pill is its own background: it is not layered over `--card`,
 so nothing behind it changes when the theme does, and its contrast is
-self-contained. A translucent fill has no such guarantee, and this codebase
-has already been bitten by one. A current unit's node on the course journey
-was first built as `--accent-yellow` at 15% opacity over `--card`. In the
-light theme that composites to `rgb(255,247,223)` with `--accent-navy` on it
-at 15.90:1 — comfortably safe. `.dark` redefines `--card` to `#171A21`, the
-same composite lands on `rgb(58,52,35)`, and the same navy measures 1.37:1.
-The numeral was unreadable, and no amount of light-theme arithmetic could
-have seen it. The node now fills solid with the `--pill-yellow` pair.
+self-contained. A translucent fill has no such guarantee — its rendered
+result depends on whatever sits behind it, and a token like `--card` that
+`.dark` redefines can move that backdrop without the arithmetic noticing.
+The course journey's current-unit node shows the failure concretely: at
+`--accent-yellow` painted at 15% opacity over `--card`, the light theme
+composites to `rgb(255,247,223)` with `--accent-navy` on it at 15.90:1 —
+comfortably safe — but `.dark` redefines `--card` to `#171A21`, where the
+same composite lands on `rgb(58,52,35)` and the same navy measures 1.37:1:
+the numeral is unreadable, and no amount of light-theme arithmetic sees it
+coming. The node fills solid with the `--pill-yellow` pair instead, a
+brand-fixed pair whose contrast is self-contained the same way a pill's is.
 
 Reach for these through `Badge`: four of its variants — `dark`, `grey`,
 `blue`, `yellow` — are exactly these four pairs. Never assemble a pill from a
@@ -381,16 +385,17 @@ trust a green build:
   exists.
 - **It measures the pairs someone listed.** A new token, or an existing
   token used in a new place, is unmeasured until it is added to
-  `TEXT_PAIRS`, `SURFACE_SAFE_TEXT` or `COMPOSITE_PAIRS`. The header's search
-  field once carried `border-transparent`, overriding `Input`'s own audited
-  border and leaving `--muted` against `--card` — 1.06:1 light, 1.07:1 dark
-  — as the only edge the control had. The suite was green throughout: it
-  asserts that `--input-border` clears 3:1, and nothing forced that call
-  site to use it.
+  `TEXT_PAIRS`, `SURFACE_SAFE_TEXT` or `COMPOSITE_PAIRS`. If the header's
+  search field carried `border-transparent`, overriding `Input`'s own
+  audited border, the suite would stay green throughout: it asserts that
+  `--input-border` clears 3:1, but nothing forces a given call site to use
+  it, and the only edge such a field would have left — `--muted` against
+  `--card`, 1.06:1 light, 1.07:1 dark — is never checked because no test
+  reads that call site's actual class list.
 - **It measures tokens, not what paints.** A browser scan sees a composited
   colour that arithmetic over token values never reaches. Setting the
   activity feed's body text to `text-muted-foreground-subtle opacity-25`
-  failed four dashboard scans immediately, with axe reporting the real
+  fails all four dashboard scans, with axe reporting the real
   composited ratio in each theme; the token suite would not have moved. The
   two are complements, not substitutes.
 

@@ -2,30 +2,32 @@ import { test, expect, type Locator } from '@playwright/test'
 
 /**
  * A regression guard for geometry, not a snapshot of it. Fifteen tests:
- * fourteen each pin one or more literal pixel values — sixteen of those
- * values in total, since one test bundles a radius with three paddings —
- * and the fifteenth pins a fact that isn't a number at all.
+ * fourteen each pin one or more literal pixel measurements, and the
+ * fifteenth pins a fact that isn't a number at all.
  *
- * Eleven of the sixteen values are the ones most exposed to translation
- * error: eight radii and three paddings. Four of the radii are easy to
+ * The first nine cover radii and paddings — the values most exposed to
+ * translation error. Four of the radii are easy to
  * mistranslate by token name rather than by pixel value — this app's radius
  * ladder and the design's are offset by one step from `--r-md` upward, so
  * `var(--r-lg)` is 16px, and reading across by name renders 20. The other
  * four radii are values the design writes as literals, with no token name to
- * read across at all, so each has to be mapped to whichever token here looks
- * nearest to the number. The two paddings carry no ladder or token either, so
- * nothing catches a wrong value except reading the pixels directly. None of
- * this is visible to a green unit suite: no test anywhere in `src/` or
- * `e2e/` reads `borderRadius` or a padding, and the component suites that
- * cover these files assert structure and text, which a radius cannot
- * disturb. jsdom applies no stylesheet at all, so the unit suite is not
- * where any of this can live — only a real browser resolves a Tailwind class
- * into a number.
+ * read across at all, so each has to be checked against this app's own
+ * ladder for an exact pixel match rather than approximated to whichever step
+ * sits nearest — a literal with no exact match (14px, for instance) stays an
+ * arbitrary value instead of being rounded to a close one. Padding carries
+ * no ladder or token either, so nothing catches a wrong value except
+ * reading the pixels directly. None of this is visible to a jsdom-based unit
+ * test: the component suites that cover these files assert structure and
+ * text, which a radius cannot disturb, and jsdom applies no stylesheet at
+ * all, so a wrong radius or padding value produces no failure there — only a
+ * real browser resolves a Tailwind class into a number, which is what this
+ * file is for.
  *
- * Five more literal pixel values follow — the day grid's hour spacing, the
- * planner event card's own radius, the gradebook's chain node and score ring
- * diameters, and the notification row's kind circle. They guard against the
- * same exposure as the first eleven: nothing about a fixed pixel size makes
+ * Five more tests follow, each pinning a fixed pixel size instead of a
+ * radius or padding — the day grid's hour spacing, the planner event card's
+ * own radius, the gradebook's chain node and score ring diameters, and the
+ * notification row's kind circle. They guard against the same exposure as
+ * the first nine: nothing about a fixed pixel size makes
  * it immune to the same ladder or literal mistranslation risk, and jsdom is
  * exactly as blind to a correct value as to a wrong one. The last test
  * guards a fact that isn't a number at all: that a two-up planner event's

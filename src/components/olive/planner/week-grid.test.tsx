@@ -39,11 +39,9 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
       dateIso: '2026-04-29',
       dayLabel: 'Wed',
       dayOfMonth: 29,
-      // Two events on the same day — the day-grid's own analogous fixture
-      // already covers a single day holding more than one event, and this
-      // file needs its own version of that coverage: with only ever one
-      // event per day anywhere in this fixture, a component reading
-      // `day.events.slice(0, 1)` instead
+      // Two events on the same day: `day-grid.test.tsx`'s own fixture gives
+      // its one day exactly one event, so without a second event somewhere
+      // in this file, a component reading `day.events.slice(0, 1)` instead
       // of the full array would still pass every test below.
       events: [
         {
