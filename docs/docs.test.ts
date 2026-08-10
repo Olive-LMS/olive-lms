@@ -217,17 +217,24 @@ describe('engineering notes', () => {
 })
 
 /**
- * A regression net for a defect that has recurred repeatedly in this
- * repository's history: a sentence describing the process that produced
- * the code — "an earlier version of this test", "caught in review", "a
- * first pass at this" — rather than the code itself. Every recurrence used
- * new wording, which is exactly what a phrase list cannot generalise past:
- * this can only catch phrasing the repository has already shipped once, not
- * recognise a rephrasing nobody has written yet. What it buys is real but
- * narrow — the specific phrasings below cannot resurface silently, and each
- * one added here is one fewer a future reader has to rediscover by reading
- * every sentence, which remains the only complete defense this list does
- * not replace.
+ * Comments and documents in this repository describe the code: what it does,
+ * and why it is built this way. They do not describe the making of it.
+ *
+ * The rule matters because this repository is public. A reader arrives with
+ * the tree as it stands and no memory of how it got there, so a sentence
+ * about an authoring session — "an earlier version of this test", "caught in
+ * review", "a first pass at this" — points at something they cannot see and
+ * could not act on if they could. It also decays: it describes a state of
+ * the file that the next commit makes untrue, while a statement about what
+ * the code does stays checkable against the code. The reader's question is
+ * always "what does this do, and why", and every sentence that answers a
+ * different one costs them the attention they came with.
+ *
+ * The patterns below are exact phrasings, and a phrase list reaches no
+ * further than its entries — it cannot recognise a wording nobody has
+ * written. What it buys is that each phrasing it holds cannot reappear
+ * unnoticed. Reading the prose is still the whole check; this narrows what
+ * that read has to catch.
  */
 const PROCESS_LANGUAGE: readonly RegExp[] = [
   /\ban? earlier version of (this|the)\b/i,
@@ -243,7 +250,11 @@ const PROCESS_LANGUAGE: readonly RegExp[] = [
   /\bas required by the (brief|spec|task)\b/i,
 ]
 
-const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.md'])
+// `.css` is on this list because `theme.css` carries as much prose as most
+// modules here do — the reasoning behind a token's value lives in a comment
+// beside it — and a rule about what comments may say has no reason to stop
+// at a file extension.
+const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.md', '.css'])
 // This file necessarily quotes the phrases above as data for the patterns
 // themselves; scanning it would only ever find its own list.
 const SELF = 'docs/docs.test.ts'
@@ -261,7 +272,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('process-language sweep', () => {
-  it('contains no sentence, in src/, docs/, or e2e/, describing how the code was produced in a phrasing already caught once', () => {
+  it('contains no sentence, in src/, docs/, or e2e/, describing how the code was written rather than what it does', () => {
     const hits: string[] = []
     for (const dir of ['src', 'docs', 'e2e']) {
       for (const file of sourceFiles(dir)) {
