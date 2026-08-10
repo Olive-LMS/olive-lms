@@ -1,4 +1,4 @@
-import { courseHref, lessonHref } from '@/lib/routes'
+import { courseHref, gradesHref, lessonHref } from '@/lib/routes'
 import { CURRENT_USER_ID } from './users'
 import type { Notification } from './types'
 
@@ -38,7 +38,7 @@ export const notifications: readonly Notification[] = [
     userId: CURRENT_USER_ID,
     kind: 'grade',
     body: 'Your Discussion Participation grade for PSY101 has been posted: 87/100',
-    href: '/grades?course=crs_psy101',
+    href: gradesHref('crs_psy101'),
     occurredAt: '2026-05-20T08:00:00.000Z',
     readAt: '2026-05-20T08:30:00.000Z',
   },
