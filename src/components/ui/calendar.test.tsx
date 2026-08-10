@@ -12,7 +12,7 @@ describe('Calendar', () => {
     // `getByText('20')` alone doesn't pin which month rendered — nearly
     // every month has a 20th, so it would pass just as well against
     // whatever month today happens to fall in if `month` never reached
-    // DayPicker at all. The caption is what actually proves May 2026 is
+    // DayPicker at all. The caption is what actually shows May 2026 is
     // the month on screen.
     expect(screen.getByText('May 2026')).toBeInTheDocument()
   })

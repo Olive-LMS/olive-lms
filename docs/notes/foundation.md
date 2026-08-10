@@ -1,6 +1,6 @@
 # Foundation — Engineering Notes
 
-Reference facts about each part of the foundation, recorded as it was built.
+Reference facts about each part of the foundation.
 Source material for the contributor wiki.
 
 ## Project scaffold and toolchain
@@ -12,10 +12,12 @@ Source material for the contributor wiki.
 application in TypeScript strict mode. `cn()` merges class names and resolves
 conflicting Tailwind utilities in favour of the last one.
 **How to use it:**
+
 ```tsx
 import { cn } from '@/lib/utils'
-<div className={cn('px-2', isWide && 'px-8')} />
+;<div className={cn('px-2', isWide && 'px-8')} />
 ```
+
 **Gotchas:** `.gitignore` deliberately guards `.claude/`, `*.plan.md`,
 `scratchpad/`, and `.superpowers/` — local planning artifacts must never be
 committed. `package.json` declares `"engines": { "node": ">=20.19 <21" }`;
@@ -25,13 +27,13 @@ held below the version `pnpm add` would install as latest, because latest
 breaks this stack — this list is the record of why, since a manifest is
 not the place for it:
 
-| Package | Held at | Why |
-|---|---|---|
-| `jsdom` | 26.x | jsdom 30's transitive `undici` calls `worker_threads.markAsUncloneable`, added in Node 21; it crashes on `require('jsdom')` under Node 20. |
-| `typescript` | 5.9.x | TypeScript 7 removes the `ts.sys` API that Next 15's `next.config.ts` transpilation calls, breaking `next lint`/`next build`. |
-| `eslint` | 9.x | ESLint 10 exceeds the `^9` peer range of `eslint-plugin-import`/`-react`/`-jsx-a11y`, which `eslint-config-next` depends on. |
-| `eslint-config-next` | 15.5.22 | Pinned to the installed Next release. The 16.x line targets Next 16 and its peer chain does not match Next 15. |
-| `@types/node` | 20.x | Matches the Node 20 runtime this project targets. Newer majors typecheck against API surface that does not exist at runtime. |
+| Package              | Held at | Why                                                                                                                                        |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `jsdom`              | 26.x    | jsdom 30's transitive `undici` calls `worker_threads.markAsUncloneable`, added in Node 21; it crashes on `require('jsdom')` under Node 20. |
+| `typescript`         | 5.9.x   | TypeScript 7 removes the `ts.sys` API that Next 15's `next.config.ts` transpilation calls, breaking `next lint`/`next build`.              |
+| `eslint`             | 9.x     | ESLint 10 exceeds the `^9` peer range of `eslint-plugin-import`/`-react`/`-jsx-a11y`, which `eslint-config-next` depends on.               |
+| `eslint-config-next` | 15.5.22 | Pinned to the installed Next release. The 16.x line targets Next 16 and its peer chain does not match Next 15.                             |
+| `@types/node`        | 20.x    | Matches the Node 20 runtime this project targets. Newer majors typecheck against API surface that does not exist at runtime.               |
 
 Do not bump these blind: verify
 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` still pass after
@@ -174,13 +176,13 @@ once text sits directly on top of them, which is why they exist as a
 separate layer: they are for fills, rails, dots, badges, and other
 surfaces that never carry text of their own, not for anything a
 `-foreground` colour will be painted onto. The dark-mode palette is not
-a transcription at all — every dark value was authored so each token
-holds usable contrast on a dark surface, and `--primary` in particular
+a transcription at all — each dark value is chosen so its token holds
+usable contrast on a dark surface, and `--primary` in particular
 is deliberately lighter under `.dark` than under `:root`.
 `--primary-hover` is the pressed/hover state for `--primary`, not a
 third colour to introduce independently.
 Contrast is not only a text concern, and the difference is where this
-layer is easiest to get wrong. WCAG 1.4.11 asks for 3:1 from *non-text*
+layer is easiest to get wrong. WCAG 1.4.11 asks for 3:1 from _non-text_
 things a user has to perceive — a focus indicator, the boundary of a
 control — and axe's `color-contrast` rule does not check any of them; it
 evaluates text only. So three tokens carry that obligation instead, and
@@ -190,14 +192,14 @@ of an interactive control and clears 3:1 on `--background`, `--card`, and
 `--muted` in both themes (3.49/3.49/3.27 light, 4.07/3.76/3.52 dark);
 shadcn's own `--input` resolves to it, so a component styled with
 `border-input` inherits the guarantee. `--ring` is translucent — 1.31:1
-light and 2.37:1 dark once composited — and is therefore *not* the focus
+light and 2.37:1 dark once composited — and is therefore _not_ the focus
 indicator: `globals.css` paints an opaque `2px solid var(--primary)`
 outline (4.59:1 light, 8.88:1 dark) and demotes `--ring` to a glow
 outside it. `outline` rather than a `box-shadow` ring, because
 `box-shadow` is not painted in forced-colors mode, and the rule sets no
 `border-radius` of its own, because an outline already follows the
-element's radius — the old override fought `rounded-full` on every
-Button. The radius ladder in `globals.css` is derived end to end from
+element's radius — a `border-radius` on the rule itself would fight
+`rounded-full` on every Button. The radius ladder in `globals.css` is derived end to end from
 `--radius` (`calc(var(--radius) - 8px)` for `sm` and so on) rather than
 remapping one step, so it stays monotonic — 8/12/16/20/24/28/32/40px —
 and a shadcn component copied in later cannot render tighter than a Card.
@@ -250,6 +252,7 @@ they read conventionally: `green` for a completed or positive state,
 `grey` for neutral or muted labels, and `default` for a plain label
 carrying no status meaning.
 **How to use it:**
+
 ```tsx
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -262,6 +265,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
   <CardContent>…</CardContent>
 </Card>
 ```
+
 Adding a further shadcn component (`Input`, `Select`, `Dialog`, …) gets
 the Olive look for free as long as it is written the same way — styled
 with `bg-primary`, `text-muted-foreground`, `rounded-lg`, and so on rather
@@ -275,27 +279,30 @@ match (the design's dark-grey and light-grey labels, and its deeper blue)
 still gets its own token pair rather than a hex literal, because a raw
 palette value must never sit directly behind text — only the semantic
 layer and these pill pairs are contrast-checked for that. Three `Button`
-states that used to be unchecked now go through a token instead: `mint`'s
-hover previously reused `--primary` — the same solid green `olive` sits
-on at rest — with `mint`'s own dark text still on top of it; `ghost`'s
-hover left its green text unchanged against a lighter background;
-`destructive`'s hover was a plain opacity fade, which silently drops
-contrast because no colour value appears in the class string to review.
-All three now go through `--secondary-hover`, `--primary-hover`, and
-`--destructive-hover` respectively, each checked once at the token
-definition. Two more things a call site is responsible for. `CardTitle` renders an
+states carry a dedicated hover token rather than reusing another token or
+falling back to opacity: `mint`'s hover is `--secondary-hover`, not
+`--primary` — the same solid green `olive` sits on at rest — underneath
+`mint`'s own dark text; `ghost`'s hover is `--primary-hover`, keeping its
+green text legible against a lighter background; `destructive`'s hover is
+`--destructive-hover` rather than a plain opacity fade, which would
+silently drop contrast since no colour value appears in the class string
+to signal that a check is needed. Each of the three tokens is checked
+once, at its definition, and every consumer inherits that guarantee. Two
+more things a call site is responsible for. `CardTitle` renders an
 `<h3>` by default and takes `level={1..6}` to render any other heading
 tag: which level a card's title should be depends on where the card sits
 in the page's outline, not on the component, and a page whose cards are
 the first tier under its `<h1>` has to ask for `level={2}` or the
 document skips a level and fails axe's `heading-order` check.
-`/design-system` does exactly that; it used to carry a visually hidden
-`<h2>` purely to bridge the gap that the hard-coded `<h3>` created, and
-that workaround is gone. And the two neutral `Button` variants,
-`default` and `outline`, both carry a `--input-border` edge because
-neither has a fill that separates it from the surface behind it —
-`default` on a Card measured 1.00:1 before, with only a shadow standing
-in for a boundary, and a shadow is not a boundary.
+`/design-system` does exactly that: its cards are the first tier under
+the page's `<h1>`, so each passes `level={2}` explicitly rather than
+accepting `CardTitle`'s default `<h3>`, which would skip a heading level
+and fail axe's `heading-order` check. And the two neutral `Button`
+variants, `default` and `outline`, both carry a `--input-border` edge
+because neither has a fill that separates it from the surface behind
+it — without that border, `default` on a Card would measure 1.00:1
+against the card surface, with only a shadow standing in for a boundary,
+and a shadow is not a boundary.
 `components.json` sets `"tailwind": { "config": "" }` on
 purpose — Tailwind v4 has no config file, so there is nothing to point it
 at. `Button`'s `asChild` prop (via Radix `Slot`) renders the button's
@@ -338,12 +345,14 @@ draws this way. `lock`/`lock-line` and `gear`/`settings` also share one
 lucide component each (`Lock`, `Settings`), but lucide has no separate
 outline/filled glyph for either, so those two pairs render identically.
 **How to use it:**
+
 ```tsx
 import { Icon } from '@/components/olive/icon'
 
 <Icon name="bell" />
 <Icon name="bell" aria-label="Notifications" />
 ```
+
 An icon with no accessible name renders `aria-hidden="true"` and is
 invisible to assistive technology, for icons that sit next to their own
 visible text. Naming it — with `aria-label` or `aria-labelledby` — drops
@@ -398,6 +407,7 @@ rather than a bare progress bar. Reading either component's SVG only as
 "we hand-author exactly these two, and adding a third is a decision, not
 a continuation."
 **How to use it:**
+
 ```tsx
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
 import { CourseStart } from '@/components/olive/illustrations/course-start'
@@ -405,6 +415,7 @@ import { CourseStart } from '@/components/olive/illustrations/course-start'
 <CourseStart />
 <CourseSummit size={140} />
 ```
+
 Both default to the size the design calls for at their usual place in the
 journey track — `CourseStart` to 100, `CourseSummit` to 88 — and those
 defaults intentionally differ rather than sharing one constant, because
@@ -540,10 +551,10 @@ missing id is a thrown error, not a returned one. `email.test.ts` mocks
 `describe.each` suite runs the same four assertions — send-and-match-id,
 reject-no-recipient, reject-no-subject, reject-on-provider-failure —
 against all three providers, with only the per-provider fixture varying
-in shape; confirmed, by temporarily removing one provider's mock during
-development, that an unmocked SDK call reaches the real API and fails on
-the fake test credentials rather than silently passing, which is what
-makes the mocked run trustworthy as evidence no test sends real mail.
+in shape. If a provider's mock is missing or fails to intercept its SDK's
+import, an unmocked SDK call reaches the real API and fails on the fake
+test credentials rather than silently passing, which is what makes the
+mocked run trustworthy as evidence no test sends real mail.
 `ObjectStorage`, `IdentityProvider`, `VideoHost`, and `SearchIndex` have
 no backing implementation and must not be given one just to look
 complete — a stub implementation would let feature code compile against
@@ -584,11 +595,13 @@ points at to generate migrations. The one table that exists right now is
 `created_at`. It is the tenant root every other table will reference.
 **How to use it:** From nothing — no containers, no database, no
 `.env` — the full sequence is:
+
 ```bash
 cp .env.example .env
 docker compose up -d --wait postgres
 pnpm db:migrate
 ```
+
 The `--wait` flag is load-bearing: `docker compose up -d` on its own
 returns as soon as the container process starts, not once Postgres has
 finished initializing and is actually accepting connections, so a
@@ -670,12 +683,13 @@ out.
 brand palette's colours, every `Button` and `Badge` variant, all 50 icons,
 and both brand illustrations on one page — it is the living reference a
 contributor checks a change against, not a demo that can drift out of sync
-unnoticed. The colour strip is a sample, and this sentence said "every colour
-token" for a while: `theme.css`'s `:root` declares 57 colour-valued
-properties, and the semantic, pill, note, video and chart tokens are on none
-of the eight swatches. The four counts either side of it were each derived
-from the source; that one was not, which is the whole failure — a list where
-most items are checked reads as checked throughout. The icon gallery iterates
+unnoticed. The colour strip is a sample, not an exhaustive list: `theme.css`'s
+`:root` declares 57 colour-valued properties, and the semantic, pill,
+note, video and chart tokens are on none of the eight swatches shown.
+The other counts on this page — variants, icons, illustrations — are
+each derived directly from their source and are exhaustive; the colour
+strip is the one exception, so it should never be read as covering every
+token. The icon gallery iterates
 `ICON_NAMES` rather than a list maintained on the page, so it always reflects
 the current icon map with no separate count to keep in sync. `ThemeToggle` is a client component that flips dark mode by toggling
 the `dark` class on `<html>`; it holds no preference in storage and does
@@ -689,12 +703,14 @@ the fix belongs in the page or the token layer, never in a narrowed axe
 rule set or a scoped-out selector — weakening the check would make it
 worse than having none, since it would still read as "accessibility
 covered." It is also narrower than it looks, and that is worth knowing
-before leaning on it: axe's `color-contrast` rule evaluates *text*
+before leaning on it: axe's `color-contrast` rule evaluates _text_
 against its background and nothing else. Focus indicators, control
 borders, icon-only affordances — everything WCAG 1.4.11 covers at
-3:1 — pass through it untouched whatever colour they are, which is how a
-focus ring at 1.31:1 and a button boundary at 1.00:1 both survived a
-suite described as a real gate. `src/app/theme.contrast.test.ts` is the
+3:1 — pass through it untouched whatever colour they are: `--ring`'s own
+1.31:1 light / 2.37:1 dark, or a neutral `Button` boundary without
+`--input-border` at 1.00:1, would each pass an axe scan for the same
+reason, since `color-contrast` never evaluates either one.
+`src/app/theme.contrast.test.ts` is the
 check for that half: it parses `theme.css`, recomputes the WCAG
 relative-luminance ratio for every foreground/background token pair in
 both themes, and asserts 4.5:1 for text pairs and 3:1 for the focus
@@ -716,25 +732,26 @@ count assertion in the e2e suite; both derive from `ICON_NAMES`.
 application's TypeScript project, since Playwright's test types and the
 app's own strict compiler settings are two different concerns; this is
 why `e2e/design-system.spec.ts` can import `@playwright/test` without
-appearing in `pnpm typecheck`'s output. The initial accessibility check
-against the dark theme surfaced a real-looking but false-positive
-contrast violation on two button variants: `Button`'s variants transition
-`background-color` over 150ms, and toggling the `dark` class starts that
-transition, so scanning immediately after the toggle click can catch an
-in-flight animation frame — a colour partway between the light and dark
-token values — rather than the settled one. The fix is not a suppressed
-rule and not a sleep: a fixed delay only makes the race less likely,
-since nothing guarantees the transition finishes inside any particular
-number of milliseconds on a loaded CI runner. The test instead injects a
-stylesheet (`page.addStyleTag`) setting `transition-duration` and
-`animation-duration` to `0s` on `*, *::before, *::after`, so there is no
-interpolation to catch regardless of machine speed, and it asserts
-nothing about any particular resting colour. The ordering is the part
-that makes it work and the part that is easy to undo by accident: the
-stylesheet goes in *before* the click that changes `background-color`,
-because changing a transition's duration after it has already started
-does not affect the transition in flight — injected afterwards, the fix
-would silently stop fixing anything. At rest, both variants clear WCAG AA
+appearing in `pnpm typecheck`'s output. Scanning for contrast immediately
+after the `dark` class toggle risks a false-positive violation on any
+`Button` variant: `Button`'s variants transition `background-color` over
+150ms, and toggling the `dark` class starts that transition, so a scan
+that runs immediately after the click can catch an in-flight animation
+frame — a colour partway between the light and dark token values —
+rather than the settled one. Neither a suppressed axe rule nor a sleep
+before scanning is the answer: a fixed delay only makes the race less
+likely, since nothing guarantees the transition finishes inside any
+particular number of milliseconds on a loaded CI runner. The test
+instead injects a stylesheet (`page.addStyleTag`) setting
+`transition-duration` and `animation-duration` to `0s` on
+`*, *::before, *::after`, so there is no interpolation to catch
+regardless of machine speed, and it asserts nothing about any particular
+resting colour. The ordering is what makes this work, and it is easy to
+undo by accident: the stylesheet goes in _before_ the click that changes
+`background-color`, because changing a transition's duration after it
+has already started does not affect the transition already in flight —
+injected after the click, the stylesheet would silently stop preventing
+the race it exists to prevent. At rest, both variants clear WCAG AA
 by a wide margin. `webServer.reuseExistingServer`
 is `!process.env.CI`, so a server left running from a previous local test
 run is reused locally (faster iteration) but CI always builds and boots a
@@ -744,10 +761,9 @@ requires — `DATABASE_URL`, `APP_URL`, `EMAIL_FROM`, and, because
 `EMAIL_PROVIDER` is set to `smtp`, `SMTP_URL` — because a missing one
 fails the production build at startup with a validation error naming it,
 not a generic crash.
-**Why it is this way:** Everything upstream of this route — tokens,
-primitives, icons, illustrations — had only ever been verified by unit
-tests against isolated values, never rendered together, in a real browser,
-at once. A page that composes all of it is what turns "the pieces are each
+**Why it is this way:** Unit tests verify tokens, primitives, icons, and
+illustrations against isolated values, not rendered together in a real
+browser, all at once. A page that composes all of it is what turns "the pieces are each
 correct" into "the system is correct," and running that page's checks in
 CI on every change is what keeps it from silently drifting true only at
 the moment it was written. Testing against a production build rather than
@@ -769,10 +785,10 @@ environments.
 **What a reader must understand:** Documentation here is three things, not
 one, and each has a different job. `docs/notes/` is raw material — one
 entry per area, appended as it is built, read by contributors and by
-`docs/docs.test.ts`. `docs/adr/` is a permanent record of *why* — one file
+`docs/docs.test.ts`. `docs/adr/` is a permanent record of _why_ — one file
 per real architectural decision, append-only; a changed decision gets a
 new ADR that supersedes the old one rather than an edit to the original.
-`docs/wiki/` is the public *how*, written for someone who has never seen
+`docs/wiki/` is the public _how_, written for someone who has never seen
 the repository, and it is the only one of the three that is actually
 published anywhere: `.github/workflows/publish-wiki.yml` mirrors
 `docs/wiki/*.md` into the repository's GitHub wiki on every push to `main`

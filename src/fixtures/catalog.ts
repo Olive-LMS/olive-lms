@@ -9,24 +9,64 @@ export const terms: readonly Term[] = [
 const term = 'trm_2026_spring'
 
 export const courses: readonly Course[] = [
-  { id: 'crs_psy101', orgId: ORG_ID, termId: term, code: 'PSY101', name: 'Psychology 101', tagline: 'The Mind, Behavior, and Modern Science' },
-  { id: 'crs_soc101', orgId: ORG_ID, termId: term, code: 'SOC101', name: 'Sociology 101', tagline: 'Foundations of Social Thought' },
-  { id: 'crs_mat201', orgId: ORG_ID, termId: term, code: 'MAT201', name: 'Mathematics', tagline: 'Linear Algebra & Discrete Maths' },
-  { id: 'crs_phy101', orgId: ORG_ID, termId: term, code: 'PHY101', name: 'Physics 101', tagline: 'Introduction to Mechanics' },
-  { id: 'crs_phi102', orgId: ORG_ID, termId: term, code: 'PHI102', name: 'Philosophy 102', tagline: 'Ethics & Aesthetics' },
-  { id: 'crs_pol101', orgId: ORG_ID, termId: term, code: 'POL101', name: 'Political Science 101', tagline: 'Government, Power & Society' },
+  {
+    id: 'crs_psy101',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'PSY101',
+    name: 'Psychology 101',
+    tagline: 'The Mind, Behavior, and Modern Science',
+  },
+  {
+    id: 'crs_soc101',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'SOC101',
+    name: 'Sociology 101',
+    tagline: 'Foundations of Social Thought',
+  },
+  {
+    id: 'crs_mat201',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'MAT201',
+    name: 'Mathematics',
+    tagline: 'Linear Algebra & Discrete Maths',
+  },
+  {
+    id: 'crs_phy101',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'PHY101',
+    name: 'Physics 101',
+    tagline: 'Introduction to Mechanics',
+  },
+  {
+    id: 'crs_phi102',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'PHI102',
+    name: 'Philosophy 102',
+    tagline: 'Ethics & Aesthetics',
+  },
+  {
+    id: 'crs_pol101',
+    orgId: ORG_ID,
+    termId: term,
+    code: 'POL101',
+    name: 'Political Science 101',
+    tagline: 'Government, Power & Society',
+  },
 ]
 
 export const enrollments: readonly Enrollment[] = [
-  ...courses.map(
-    (c): Enrollment => ({
-      id: `enr_donna_${c.id}`,
-      userId: 'usr_donna',
-      courseId: c.id,
-      role: 'student',
-      enrolledAt: '2026-04-06T09:00:00.000Z',
-    }),
-  ),
+  ...courses.map((c): Enrollment => ({
+    id: `enr_donna_${c.id}`,
+    userId: 'usr_donna',
+    courseId: c.id,
+    role: 'student',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  })),
   // A second learner in one shared course. Every query here is scoped to a
   // user, and with a single enrolled learner none of those scopes can be
   // shown to do anything.

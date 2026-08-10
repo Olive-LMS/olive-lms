@@ -40,9 +40,9 @@ describe('ProgressChain', () => {
     // Scoped to the node's own listitem, not the whole container: a `done`
     // node's leading and trailing connectors are *also* `bg-primary` (a
     // connector is solid when the node it touches is done), so a
-    // container-wide query for `.bg-primary` finds a real element and
-    // passes even when the node's own fill is completely wrong. Confirmed
-    // by mutation — see docs/notes/planner-grades-notifications.md.
+    // container-wide query for `.bg-primary` would find a real element and
+    // pass even when the node's own fill is completely wrong — see
+    // docs/notes/planner-grades-notifications.md.
     const item = screen.getByRole('listitem')
     expect(item.querySelector(`.${CSS.escape(expected)}`)).not.toBeNull()
   })

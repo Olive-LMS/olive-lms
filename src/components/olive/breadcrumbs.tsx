@@ -11,21 +11,22 @@ export type Crumb = { label: string; href?: string }
  * `aria-current="page"` whether or not it was given an `href`, and a crumb
  * with no `href` renders as plain text rather than a dead link.
  */
-export function Breadcrumbs({
-  items,
-  className,
-}: {
-  items: readonly Crumb[]
-  className?: string
-}) {
+export function Breadcrumbs({ items, className }: { items: readonly Crumb[]; className?: string }) {
   return (
-    <nav aria-label="Breadcrumb" className={cn('flex items-center gap-2 text-xs font-semibold', className)}>
+    <nav
+      aria-label="Breadcrumb"
+      className={cn('flex items-center gap-2 text-xs font-semibold', className)}
+    >
       {items.map((item, index) => {
         const isLast = index === items.length - 1
         return (
           <span key={`${item.label}-${index}`} className="flex items-center gap-2">
             {index > 0 && (
-              <span aria-hidden="true" data-sep className="size-[3px] shrink-0 rounded-full bg-border" />
+              <span
+                aria-hidden="true"
+                data-sep
+                className="size-[3px] shrink-0 rounded-full bg-border"
+              />
             )}
             {item.href ? (
               <Link

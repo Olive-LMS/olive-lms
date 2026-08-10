@@ -31,7 +31,9 @@ export default async function DashboardPage() {
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground-subtle">
             {view.weekLabel}
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Weekly Overview</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            Weekly Overview
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           {/* Filtering isn't built yet — same placeholder pattern as

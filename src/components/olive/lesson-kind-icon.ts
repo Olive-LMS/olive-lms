@@ -4,13 +4,13 @@ import type { LessonKind } from '@/fixtures/types'
 /**
  * One glyph per lesson kind, for every screen that draws one.
  *
- * It is a single shared map rather than a convention because it was two maps
- * for a while and they disagreed: the dashboard's lesson card drew `doc` for
- * a reading and `list` for a quiz, the lesson screen's stepper drew `book`
- * and `edit`, and a learner met both on the way from one to the other. Each
- * component's own tests were green — neither had any way to see the other —
- * and the stepper's map sat under a comment claiming every kind mapped to
- * exactly one icon, which was true of that file and false of the product.
+ * It is a single shared map rather than a convention because two
+ * independently maintained maps can disagree without either side noticing: a
+ * dashboard lesson card map and a lesson screen stepper map could each stay
+ * internally consistent — passing their own tests, with neither having any
+ * way to see the other — while assigning different glyphs to the same kind,
+ * such as `reading` or `quiz`, so a learner would meet one icon on the
+ * dashboard and a different one on the lesson screen.
  * Two maps that must agree and cannot check each other is the shape of the
  * defect; one map they both read is the fix.
  *

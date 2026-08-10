@@ -18,13 +18,13 @@ const STATUS_LABEL: Record<DashboardLesson['status'], string> = {
  * hand, not by `kind`, so there is nothing there to reproduce exactly. This
  * mapping reuses the already contrast-audited pill fills (`pill-blue`,
  * `pill-yellow`, `primary`, `destructive`) rather than inventing new colours,
- * so every combination is guaranteed AA before this file exists.
+ * so every combination is already guaranteed AA, independent of this file.
  *
  * The glyph itself is not here. It comes from `LESSON_KIND_ICON`, which the
- * lesson screen's stepper reads too — this card and that stepper each held
- * their own map once, disagreed about `reading` and `quiz`, and showed a
- * learner two glyphs for one kind across two screens. The fill stays local
- * because only this card paints one.
+ * lesson screen's stepper reads too — two independently maintained maps
+ * could drift out of sync, as they would for `reading` and `quiz`, showing a
+ * learner two different glyphs for the same kind across two screens. The
+ * fill stays local because only this card paints one.
  */
 const KIND_FILL: Record<DashboardLesson['kind'], string> = {
   video: 'bg-pill-blue text-pill-blue-foreground',
@@ -44,9 +44,9 @@ const KIND_FILL: Record<DashboardLesson['kind'], string> = {
  * `#ECEDF1` itself has no token) and drops the transparency entirely:
  * `--muted-foreground` on `bg-muted` measures 6.61:1. The card recedes
  * because the surface changes, never because anything is see-through — no
- * element in this variant carries an `opacity-` utility, proved directly in
- * `lesson-card.test.tsx` by walking the whole rendered tree, not just this
- * component's own top-level element.
+ * element in this variant carries an `opacity-` utility, which
+ * `lesson-card.test.tsx` asserts by walking the whole rendered tree, not
+ * just this component's own top-level element.
  *
  * Both variants round to `rounded-md`, matched by pixel value rather than by
  * token name: `.lesson-card`'s radius is `var(--r-lg)` in the source design's
@@ -106,7 +106,10 @@ export function LessonCard({
             </span>
           )}
           <span
-            className={cn('grid size-6 shrink-0 place-items-center rounded-full', KIND_FILL[lesson.kind])}
+            className={cn(
+              'grid size-6 shrink-0 place-items-center rounded-full',
+              KIND_FILL[lesson.kind],
+            )}
           >
             <Icon name={LESSON_KIND_ICON[lesson.kind]} size={12} aria-hidden />
           </span>

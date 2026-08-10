@@ -15,16 +15,16 @@ describe('NowLine', () => {
 
   // Nothing above rules out the marker reaching for the design's own
   // --accent-red, which is reserved for non-text use and is not the pair
-  // audited for text at AA — a real mistake this codebase has made with this
-  // exact token before (theme.css's own comment on --destructive vs.
-  // --accent-red). Matched against the whole render, not one element, since
-  // the rule applies to the pill, the dot, and the rule alike.
+  // audited for text at AA — exactly the confusion theme.css's own comment
+  // on --destructive vs. --accent-red warns against. Matched against the
+  // whole render, not one element, since the rule applies to the pill, the
+  // dot, and the rule alike.
   it('never paints the time label on --accent-red, which is reserved for non-text', () => {
     const { container } = render(<NowLine topPx={0} timeLabel="08:00" />)
     expect(container.innerHTML).not.toMatch(/accent-red/)
   })
 
-  // "Announces the current time" above only proves the text is present in
+  // "Announces the current time" above only shows the text is present in
   // the document, not that anything reaches the accessibility tree — an
   // aria-hidden wrapper would still leave `getByText` passing while removing
   // the one place the current time is exposed to a screen reader.

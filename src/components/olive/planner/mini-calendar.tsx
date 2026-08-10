@@ -19,7 +19,7 @@ import { Calendar } from '@/components/ui/calendar'
  * arithmetic follows (`date-safety.test.ts`'s own scanner does not reach
  * `src/components/`, which is why that gap is `Calendar`'s to close, not
  * this file's) — this stays a plain `Date.UTC` construction, matching the
- * one usage this app already has proof works, rather than a second,
+ * one usage this app already exercises in tests, rather than a second,
  * untested date-handling path.
  */
 function dateFromIso(iso: string): Date {
@@ -99,7 +99,7 @@ const HAS_EVENT_CLASS =
  * renders straight to React with no server/client split at all, so nothing
  * in this file's own test suite can see this failure — only rendering the
  * page through an actual server surfaces it, which is why a component test
- * suite alone cannot be trusted to prove this route works.
+ * suite alone is not enough to guarantee this route works.
  */
 export function MiniCalendar({ dateIso, eventDates }: { dateIso: string; eventDates: string[] }) {
   const viewedDate = dateFromIso(dateIso)

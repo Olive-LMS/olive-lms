@@ -50,11 +50,11 @@ const NODE_STYLE: Record<UnitState, string> = {
  * leaving it a guess: `GradesScreen`'s `progress-chain` renders every node,
  * done included, as `<div className="node done">{n}</div>` — a numeral, in
  * every state, never a checkmark or a lock. Swapping a done node's numeral
- * for a check the way the journey's roomier 44px node does was tried and
- * reverted: it breaks "reads left to right, unlike the journey which
+ * for a check the way the journey's roomier 44px node does would break
+ * "reads left to right, unlike the journey which
  * climbs," which reads a rendered unit's own ordinal out of the first list
- * item as its proof of order, and a done node with no numeral in the DOM at
- * all has nothing for that assertion to find.
+ * item as its proof of order — a done node with no numeral in the DOM at
+ * all would have nothing for that assertion to find.
  */
 function ChainNodeDot({ node }: { node: ChainNode }) {
   return (

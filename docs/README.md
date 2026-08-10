@@ -1,10 +1,10 @@
 # Documentation
 
-| Directory | Audience | Lifecycle |
-|---|---|---|
-| `wiki/` | Public — contributors, self-hosters | Published to the GitHub wiki by CI on every push to `main` that touches `docs/wiki/` |
-| `adr/` | Maintainers | Append-only; a changed decision is superseded by a new file, never edited in place |
-| `notes/` | Contributors, documentation tooling | Appended to as each area of the codebase is built; consolidated into `wiki/` once a related set of areas is in place |
+| Directory | Audience                            | Lifecycle                                                                                                            |
+| --------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `wiki/`   | Public — contributors, self-hosters | Published to the GitHub wiki by CI on every push to `main` that touches `docs/wiki/`                                 |
+| `adr/`    | Maintainers                         | Append-only; a changed decision is superseded by a new file, never edited in place                                   |
+| `notes/`  | Contributors, documentation tooling | Appended to as each area of the codebase is built; consolidated into `wiki/` once a related set of areas is in place |
 
 ## How documentation gets written
 
@@ -33,9 +33,10 @@ out of it does not reach the code — and GitHub resolves such a path
 differently while previewing a page than it does on the saved one, so it can
 look right and still be broken. The alternative, an absolute
 `https://github.com/OWNER/REPO/blob/main/…` URL, hard-codes an account name
-into a page that outlives it: five of those had accumulated before anyone
-noticed that every one of them breaks the day the repository moves. A wiki
-page names a repository path in backticks instead — `CONTRIBUTING.md`,
+into a page that outlives it and breaks the day the repository moves — a
+failure a wiki page linking a code file has no way to surface on its own,
+since the link keeps rendering as a normal link right up until someone
+clicks it. A wiki page names a repository path in backticks instead — `CONTRIBUTING.md`,
 `docs/adr/0001-single-nextjs-application.md` — and links only to other wiki
 pages, where a bare relative name (`[Design System](Design-System)`) is both
 correct and portable.

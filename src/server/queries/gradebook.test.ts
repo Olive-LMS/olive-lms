@@ -210,7 +210,12 @@ describe('getGradebook', () => {
   it('offers a tab per enrolled course and marks the one being shown', async () => {
     const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
     expect(view.tabs.map((t) => t.code)).toEqual([
-      'PSY101', 'SOC101', 'MAT201', 'PHY101', 'PHI102', 'POL101',
+      'PSY101',
+      'SOC101',
+      'MAT201',
+      'PHY101',
+      'PHI102',
+      'POL101',
     ])
     expect(view.tabs.filter((t) => t.isCurrent).map((t) => t.code)).toEqual(['PSY101'])
   })
@@ -282,7 +287,14 @@ describe('getGradebook', () => {
     // src/server/derive/parity.test.ts already pins this exact state list
     // for PSY101 at REFERENCE_NOW.
     expect(view.chain.map((n) => n.state)).toEqual([
-      'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+      'current',
+      'available',
+      'locked',
     ])
   })
 

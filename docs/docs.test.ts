@@ -20,9 +20,7 @@ const REQUIRED_FIELDS = [
   '**Wiki page this feeds:**',
 ] as const
 
-const noteFiles = readdirSync(resolve(process.cwd(), 'docs/notes')).filter((f) =>
-  f.endsWith('.md'),
-)
+const noteFiles = readdirSync(resolve(process.cwd(), 'docs/notes')).filter((f) => f.endsWith('.md'))
 
 /**
  * The wiki pages an entry names, or `null` when it declares it feeds none.
@@ -38,18 +36,18 @@ function wikiTargets(body: string): string[] | null {
 }
 
 /**
- * Every page an entry names has to resolve — all of them, not just the first.
- *
- * Reading only the first token was enough while a target was always a single
- * name, and it is also why seventeen entries could all name one page while
- * seven of them fed another: existence is all this can check, and existence
- * was never the thing in doubt. It still cannot verify that an entry feeds
- * the page it claims to — no test reads intent — so what it adds is narrow
- * and worth being honest about. A second target now gets checked instead of
- * silently ignored, which is what makes naming two pages a usable answer
- * rather than a way to smuggle an unchecked name past the first one; and an
- * entry that names nothing has to say `none` rather than leaving the line
- * blank, so "no page" stays a decision someone made.
+ * Every page an entry names has to resolve — all of them, not just the
+ * first. Checking only the first token would be sound only if a target were
+ * always a single name; it is not, since one line can name the page an
+ * entry feeds and cross-reference a second page in the same breath.
+ * Existence is all this can check, and existence was never the thing in
+ * doubt: it still cannot verify that an entry feeds the page it claims to —
+ * no test reads intent — so what it adds is narrow and worth being honest
+ * about. A second target gets checked instead of silently ignored, which is
+ * what makes naming two pages a usable answer rather than a way to smuggle
+ * an unchecked name past the first one; and an entry that names nothing has
+ * to say `none` rather than leaving the line blank, so "no page" stays a
+ * decision someone made.
  */
 function expectEveryTargetToResolve(notes: Array<{ title: string; body: string }>) {
   const pages = new Set(
@@ -132,11 +130,9 @@ describe('engineering notes', () => {
   })
 
   it('points every entry at wiki pages that exist', () => {
-    // Nine of the ten pointers once named pages nobody had written
-    // (Contributing.md, Theming.md, Components.md, …). A pointer to a
-    // missing page is worse than none: it reads as "the public docs cover
-    // this" when they do not. `none` stays legal — some entries have no
-    // public counterpart — but a name has to resolve.
+    // A pointer to a missing page is worse than none: it reads as "the
+    // public docs cover this" when they do not. `none` stays legal — some
+    // entries have no public counterpart — but a name has to resolve.
     expectEveryTargetToResolve(notes)
   })
 
@@ -217,5 +213,65 @@ describe('engineering notes', () => {
     ]) {
       expect(covered, `no notes entry covers "${area}"`).toContain(area)
     }
+  })
+})
+
+/**
+ * A regression net for a defect that has recurred repeatedly in this
+ * repository's history: a sentence describing the process that produced
+ * the code — "an earlier version of this test", "caught in review", "a
+ * first pass at this" — rather than the code itself. Every recurrence used
+ * new wording, which is exactly what a phrase list cannot generalise past:
+ * this can only catch phrasing the repository has already shipped once, not
+ * recognise a rephrasing nobody has written yet. What it buys is real but
+ * narrow — the specific phrasings below cannot resurface silently, and each
+ * one added here is one fewer a future reader has to rediscover by reading
+ * every sentence, which remains the only complete defense this list does
+ * not replace.
+ */
+const PROCESS_LANGUAGE: readonly RegExp[] = [
+  /\ban? earlier version of (this|the)\b/i,
+  /\ba first version of (this|the)\b/i,
+  /\ba first pass (at|over) this\b/i,
+  /\bmissed in the first pass\b/i,
+  /\bcaught in review\b/i,
+  /\bin review and corrected\b/i,
+  /\bnothing left for a reviewer\b/i,
+  /\buntil a (human|reviewer) (read|found)\b/i,
+  /\bwas checked, not assumed\b/i,
+  /\bwent through two versions before landing\b/i,
+  /\bas required by the (brief|spec|task)\b/i,
+]
+
+const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.md'])
+// This file necessarily quotes the phrases above as data for the patterns
+// themselves; scanning it would only ever find its own list.
+const SELF = 'docs/docs.test.ts'
+
+function sourceFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(resolve(process.cwd(), dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`
+    if (entry.isDirectory()) {
+      sourceFiles(rel, out)
+    } else if (SCAN_EXTENSIONS.has(entry.name.slice(entry.name.lastIndexOf('.'))) && rel !== SELF) {
+      out.push(rel)
+    }
+  }
+  return out
+}
+
+describe('process-language sweep', () => {
+  it('contains no sentence, in src/, docs/, or e2e/, describing how the code was produced in a phrasing already caught once', () => {
+    const hits: string[] = []
+    for (const dir of ['src', 'docs', 'e2e']) {
+      for (const file of sourceFiles(dir)) {
+        const text = read(file)
+        for (const pattern of PROCESS_LANGUAGE) {
+          const match = text.match(pattern)
+          if (match) hits.push(`${file}: ${JSON.stringify(match[0])}`)
+        }
+      }
+    }
+    expect(hits, `process-language found:\n${hits.join('\n')}`).toEqual([])
   })
 })

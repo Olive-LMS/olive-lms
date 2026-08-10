@@ -309,7 +309,8 @@ describe('groupItemsIntoWeeks', () => {
     // PSY101 week here has one item, and no fixture week has items that
     // disagree about passing). Whenever a week's items all agree, an AND of
     // their own `isPassing` flags gives the same answer as recomputing from
-    // the aggregate — which is why that alternative went unnoticed. A
+    // the aggregate — which is why that alternative would go undetected by
+    // any test built from such a week. A
     // 100-point item scored 100 and a 100-point item scored 55, against this
     // scheme's 60 floor: the aggregate is 155/200 = 77.5%, which passes, while
     // the 55-point item does not pass on its own.

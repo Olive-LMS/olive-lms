@@ -42,21 +42,20 @@ and the blue pill token reuses the handoff's own deeper
 None of these fixes are a per-component judgment call — each is decided
 once, at the token definition, so a component that pairs a semantic
 background with its matching `-foreground` (as shadcn intends) gets
-AA-compliant text automatically, with nothing left for a reviewer to check
-by eye.
+AA-compliant text automatically, with no per-component contrast check
+required.
 
 ## Consequences
 
 Adding a shadcn component later gets the Olive look for free, and upstream
 fixes remain mergeable. Re-theming becomes a token swap rather than a
 component rewrite, if that capability is ever built. The cost is one level
-of indirection between a hex value and its use, and a discipline that has
-to be enforced in review: a hard-coded colour in a component is a defect,
-and `src/app/theme.test.ts` pins the brand values against drift. The more
-consequential cost is that the two layers must never be confused with each
-other — reaching for a raw palette token behind text is a silent
-accessibility regression that no type system catches, which is exactly why
-the fix lives at the token layer instead of in per-component review
-judgment: a component written against semantic tokens only cannot produce
-this failure, regardless of who writes it or whether anyone thinks to check
-contrast that day.
+of indirection between a hex value and its use, and a discipline that has to
+hold everywhere a colour is set directly: a hard-coded colour in a
+component is a defect, and `src/app/theme.test.ts` pins the brand values
+against drift. The more consequential cost is that the two layers must
+never be confused with each other — reaching for a raw palette token behind
+text is a silent accessibility regression that no type system catches,
+which is exactly why the fix lives at the token layer instead of depending
+on per-component vigilance: a component written against semantic tokens
+only cannot produce this failure, regardless of who writes it.

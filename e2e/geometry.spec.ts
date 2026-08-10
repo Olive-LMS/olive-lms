@@ -6,48 +6,48 @@ import { test, expect, type Locator } from '@playwright/test'
  * values in total, since one test bundles a radius with three paddings —
  * and the fifteenth pins a fact that isn't a number at all.
  *
- * The first eleven values were each wrong once: eight radii and three
- * paddings. Four of the radii were translated from the source design by token
- * name rather than by pixel value — this app's radius ladder and the design's
- * are offset by one step from `--r-md` upward, so `var(--r-lg)` is 16px and
- * reading across by name renders 20. The other four are values the design
- * writes as literals, mapped to whichever token here looked nearest instead
- * of to the number. The two paddings were simply never measured.
- * Every one of them shipped past a green suite: no test anywhere in `src/` or
- * `e2e/` read `borderRadius` or a padding, and the component suites that cover
- * these files assert structure and text, which a radius cannot disturb.
- * jsdom applies no stylesheet at all, so the unit suite is not where any of
- * this can live — only a real browser resolves a Tailwind class into a
- * number.
+ * Eleven of the sixteen values are the ones most exposed to translation
+ * error: eight radii and three paddings. Four of the radii are easy to
+ * mistranslate by token name rather than by pixel value — this app's radius
+ * ladder and the design's are offset by one step from `--r-md` upward, so
+ * `var(--r-lg)` is 16px, and reading across by name renders 20. The other
+ * four radii are values the design writes as literals, with no token name to
+ * read across at all, so each has to be mapped to whichever token here looks
+ * nearest to the number. The two paddings carry no ladder or token either, so
+ * nothing catches a wrong value except reading the pixels directly. None of
+ * this is visible to a green unit suite: no test anywhere in `src/` or
+ * `e2e/` reads `borderRadius` or a padding, and the component suites that
+ * cover these files assert structure and text, which a radius cannot
+ * disturb. jsdom applies no stylesheet at all, so the unit suite is not
+ * where any of this can live — only a real browser resolves a Tailwind class
+ * into a number.
  *
  * Five more literal pixel values follow — the day grid's hour spacing, the
  * planner event card's own radius, the gradebook's chain node and score ring
- * diameters, and the notification row's kind circle. None of the five ever
- * shipped wrong; they guard against the day this file's own reasoning stops
- * applying, since nothing about a fixed pixel size makes it immune to the
- * same ladder or literal mistranslation the first eleven suffered, and
- * jsdom is exactly as blind to a correct one as to a wrong one. The last
- * test guards a fact that isn't a number at all: that a two-up planner
- * event's badge row paints nothing past its own week-grid column.
- * `overflow-hidden` on `PlannerEventCard` is the fix, already in place —
- * `event-card.test.tsx` can only see the class, under jsdom, which lays
- * nothing out to be clipped in the first place. `getBoundingClientRect()`
- * alone would be the wrong browser-side check too: it reports a clipped
- * element's full, unclipped layout position, not what a reader actually
- * sees painted, so that test hit-tests a point on the page instead of
- * comparing rectangles.
+ * diameters, and the notification row's kind circle. They guard against the
+ * same exposure as the first eleven: nothing about a fixed pixel size makes
+ * it immune to the same ladder or literal mistranslation risk, and jsdom is
+ * exactly as blind to a correct value as to a wrong one. The last test
+ * guards a fact that isn't a number at all: that a two-up planner event's
+ * badge row paints nothing past its own week-grid column. `overflow-hidden`
+ * on `PlannerEventCard` is what clips it — `event-card.test.tsx` can only
+ * see the class, under jsdom, which lays nothing out to be clipped in the
+ * first place. `getBoundingClientRect()` alone would be the wrong
+ * browser-side check too: it reports a clipped element's full, unclipped
+ * layout position, not what a reader actually sees painted, so that test
+ * hit-tests a point on the page instead of comparing rectangles.
  *
  * Values are the design's own, in pixels, taken from `screens.css` (or, for
  * the day grid's hour spacing, the source mock's own `HOUR_PX` constant in
  * `screens-more.jsx`) rather than from the classes that currently implement
- * them: an assertion written by reading the class back would agree with any
- * value the class happened to carry, including a wrong one, which is
- * precisely how the first eleven got here.
+ * them: an assertion written by reading the class back would agree with
+ * whatever value the class happens to carry, including a wrong one, which
+ * defeats the purpose of a translation check.
  *
  * Deliberately narrow. Adding every element's geometry would produce a suite
  * that fails on every intentional change and tells no one anything; this
- * covers the values a hand comparison had to catch once already, plus the
- * handful more that only a real browser can check at all.
+ * covers the values most exposed to translation error, plus the handful more
+ * that only a real browser can check at all.
  */
 
 /** `getComputedStyle`'s reading of one property, as a number of pixels. */
@@ -65,10 +65,11 @@ test.describe('geometry the design specifies', () => {
 
   test('the content canvas is rounded to 24px at its inner corner', async ({ page }) => {
     // `.canvas`'s own rule is a literal `border-radius: 24px 0 0 0` — there
-    // was no token name to mistranslate here, the number was just never
-    // checked, and the canvas is the largest surface on every learner screen.
-    // The corner only exists at and above the breakpoint where the rail is
-    // there to punch through it, which is why this runs at 1280.
+    // is no token name to mistranslate here, but nothing else pins the
+    // number to 24 either, and the canvas is the largest surface on every
+    // learner screen. The corner only exists at and above the breakpoint
+    // where the rail is there to punch through it, which is why this runs
+    // at 1280.
     await page.goto('/dashboard')
     const canvas = page.locator('main > div')
     expect(await px(canvas, 'border-top-left-radius')).toBe(24)
@@ -93,14 +94,16 @@ test.describe('geometry the design specifies', () => {
   test('the continue strip is rounded to 14px', async ({ page }) => {
     // A literal 14px in the design, with no rung on this app's ladder (8, 12,
     // 16, 20, 24, 28, 32), so it stays an arbitrary value rather than being
-    // rounded to whichever step sits nearest. It rendered at 28 before.
+    // rounded to whichever step sits nearest.
     await page.goto('/dashboard')
-    expect(await px(page.locator('[aria-label="Continue learning"]'), 'border-top-left-radius')).toBe(14)
+    expect(
+      await px(page.locator('[aria-label="Continue learning"]'), 'border-top-left-radius'),
+    ).toBe(14)
   })
 
   test('a course list row is rounded to 14px', async ({ page }) => {
     // The same literal 14px, on the wrapper that also caps the unit list
-    // opening beneath it (`0 0 14px 14px` there). It rendered at 20 before.
+    // opening beneath it (`0 0 14px 14px` there).
     await page.goto('/courses')
     const row = page.locator('[data-slot="accordion"]').first()
     expect(await px(row, 'border-top-left-radius')).toBe(14)
@@ -110,7 +113,7 @@ test.describe('geometry the design specifies', () => {
   test('the journey card carries its own radius and its three padding values', async ({ page }) => {
     // `.journey-card` is `var(--r-xl)` — 20px in the design's ladder,
     // `rounded-lg` here, not `rounded-xl` (24px). Its padding is 24 top and
-    // 28 on the other three sides, not the uniform 24 it was built with.
+    // 28 on the other three sides, not a uniform 24.
     await page.goto('/courses/crs_psy101')
     const card = page.locator('[data-course-id]').locator('xpath=..')
     expect(await px(card, 'border-top-left-radius')).toBe(20)
@@ -121,8 +124,8 @@ test.describe('geometry the design specifies', () => {
   })
 
   test('a right-rail card is rounded to 20px', async ({ page }) => {
-    // `.right-rail-card` shares `.journey-card`'s `var(--r-xl)`, so it shared
-    // the mistranslation too and rendered at 24.
+    // `.right-rail-card` shares `.journey-card`'s `var(--r-xl)`, so it is
+    // exposed to the same ladder mistranslation.
     await page.goto('/courses/crs_psy101')
     const rail = page.getByRole('heading', { level: 2, name: 'Teamwork' }).locator('xpath=..')
     expect(await px(rail, 'border-top-left-radius')).toBe(20)
@@ -130,7 +133,7 @@ test.describe('geometry the design specifies', () => {
 
   test('a teamwork row is rounded to 12px', async ({ page }) => {
     // `.rr-item` is a literal 12px — `rounded-sm` here, not `rounded-lg`
-    // (20px), which is what it rendered at.
+    // (20px).
     await page.goto('/courses/crs_psy101')
     const item = page
       .getByRole('heading', { level: 2, name: 'Teamwork' })
@@ -144,9 +147,9 @@ test.describe('geometry the design specifies', () => {
     page,
   }) => {
     // `.detail-card` is `var(--r-lg)` — 16px, `rounded-md` here, not
-    // `rounded-lg` (20px). And `.journey .detail-row`'s 12px bottom padding
-    // was missing outright, which left the card flush against the next unit's
-    // node instead of the gap the design gives it. Both are on the same two
+    // `rounded-lg` (20px). `.journey .detail-row` needs a 12px bottom
+    // padding; without it, the card sits flush against the next unit's node
+    // instead of the gap the design gives it. Both are on the same two
     // elements, so they are asserted together.
     await page.goto('/courses/crs_psy101')
     const card = page.getByTestId('unit-detail')
@@ -156,10 +159,10 @@ test.describe('geometry the design specifies', () => {
 
   test("both journey caps pad their label to the design's 5px", async ({ page }) => {
     // `.cap-label`'s padding is a literal `5px 12px`. No Tailwind step lands
-    // on 5 — `py-1.5` is 6 — so it stays an arbitrary value, and it rendered
-    // at 6 before. Both caps share one component, so asserting each of them
-    // is what catches a caller overriding the padding for one and not the
-    // other through `labelClassName`.
+    // on 5 — `py-1.5` is 6 — so it stays an arbitrary value. Both caps share
+    // one component, so asserting each of them is what catches a caller
+    // overriding the padding for one and not the other through
+    // `labelClassName`.
     await page.goto('/courses/crs_psy101')
     for (const label of ['Course complete', 'Course start']) {
       const cap = page.getByText(label, { exact: true })

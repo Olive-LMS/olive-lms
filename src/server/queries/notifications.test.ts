@@ -9,13 +9,13 @@ import type { Notification } from '@/fixtures/types'
 // is (see that module's own comment), so no call against real fixture data
 // could ever tell a sorted result from an unsorted one — a version of
 // `getNotifications` with no sort at all would pass every ordering assertion
-// built from `usr_donna`'s rows too. Reordering the fixture file itself was
-// rejected for the same reason `enrollment.test.ts` rejected it for
-// `crs_sortprobe`: real tests key off the current authored order, and the
-// blast radius of moving it is real. Mocking `@/fixtures/notifications` —
-// merging these three rows in alongside the real ones via `importOriginal` —
-// proves the sort in isolation without moving a line in the fixture file
-// itself.
+// built from `usr_donna`'s rows too. Reordering the fixture file itself would
+// carry the same blast radius `enrollment.test.ts` avoids for
+// `crs_sortprobe`: real tests key off the current authored order, so moving
+// it would ripple well past this one question. Mocking
+// `@/fixtures/notifications` — merging these three rows in alongside the
+// real ones via `importOriginal` — proves the sort in isolation without
+// moving a line in the fixture file itself.
 const OUT_OF_ORDER_NOTIFICATIONS = vi.hoisted((): Notification[] => [
   {
     id: 'ntf_sortprobe_mid',

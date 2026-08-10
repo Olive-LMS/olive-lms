@@ -26,12 +26,12 @@ function guarded(transport: EmailTransport): EmailTransport {
 export function createEmailTransport(env: Env): EmailTransport {
   // The provider's key is looked up through the same registry `src/lib/env.ts`
   // builds its schema from, so there is no second copy of the mapping to keep
-  // in step, and reading it back out is what removes the non-null assertions
-  // this switch used to carry. A validated Env can never reach the throw —
-  // the schema's superRefine already rejects that combination — but proving
-  // that to the compiler here, rather than asserting it away, means a
-  // provider added without its schema entry fails loudly instead of handing
-  // an SDK `undefined` for its credential.
+  // in step, and reading it back out here is what lets this switch avoid
+  // carrying non-null assertions on the credential. A validated Env can never
+  // reach the throw — the schema's superRefine already rejects that
+  // combination — but proving that to the compiler here, rather than
+  // asserting it away, means a provider added without its schema entry fails
+  // loudly instead of handing an SDK `undefined` for its credential.
   const key = PROVIDER_KEYS[env.EMAIL_PROVIDER]
   const secret = env[key]
   if (!secret) {

@@ -26,7 +26,11 @@ export function AppHeader() {
     >
       <form role="search" className="hidden w-[min(460px,44vw)] md:flex">
         <div className="relative flex w-full items-center">
-          <Icon name="search" size={18} className="pointer-events-none absolute left-4 text-primary" />
+          <Icon
+            name="search"
+            size={18}
+            className="pointer-events-none absolute left-4 text-primary"
+          />
           <Input
             type="search"
             aria-label="Search Olive"
@@ -46,7 +50,11 @@ export function AppHeader() {
           <SheetContent side="top">
             <SheetTitle>Search Olive</SheetTitle>
             <div className="relative flex items-center">
-              <Icon name="search" size={18} className="pointer-events-none absolute left-4 text-primary" />
+              <Icon
+                name="search"
+                size={18}
+                className="pointer-events-none absolute left-4 text-primary"
+              />
               <Input
                 type="search"
                 aria-label="Search Olive"
@@ -67,7 +75,12 @@ export function AppHeader() {
           </span>
         </Button>
 
-        <Button variant="ghost" size="icon" aria-label="Notifications, unread items" className="relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Notifications, unread items"
+          className="relative"
+        >
           <Icon name="bell" size={20} aria-hidden />
           <span
             aria-hidden="true"

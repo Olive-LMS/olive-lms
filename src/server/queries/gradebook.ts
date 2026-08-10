@@ -39,7 +39,8 @@ export function defaultGradebookCourseId(userId: string): string | null {
   const enrolled = enrolledCourseIds(userId)
   const gradedItemIds = new Set(grades.filter((g) => g.userId === userId).map((g) => g.gradeItemId))
   const withMarks = courses.find(
-    (c) => enrolled.has(c.id) && gradeItems.some((i) => i.courseId === c.id && gradedItemIds.has(i.id)),
+    (c) =>
+      enrolled.has(c.id) && gradeItems.some((i) => i.courseId === c.id && gradedItemIds.has(i.id)),
   )
   return withMarks?.id ?? courses.find((c) => enrolled.has(c.id))?.id ?? null
 }

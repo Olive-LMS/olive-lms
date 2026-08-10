@@ -89,7 +89,12 @@ const TableCell = React.forwardRef<
   HTMLTableCellElement,
   React.TdHTMLAttributes<HTMLTableCellElement>
 >(({ className, ...props }, ref) => (
-  <td ref={ref} data-slot="table-cell" className={cn('px-4 py-3 align-middle', className)} {...props} />
+  <td
+    ref={ref}
+    data-slot="table-cell"
+    className={cn('px-4 py-3 align-middle', className)}
+    {...props}
+  />
 ))
 TableCell.displayName = 'TableCell'
 
