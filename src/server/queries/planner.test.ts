@@ -47,7 +47,21 @@ vi.mock('@/fixtures/activity', async (importOriginal) => {
   return { ...actual, calendarEvents: [...actual.calendarEvents, ...OUT_OF_ORDER_EVENTS] }
 })
 
-import { getPlanner } from './planner'
+import { getPlanner, normalizePlannerKind } from './planner'
+
+describe('normalizePlannerKind', () => {
+  it('passes a filterable kind through unchanged', () => {
+    expect(normalizePlannerKind('lab')).toBe('lab')
+  })
+
+  it('falls back to all for an unrecognised kind, the same way getPlanner itself does', () => {
+    expect(normalizePlannerKind('nonsense')).toBe('all')
+  })
+
+  it('falls back to all when no kind is given at all', () => {
+    expect(normalizePlannerKind(undefined)).toBe('all')
+  })
+})
 
 describe('getPlanner', () => {
   it('defaults to the day the clock falls in', async () => {
