@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 
 /**
  * The gradebook's weeks share one `Accordion` root — see `grade-week.tsx`'s
@@ -28,4 +29,54 @@ test.describe('the gradebook week accordion', () => {
     await page.keyboard.press('Home')
     await expect(triggers.first()).toBeFocused()
   })
+})
+
+const SCANS = [
+  // Donna's default course (PSY101) — marked, non-empty weeks, a passing and
+  // a failing badge both on screen.
+  { name: 'a course with marks', path: '/grades' },
+  // PHY101 has no grade categories at all for her: an em-dash grade and no
+  // week list — `gradebook.test.ts`'s own "shows an em-dash for a course
+  // with nothing graded" pins the same fact at the data layer.
+  { name: 'a course without marks', path: '/grades?course=crs_phy101' },
+] as const
+
+/**
+ * Transitions interpolate colours between the light and dark token values, so
+ * a scan taken mid-transition sees a colour that is neither — a false contrast
+ * violation. This must be injected before the class change that would start
+ * one: changing a duration does not affect a transition already in flight.
+ *
+ * Kept identical to `shell.spec.ts`'s own helper rather than imported from it:
+ * a spec file that exports turns into a module Playwright still collects as a
+ * test file, and the duplication is four lines against a shared-helper module
+ * neither file otherwise needs.
+ */
+async function freezeAnimation(page: Page) {
+  await page.addStyleTag({
+    content: `*, *::before, *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }`,
+  })
+}
+
+test.describe('the gradebook screen', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+  })
+
+  for (const scan of SCANS) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`${scan.name} has no accessibility violations — ${theme}`, async ({ page }) => {
+        await page.goto(scan.path)
+        await freezeAnimation(page)
+        if (theme === 'dark') {
+          await page.evaluate(() => document.documentElement.classList.add('dark'))
+        }
+        const results = await new AxeBuilder({ page }).analyze()
+        expect(results.violations).toEqual([])
+      })
+    }
+  }
 })
