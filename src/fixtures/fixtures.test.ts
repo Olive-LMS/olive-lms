@@ -269,6 +269,18 @@ describe('progress, assessment, and activity', () => {
     expect(grades.filter((g) => g.gradeItemId === finals[0].id)).toHaveLength(0)
   })
 
+  it('puts every grade item in a category belonging to the item’s own course', () => {
+    // `getGradebook` scopes a course's items by category alone. That is only
+    // the same partition as scoping by `courseId` while these two fields
+    // agree, so the agreement is checked rather than assumed.
+    const byId = new Map(gradeCategories.map((c) => [c.id, c]))
+    for (const i of gradeItems) {
+      expect(byId.get(i.categoryId)?.courseId, `${i.id} names a category in another course`).toBe(
+        i.courseId,
+      )
+    }
+  })
+
   it('gives ungraded courses no categories at all', () => {
     for (const courseId of ['crs_phy101', 'crs_phi102', 'crs_pol101']) {
       expect(
@@ -282,6 +294,38 @@ describe('progress, assessment, and activity', () => {
     for (const s of gradingSchemes) {
       const mins = s.bands.map((b) => b.min)
       expect(mins, s.id).toEqual([...mins].sort((a, b) => b - a))
+    }
+  })
+
+  it('bottoms every grading scheme out at zero, so any result gets a letter', () => {
+    // `letterFor` throws rather than inventing a letter for a percentage no
+    // band covers. That branch is unreachable for a scheme shaped like this
+    // one, and this is what keeps it that way.
+    for (const s of gradingSchemes) {
+      expect(Math.min(...s.bands.map((b) => b.min)), s.id).toBe(0)
+    }
+  })
+
+  it('points every calendar event at a lesson that exists in the unit it names', () => {
+    // A wrong id here is invisible in the planner — the event still renders,
+    // still shows its title, still links somewhere — and only fails when a
+    // reader clicks it and the lesson route calls `notFound()`. Nothing else
+    // in the suite reads these two ids together.
+    const byId = new Map(lessons.map((l) => [l.id, l]))
+    const unitById = new Map(units.map((u) => [u.id, u]))
+    for (const e of calendarEvents) {
+      // Both ids are nullable — an event need not be tied to a unit or a
+      // lesson at all, and `getPlanner` links such an event to its course
+      // instead. What is checked is the pair when it is present.
+      if (e.unitId !== null) {
+        expect(unitById.get(e.unitId)?.courseId, `${e.id} names a unit outside its course`).toBe(
+          e.courseId,
+        )
+      }
+      if (e.lessonId === null) continue
+      const lesson = byId.get(e.lessonId)
+      expect(lesson, `${e.id} names a lesson that does not exist`).toBeDefined()
+      expect(lesson!.unitId, `${e.id}'s lesson belongs to the wrong unit`).toBe(e.unitId)
     }
   })
 

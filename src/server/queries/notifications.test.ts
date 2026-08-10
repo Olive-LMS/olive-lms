@@ -102,6 +102,18 @@ describe('getNotifications', () => {
     expect(later.rows[0]!.timeLabel).toBe('Yesterday')
   })
 
+  it('labels a read row from when it happened, not from when it was read', async () => {
+    // Every assertion above reads `rows[0]`, which is unread — its `readAt`
+    // is null, so a label built from the wrong field is indistinguishable
+    // there. `ntf_donna_grade_1` occurred at 08:00 and was read at 08:30,
+    // two hours and one hour before REFERENCE_NOW respectively, so only a
+    // read row can tell the two fields apart.
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const read = rows.find((r) => r.id === 'ntf_donna_grade_1')!
+    expect(read.isUnread).toBe(false)
+    expect(read.timeLabel).toBe('2 hours ago')
+  })
+
   it('returns an empty view for a learner with nothing', async () => {
     const view = await getNotifications('usr_nobody', REFERENCE_NOW)
     expect(view.rows).toEqual([])

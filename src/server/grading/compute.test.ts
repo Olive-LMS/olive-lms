@@ -105,6 +105,22 @@ describe('computeCourseGrade', () => {
     expect(result!.letter).not.toBe('D−')
   })
 
+  it('takes the letter from the unrounded percent, not the one a screen shows', () => {
+    // 896 of 1000 is 89.6% — a B+ under this scheme, whose A− band opens at
+    // 90. Rounding before the band lookup promotes it to an A− the learner
+    // did not earn. Every other case in this file sits far enough from a
+    // band floor that rounding and not rounding pick the same letter, so
+    // this is the only one that can tell the two apart.
+    const result = computeCourseGrade(
+      [cat('a', 100)],
+      [item('i1', 'a', 1000)],
+      [grade('i1', 896)],
+      scheme,
+    )
+    expect(result!.percent).toBeCloseTo(89.6, 5)
+    expect(result!.letter).toBe('B+')
+  })
+
   it('ignores a category whose items are all worth zero points', () => {
     const result = computeCourseGrade(
       [cat('a', 50), cat('b', 50)],
@@ -131,5 +147,16 @@ describe('letterFor', () => {
     [0, 'F'],
   ])('maps %s to %s', (percent, letter) => {
     expect(letterFor(percent, scheme)).toBe(letter)
+  })
+
+  it('refuses a scheme with no band the percentage reaches', () => {
+    // Every usable scheme bottoms out at zero, so this cannot happen with
+    // real data — which is the point: answering with the lowest band's
+    // letter anyway would dress a malformed scheme up as a grade.
+    const floorless: GradingScheme = {
+      ...scheme,
+      bands: [{ letter: 'A', min: 90, isPassing: true }],
+    }
+    expect(() => letterFor(50, floorless)).toThrow(/no band/)
   })
 })
