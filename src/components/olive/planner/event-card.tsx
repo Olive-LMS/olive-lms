@@ -61,7 +61,7 @@ export function PlannerEventCard({ event }: { event: PlannerEvent }) {
     <Link
       href={href}
       aria-label={`${timeLabel}, ${kindLabel}, ${title}, ${courseCode}`}
-      className="absolute block rounded-md bg-card px-3.5 py-2.5 shadow-card-lg transition-transform hover:-translate-y-px"
+      className="absolute block overflow-hidden rounded-md bg-card px-3.5 py-2.5 shadow-card-lg transition-transform hover:-translate-y-px"
       style={{
         top: topPx,
         height: heightPx,
