@@ -44,12 +44,13 @@ already read. `src/fixtures/activity.ts` established this same discipline
 for `activityEvents` first; `notifications` follows it rather than
 reinventing it.
 
-One row's `href` is a literal string — `/grades?course=crs_psy101` — rather
-than a call through a route helper. `src/lib/routes.ts` exports exactly
-`courseHref(courseId)` and `lessonHref(courseId, unitId, lessonId)`; there is
-no `gradesHref`, because the grades screen's own route is built later in
-this workstream. Every other row's `href` goes through `courseHref` or
-`lessonHref` as normal.
+Every row's `href` goes through a helper in `src/lib/routes.ts`, which
+exports `courseHref(courseId)`, `lessonHref(courseId, unitId, lessonId)`,
+`gradesHref(courseId)` and `plannerHref({ view, date, kind })`. The grade
+notification points at `gradesHref('crs_psy101')` rather than the literal
+`/grades?course=crs_psy101`: a query string is the URL shape most able to
+drift into two spellings, and the gradebook's own tab links build the same
+one.
 
 **Why it is this way:** Storing `readAt` as a nullable fact rather than
 alongside a derived `unread`/`read` label keeps read state self-evident from
@@ -97,11 +98,14 @@ deliberately not on `fixtures.test.ts`'s banned-key list, and `passed` is:
 the distinction the scanner enforces is that a band's own properties are
 facts the scheme owns, while a stored `passed` would be a cached answer
 about one learner's one result — exactly the kind of derived value that list
-exists to keep out. Changing `passingFloor`'s empty-set case from
-`Number.POSITIVE_INFINITY` to `0` fails `grade-weeks.test.ts`'s "is
-unreachable when nothing passes" case with `expected +0 to be Infinity`,
-since a `0` floor would make any non-negative percent register as passing
-even though no band actually passes. `letterFor` and `computeCourseGrade` in
+exists to keep out. The Infinity is `Math.min()`'s own answer for an empty
+list, not a branch written beside it: each argument to `Math.min` can only
+lower the result, so no arguments leaves it at the identity. Returning `0`
+for that case instead — the plausible wrong reading, since a floor of zero
+sounds like "nothing to clear" — fails `grade-weeks.test.ts`'s "is
+unreachable when nothing passes" with `expected +0 to be Infinity`, because
+a `0` floor makes every non-negative percent register as passing even though
+no band does. `letterFor` and `computeCourseGrade` in
 `src/server/grading/compute.ts` do not read `isPassing`, so the letter and
 percent a course resolves to are unaffected by this addition.
 
@@ -316,20 +320,22 @@ this file — see the next entry.
 **Audience:** Contributors adding or reviewing any module that turns a
 stored ISO timestamp into a calendar day, a week number, or a relative label
 — today `grade-weeks.ts`, `format.ts`, `server/queries/dashboard.ts`,
-`server/derive/day-layout.ts`, and `server/queries/planner.ts`, and
-anything added to `src/server/` or `src/lib/` after them.
+`server/derive/day-layout.ts`, `server/queries/planner.ts`, and
+`components/olive/planner/mini-calendar.tsx` — and anything added under
+`src/` after them.
 
-**Public surface:** `src/lib/date-safety.test.ts`. Scans every non-test
-`.ts` module under `src/server/` and `src/lib/` for seven local-timezone
-`Date` accessors — `getFullYear`, `getMonth`, `getDate`, `getDay`,
-`getHours`, `getMinutes`, `getSeconds` — and fails, naming the file and the
-accessor, if it finds one. Nothing else in this codebase reads a date field through one
-of these; every date field goes through the matching `getUTC*` accessor
+**Public surface:** `src/lib/date-safety.test.ts`, and the `TZ` pin in
+`vitest.config.ts` and `playwright.config.ts`. The scan reads every non-test
+`.ts` and `.tsx` module under `src/` for seven local-timezone `Date`
+accessors — `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
+`getMinutes`, `getSeconds` — and fails, naming the file and the accessor, if
+it finds one. Nothing in this codebase reads a date field through one of
+these; every date field goes through the matching `getUTC*` accessor
 instead, in `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`, in
 `format.ts`'s `formatRelative`, `formatEventTime`, and `formatWeekLabel`,
 in `dashboard.ts`'s search for the Monday that opens the current week, in
-`day-layout.ts`'s `deriveNowLine`, and in `planner.ts`'s weekday and
-day-of-month labelling.
+`day-layout.ts`'s `deriveNowLine`, in `planner.ts`'s weekday and
+day-of-month labelling, and in `mini-calendar.tsx`'s `dateFromIso`.
 
 **What a reader must understand:** The same instant reads as a different
 calendar day depending on the reader's timezone — a bare due date read
@@ -341,25 +347,42 @@ whatever machine happens to run it sits on the wrong side of UTC at the
 moment it runs. This guard reads source instead, so the answer no longer
 depends on where or when the suite executes.
 
-That difference is not hypothetical for this exact pair of files. Running
-`pnpm vitest run src/server/derive/grade-weeks.test.ts` under
-`TZ=Asia/Beirut`, with `weekNumberOf`'s `getUTC*` calls swapped for their
-local equivalents, fails "draws the week boundary at Monday 00:00 UTC, not a
-moment before or after it" — whose two items sit thirty minutes either side
-of that boundary and land in different weeks under Beirut's UTC+3 offset.
-Running the identical mutation under `TZ=UTC` instead — a typical CI
-runner's zone — passes, the boundary test included: at zero offset, local
-getters and `getUTC*` getters return the same numbers, so the mutated code
-computes exactly the same answer the correct code would. The boundary
-test's own result is exactly as timezone-dependent as the bug it exists to
-catch, which is why a regression test built around one boundary date cannot
-be trusted to catch this class of bug regardless of which zone happens to
-run it. `pnpm vitest run src/lib/date-safety.test.ts` fails the same
-mutation under both zones, at the source, failing "never reads a date field
-through a local-timezone accessor" and naming
+That difference is not hypothetical. Running `pnpm vitest run
+src/server/derive/grade-weeks.test.ts` with `weekNumberOf`'s `getUTC*` calls
+swapped for their local equivalents fails "draws the week boundary at Monday
+00:00 UTC, not a moment before or after it" — whose two items sit thirty
+minutes either side of that boundary and land in different weeks at any
+non-zero offset. Changing the pin itself to `UTC` makes the identical
+mutation pass, the boundary test included: at zero offset, local getters and
+`getUTC*` getters return the same numbers, so the mutated code computes
+exactly the same answer the correct code would. The pin has to be edited to
+see this — a `TZ=` in front of the command does not do it, because
+`vitest.config.ts` sets `process.env.TZ` itself and so wins over whatever
+the shell exported. That is the point of setting it there: the suite's zone
+is a property of the repository, not of the machine. A regression test built
+around one boundary date is exactly as timezone-dependent as the bug it
+exists to catch.
+
+Two things follow from that. `pnpm vitest run src/lib/date-safety.test.ts`
+fails the same mutation in any zone, at the source, failing "never reads a
+date field through a local-timezone accessor" and naming
 `src/server/derive/grade-weeks.ts: getFullYear`, `: getMonth`, and
 `: getDate` — each twice, once for `start`'s three accessors and once for
-`at`'s.
+`at`'s. And the zone is no longer whatever the machine running the suite
+happens to sit in: `vitest.config.ts` and `playwright.config.ts` both pin
+`America/Los_Angeles`, Playwright setting it for the browser context and for
+the Next server it drives. The negative offset is the point — at UTC the two
+readings agree, so every bug of this class passes.
+
+The two guards answer different questions and neither replaces the other.
+The scan reads what a module writes; the pin catches what a library does
+with a date the module hands it, which no scan of this codebase's own source
+can see. `Calendar` passes `timeZone: 'utc'` to `react-day-picker` for
+exactly that reason: its default `DateLib` resolves a day's year, month and
+date through the runtime's local accessors, so at a negative offset the
+instant for the first of a month renders as the last day of the previous
+one — the caption showing April over a screen showing May, with every event
+dot and the highlighted day a day early.
 
 Correctness aside, the scanner itself has to be provably capable of finding
 what it's looking for, so it doesn't pass merely because nothing is wrong.
@@ -379,28 +402,39 @@ zero files and a scan that found nothing wrong are indistinguishable in
 their output, so an empty `scannedFiles` list has to fail loudly on its own
 rather than let the accessor check pass by vacuum.
 
-**Why it is this way:** Scanning `src/server/` and `src/lib/` whole, rather
-than naming only `grade-weeks.ts` and `format.ts` — the two files this guard
-was written for — is what makes this guard catch a module that doesn't
-exist yet, and it already does: three more files in that scope extract a
-calendar field from an instant. `server/queries/dashboard.ts` does genuine
-calendar-day arithmetic (`getUTCDay`, and `Date.UTC` built from
-`getUTCFullYear`/`getUTCMonth`/`getUTCDate`, to find the Monday that opens
-the current week); `server/derive/day-layout.ts`'s `deriveNowLine` reads the
-current time's `getUTCHours`/`getUTCMinutes` to label the now-line marker;
-and `server/queries/planner.ts` reads `getUTCDay`/`getUTCDate` to build the
-week grid's day headers — all three belong in this guard's scope for the
-same reason `grade-weeks.ts` does. `server/derive/unit-state.ts` and
-`server/queries/course-detail.ts`, by contrast, only ever compare raw
-millisecond instants through `Date.parse`, never extract a calendar field
-from either side, and so have no local-vs-UTC question to get wrong in the
-first place — scanning them costs nothing and finds nothing, which is the
-correct answer, not an oversight. A new file dropped into either tree next
-month is scanned the moment it lands, with no second step to remember,
-whichever kind of date handling it turns out to need. Test files are
-excluded the same way `theme.test.ts`'s colour-literal scan excludes
-`.test.tsx` files: this guards production date arithmetic, not whatever a
-spec happens to construct
+**Why it is this way:** The scan covers `src/` whole rather than the
+directories that hold date arithmetic today. Naming roots means deciding, in
+advance, where such arithmetic is allowed to appear — and a date computation
+that lands outside them is not caught, it is simply never read, which in a
+passing run looks exactly like a file that was read and found clean. Six
+files under `src/` extract a calendar field from an instant:
+`grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`; `format.ts`'s
+`formatRelative`, `formatEventTime` and `formatWeekLabel`;
+`server/queries/dashboard.ts`'s search for the Monday that opens the current
+week; `server/derive/day-layout.ts`'s `deriveNowLine`;
+`server/queries/planner.ts`'s week-grid day headers; and
+`components/olive/planner/mini-calendar.tsx`, which reads a viewed day's
+`getUTCFullYear`/`getUTCMonth` to build the month it hands `Calendar`. That
+last one is a component, which is the whole argument for the wider scope:
+date arithmetic does not stay in the two directories where it started.
+`server/derive/unit-state.ts` and `server/queries/course-detail.ts`, by
+contrast, only ever compare raw millisecond instants through `Date.parse`,
+never extract a calendar field from either side, and so have no
+local-vs-UTC question to get wrong in the first place — scanning them costs
+nothing and finds nothing, which is the correct answer, not an oversight.
+
+`.tsx` files are read as `.tsx`. TypeScript decides whether to parse JSX
+from the filename it is handed, and a component parsed under a `.ts` name
+recovers from the resulting syntax errors without throwing, returning an
+AST missing most of the file — a clean report on a file it barely read. The
+scan passes each real path through, and "finds an accessor called inside
+JSX" is the case that holds it there. "Reaches components, not only server
+and library modules" is a second guard against the same blind spot from the
+other side: dropping `.tsx` from the walk would still leave hundreds of
+`.ts` modules in the list, so a count-based vacuity check would keep
+passing while every component went unread. Test files are excluded the same
+way `theme.test.ts`'s colour-literal scan excludes `.test.tsx` files: this
+guards production date arithmetic, not whatever a spec happens to construct
 while asserting on it.
 
 **Wiki page this feeds:** Architecture-Overview.md
@@ -541,15 +575,17 @@ deeply equal []`, isolated to that one test.
 
 ## Query preamble: one enrollment gate, one course-state resolver, pulled out once seven call sites needed them
 
-**Audience:** Contributors adding a new learner-scoped, course-scoped query —
-grades, notifications, or the planner among the next ones due — or anyone
-touching enrollment or unit-state resolution in the four queries that already
-exist.
+**Audience:** Contributors adding a new learner-scoped, course-scoped query,
+or anyone touching enrollment or unit-state resolution in the six queries
+that already exist.
 
 **Public surface:** `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` in
 `src/server/queries/enrollment.ts`. Consumed by `getDashboard`
 (`dashboard.ts`), `getCourseList` (`course-list.ts`), `getCourseDetail`
-(`course-detail.ts`), and `getLesson` (`lesson.ts`).
+(`course-detail.ts`), `getLesson` (`lesson.ts`), `getPlanner` (`planner.ts`),
+and `getGradebook` (`gradebook.ts`). Not every one takes all three:
+`getPlanner` and `getDashboard` need only `enrolledCourseIds`, while
+`getGradebook` is the one caller that reads all three.
 
 **What a reader must understand:** `enrolledCourseIds(userId)` and
 `isEnrolled(userId, courseId)` both read `enrollments` directly — a whole-set
@@ -646,19 +682,24 @@ own comparison, which deliberately calls a second, different learner
 (`usr_nobody`) against the same course, can tell them apart.
 
 `isEnrolled` dropping its own `userId` clause (`enrollments.some((e) =>
-e.courseId === courseId)`) is the mirror image. Against
-`enrollment.test.ts` alone that mutation is invisible, because both of that
-test's assertions use `usr_donna`, the only learner `enrollments` has any
-rows for at all, so a courseId-only check answers identically to the
-correct one for every input that test supplies. It surfaces two levels up
-instead: `course-detail.test.ts`'s "returns null for a real course a
-learner is not enrolled in" (`usr_anisha` against Donna's `crs_psy101`) and
+e.courseId === courseId)`) is the mirror image, and `enrollment.test.ts`
+catches it directly. Doing so takes a learner enrolled in _some_ courses
+rather than all of them: `usr_donna` holds a row in every course that
+exists, so a courseId-only check answers identically to the correct one for
+every course she could be asked about. `usr_carl` holds exactly one, in
+PSY101, so "is false for a real course this learner alone is not enrolled
+in" — Carl against `crs_soc101` — fails against that mutation and nothing
+else does. `enrolledCourseIds` needs the same shape for the same reason: its
+Donna case answers six either way, because the only other enrollment row
+names a course she already holds, so Carl's count of one is what separates
+them.
+
+Two query suites fail alongside it, each on its own scenario:
+`course-detail.test.ts`'s "returns null for a real course a learner is not
+enrolled in" (`usr_anisha` against Donna's `crs_psy101`) and
 `lesson.test.ts`'s "returns null for a learner with no enrollment in the
-course" (`usr_carl` against the same course) both fail, each expecting
-`null` and getting a full view instead. A second enrolled learner, once
-fixtures grow one, would let `enrollment.test.ts` catch this on its own —
-today it can only be caught by a query that actually calls a second person
-against a course the fixtures only ever enrolled Donna in.
+course" (`usr_anisha` against the same course), both expecting `null` and
+getting a full view instead.
 
 The third test demonstrates something the other six cannot. `crs_psy101`'s
 units are already ordinal-ascending in `src/fixtures/content.ts`, so no
@@ -1175,35 +1216,37 @@ proves `isCurrent`: hardcoding it to `false` would fail only "offers a tab
 per enrolled course and marks the one being shown," reading `[]` against an
 expected `['PSY101']`.
 
-Filtering `gradeItems` by course and filtering `gradeCategories` by course are
-each individually unproven by this suite, though the pair together is not.
-`groupItemsIntoWeeks` and `computeCourseGrade` both cross-reference an item
-against the _categories_ list they are given, dropping any item whose
+Only `gradeCategories` is filtered by course. `gradeItems` is passed whole,
+because `groupItemsIntoWeeks` and `computeCourseGrade` both reach an item
+through the categories list they are given and drop any item whose
 `categoryId` isn't in it — a course-scoping `groupItemsIntoWeeks` already
-owns, documented in the entry above this one. So a foreign item let through
-by a dropped `items` filter still can't resolve a category from an
-already-scoped `categories` list, and a foreign category let through by a
-dropped `categories` filter has no item in an already-scoped `items` list
-that references it. Replacing `gradeItems.filter((i) => i.courseId ===
-courseId)` with the bare `gradeItems` produces no failure at all: the SOC101
-Durkheim assignment that mutation is meant to surface never appears, because
-`categories` is still scoped to PSY101 and nothing in an unfiltered `items`
-array carries a PSY101 `categoryId`. Replacing the `categories` filter
-instead, leaving `items` filtered, produces no failure for the mirror
-reason. Only removing both together reproduces the leak: "shows an em-dash
-for a course with nothing graded" fails because PHY101, with every category
-and item in the fixture set now visible to it, computes a real B+ instead of
-nothing, reading `'B+'` against an expected `'—'`; and "groups this course's
-items into weeks and no other course's" fails with the Durkheim assignment
-present as predicted. The two filters are not redundant as a matter of code
-— `items` and `categories` answer different questions, and a course whose
-fixture data someday violates the one-categoryId-per-course shape assumed
-above would need both — only this specific single-filter mutation turns out
-to be already caught one layer down.
+owns, documented in the entry above this one. A second filter on the item's
+own `courseId` would answer a question the first has already answered, and
+having both would make neither testable: a foreign item let through by a
+dropped `items` filter still cannot resolve a category from a scoped
+`categories` list, and a foreign category let through by a dropped
+`categories` filter has no item referencing it in a scoped `items` list.
+Each would shield the other from every mutation aimed at it, and the
+scoping would be proven by nothing.
 
-Auditing every assertion against the mutation it reads as though it catches
-turned up five real gaps. Three closed without adding a synthetic fixture
-module, because a real learner already in the fixture set happened to fit.
+With one filter, the category join is the single thing keeping another
+course's rows off this screen, and removing it fails two tests. Replacing
+`groupItemsIntoWeeks`'s `if (!category) continue` with a placeholder
+category — so a foreign item carries on through the loop rather than being
+dropped — fails "shows only items whose category belongs to this course",
+which names the whole expected item list rather than checking that one
+foreign item stayed out, and "shows an em-dash for a course with nothing
+graded", where PHY101 with every item in the fixture set now reachable
+computes a real letter instead of the em-dash. `fixtures.test.ts` holds a
+grade item's `categoryId` and its own `courseId` to naming the same course,
+which is what makes scoping by one of them the same partition as scoping by
+the other.
+
+Eight assertions in this suite read as though they catch a mutation they do
+not. Six are closed here; the two that stay open are described further down,
+each with the fixture shape it would need. Three closed without adding a
+synthetic fixture module, because a real learner already in the fixture set
+fits.
 "Offers a tab per enrolled course" lists all six of Donna's tabs in catalog
 order — the same order `courses` itself is authored in, and the same order
 `enrollments` was authored in for her — so a version of `getGradebook` that
@@ -1264,10 +1307,9 @@ merely-first-enrolled one" pins the answer at `'crs_mat201'`; the same
 against an expected `'crs_mat201'`, while the original `usr_donna` and
 `usr_nobody` cases stay unaffected.
 
-A fifth gap, and a sixth in the shape of four untouched fields, are left
-open rather than closed here, because closing either would need a course or
-a chain shape nothing in the fixture set — real or synthetic-but-proportionate
-— currently has occasion to produce. "Carries one chain node per unit, in
+Two gaps are left open rather than closed here, because closing either would
+need a course or a chain shape nothing in the fixture set — real or
+synthetic-but-proportionate — currently has occasion to produce. "Carries one chain node per unit, in
 ordinal order" reads PSY101's ordinals and finds `[1, 2, 3, 4, 5, 6, 7, 8]` —
 the same order `src/fixtures/content.ts` already authors PSY101's units in —
 so a version of `getGradebook` that reads units straight from
@@ -1304,38 +1346,52 @@ a course mid-term, syllabus published, nothing marked yet. No course in
 test assert the em-dash appears from `computeCourseGrade`'s own null return
 specifically, not from an empty `categories` array standing in for it — the
 two conditions this paragraph shows can otherwise coincide on every course
-this fixture set currently has. Four of `GradebookView`'s eight fields —
-`courseName`, `learnerProgram`, `progressPercent`, and `statusLabel` —
-carried no assertion at all before "carries the learner and course-level
-facts alongside the tabs" was added, reading `src/server/derive/parity.test.ts`'s
-own pinned 70% for Donna's PSY101 progress rather than a freshly guessed
-number. Each field is independently load-bearing there: corrupting
-`courseName` or `learnerProgram` alone would fail only that one test —
-neither is read by the boundary cases added just below. Corrupting
-`progressPercent` or `statusLabel` would fail three tests instead, because
-both boundary cases assert those two fields directly: the field-corruption
-test fails as before, and so do "labels a course Complete only once every
-required lesson is done" and "still reads In-progress one required lesson
-short of Complete."
+this fixture set currently has. Four of `GradebookView`'s nine fields — `courseName`, `learnerProgram`,
+`progressPercent`, and `statusLabel` — are reached by "carries the learner
+and course-level facts alongside the tabs", which reads
+`src/server/derive/parity.test.ts`'s own pinned 70% for Donna's PSY101
+progress rather than a freshly guessed number. Each is independently
+load-bearing: corrupting `courseName` or `learnerProgram` alone fails only
+that one test, since neither is read by the status cases below. Corrupting
+`progressPercent` fails five, because all four of those cases assert the
+percentage alongside the label. Hardcoding `statusLabel` to `'In-progress'`
+fails only "labels a course Complete only once every required lesson is
+done" — the one case where the correct answer is the other word, which is
+what makes the other three cases a check on the label's reasoning rather
+than on its value.
 
 Having an assertion on `statusLabel` is not the same as pinning the
-boundary it turns on. `statusLabel` reads `progressPercent >= 100 ?
-'Complete' : 'In-progress'`, and the one case above sits at 70% — every
-value from 71 up through 100 keeps that one case's `'In-progress'` answer
-correct, so changing the threshold to anything in that range would leave
-the suite unaffected. No real fixture course reaches 100% for any learner,
-so this needed a course built for the purpose: `crs_completeprobe`, a
-hundred required lessons generated rather than hand-listed, mocked in
-alongside two learners who exist only for this file — one who has finished
-every lesson, one who is one short. "Labels a course Complete only once
-every required lesson is done" reads the first at exactly 100%; "still
-reads In-progress one required lesson short of Complete" reads the second
-at 99%. Both directions are independently load-bearing: raising the
-comparison's threshold to `>= 71` would fail only the 99% case; raising it
-to `>= 101` would fail only the 100% case. Between them, the two close the
-entire range a threshold could silently move through — 71 pins the low end
-the 70% case already reached, 99 pins everything up to but not including
-the true boundary, and 100 pins the boundary itself.
+question it answers. "Complete" means every unit in the course is `done`,
+read from the unit states `deriveUnitStates` already resolves from the
+lesson rows — not from `progressPercent`, which is rounded for display.
+Reading the rounded number instead is a real wrong answer, not a stylistic
+difference: at 199 of 200 required lessons `deriveCourseProgress` returns
+`Math.round(99.5)`, which is 100, and a course with a lesson still to go
+would announce itself finished.
+
+No real fixture course reaches 100% for any learner, and none produces a
+ratio whose rounding disagrees with itself, so the cases here are built for
+the purpose. `crs_completeprobe` carries a hundred required lessons,
+generated rather than hand-listed, with two learners who exist only for this
+file — one who has finished every lesson, one who is one short. "Labels a
+course Complete only once every required lesson is done" reads the first;
+"still reads In-progress one required lesson short of Complete" reads the
+second, at 99%. `crs_roundprobe` carries two hundred, with a learner who has
+finished 199: "reads In-progress at 199 of 200, where the displayed
+percentage says 100" asserts the ring and the label disagreeing, which is
+the only ratio in either course where they can. `crs_emptyprobe` carries one
+unit holding one optional lesson: "does not call a course with no required
+work Complete" pins the vacuous case, since `deriveUnitStates` calls a unit
+with no required lessons `done` — it must, or an empty unit would deadlock
+every unit released behind it — leaving a whole course `done` for a learner
+who has opened none of it.
+
+The two halves of the condition are independently load-bearing, each against
+the mutation it exists to catch. Reading `progressPercent >= 100` instead of
+the unit states fails only the 199-of-200 case. Dropping the
+`courseLessons.some((l) => l.required)` guard, leaving the unit-state check,
+fails only the empty-course case. Hardcoding the label to `'In-progress'`
+fails only the finished course, as the field-corruption note above records.
 
 A second learner sharing a grade item with the first is exactly the shape a
 green suite does not catch on its own. `src/server/derive/grade-weeks.test.ts`'s own `psyWeeks()`
@@ -1375,27 +1431,30 @@ than trust a green run to mean nothing moved underneath it.
 scoping one already-imported array to one course or one learner, matching
 the shape `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` established
 one file over — this query adds no new scoping technique, only new places to
-apply the existing one. That two of those filters overlap in
-what they each independently prevent is a property of `groupItemsIntoWeeks`
-and `computeCourseGrade`'s own category-keyed matching, not a reason either
-filter here is optional: a category and an item that happen to share a
-foreign course today would not necessarily still do so if `GradeCategory`
-and `GradeItem` ids ever stopped being namespaced per course, and dropping
-either filter would remove one line's worth of code for a saving that never
-shows up in a profiler. Each claim above names the exact test that would
+apply the existing one. Each of those filters is the only thing standing
+between one wrong answer and the screen, which is what makes each of them
+testable: a filter whose removal some other filter silently covers for is a
+line that cannot be shown to matter, and this query has none. Scoping the
+categories is what course-scopes the items, because `groupItemsIntoWeeks`
+and `computeCourseGrade` both match an item through its category — and
+`fixtures.test.ts` holds an item's `categoryId` and its `courseId` to naming
+the same course, so the two ways of asking are one partition rather than two
+that happen to agree. Each claim above names the exact test that would
 fail and the exact wrong value it would produce, rather than a general
 description of the risk — which is what separates the assertions worth
-strengthening from the ones left as documented, open questions. Six gaps
-closed on a fact this fixture
-set already had (Carl's own tabs, Anisha's real non-enrollment, PSY101's
-pinned progress and chain states, a two-course learner with marks on the
-second course only) or on one built for the purpose (`crs_completeprobe`
-and its two learners, generated rather than hand-listed, exist only to give
-the `statusLabel` boundary a value to sit exactly on and a value to sit one
-short of). Two stayed open: proving `getGradebook` relies on
+strengthening from the ones left as documented, open questions. Six of the
+eight close on a fact this fixture set already had (Carl's own tabs,
+Anisha's real non-enrollment, PSY101's pinned progress and chain states, a
+two-course learner with marks on the second course only) or on one built for
+the purpose (`crs_completeprobe`, `crs_roundprobe` and `crs_emptyprobe` with
+their learners, generated rather than hand-listed, exist only to give the
+status label a finished course, a course one lesson short, a ratio whose
+rounding disagrees with the rows, and a course with nothing to finish).
+Two stay open: proving `getGradebook` relies on
 `unitStatesFor`'s sort rather than agreeing with it by chance, and telling
 "nothing graded" apart from "nothing to grade," would each need a course
-shaped a way none of PSY101, SOC101, MAT201, or `crs_completeprobe` is,
+shaped a way none of PSY101, SOC101, MAT201, or this file's own probe
+courses is,
 built either as a second synthetic course spanning two mocked fixture
 modules at once or as a change to the real catalog with a blast radius past
 this one file — neither corner of `getGradebook`'s own logic is where
@@ -1465,7 +1524,7 @@ A ninth test, "stays opaque on its own card surface even when unread," catches t
 
 `notifications-empty.test.tsx`'s two assertions hold independently: swapping the heading copy would fail only "says the learner is caught up," and adding a `<button>` back would fail only "offers no control."
 
-**Deviation from the source design — a visually-hidden "Unread" span:** the design carries unread state only as the wash, ring, and bold text described above. `NotificationRow` adds a `sr-only` "Unread." span as the first thing inside an unread row's link — content the design does not have — because none of its three paint-only signals reaches a screen reader and two of the three fail WCAG 1.4.11 outright. This is an addition made for a stated accessibility reason, not a gap left by an unfinished read of the design.
+**Deviation from the source design — a visually-hidden "Unread" span:** the design carries unread state only as the wash, ring, and bold text described above. `NotificationRow` adds a `sr-only` "Unread." span, first inside the row's text column and so first in the link's accessible name — the kind circle sits ahead of it in the DOM but is `aria-hidden` and contributes nothing to that name. It is content the design does not have, because none of its three paint-only signals reaches a screen reader and two of the three fail WCAG 1.4.11 outright. This is an addition made for a stated accessibility reason, not a gap left by an unfinished read of the design.
 
 **Deviation from the source design — the unread ring's alpha:** the design's own value is 40%. `NotificationRow` paints 75% instead, derived rather than chosen (see above) because 40% fails WCAG 1.4.11's 3:1 non-text floor in both themes and the ring is this state's only colour-bearing indicator.
 
@@ -1485,7 +1544,7 @@ A ninth test, "stays opaque on its own card surface even when unread," catches t
 
 **What a reader must understand:** `react-day-picker` 10.0.1's own DOM does not expose a caller's custom `modifiers` at all: its source — `helpers/createGetModifiers.js` and `helpers/getClassNamesForModifiers.js` — shows a custom modifier only ever turns into an entry in a day cell's `className` list, never a `data-*` attribute, regardless of what a prior major version's behaviour might suggest. The library's own `Day` component (`components/Day.js`) destructures `modifiers` off its props specifically so it never reaches the DOM: `const { day, modifiers, ...tdProps } = props; return React.createElement("td", { ...tdProps })`. `DayPicker.js` writes eight fixed attributes onto each cell itself — `data-day` and `data-month` identify the cell, then six flag-keyed ones, `data-selected`, `data-disabled`, `data-hidden`, `data-outside`, `data-focused`, `data-today` — and nothing keyed off a caller's own modifier name.
 
-`Calendar` closes that gap with its own `CalendarDay`, passed to `DayPicker` as `components={{ Day: CalendarDay }}`. It takes the `modifiers` object DayPicker already computed for a given cell and, for every entry that's `true` and isn't one of DayPicker's own nine internal flags (`disabled`, `hidden`, `outside`, `focused`, `today`, `selected`, `range_start`, `range_middle`, `range_end`), writes a `data-<kebab-case-name>` attribute onto the cell — `hasEvent: true` becomes `data-has-event="true"`, the same shape `data-slot` already establishes across this directory, so a caller can dot a day with `[data-has-event="true"]` in CSS rather than reaching into `react-day-picker`'s own class-name API. Six of the nine excluded keys (everything but the three `range_*` ones) coincide exactly with attributes DayPicker already writes onto the same cell through its own dedicated props — excluding them avoids a pointless duplicate assignment, not a value conflict, since both sides always compute the same boolean. The three `range_*` keys are not natively exposed as attributes at all; excluding them is a deliberate choice to keep this generic dot-a-day mechanism from also becoming the public surface for `react-day-picker`'s own selection vocabulary, which nothing in this component's required scope exercises or tests.
+`Calendar` closes that gap with its own `CalendarDay`, passed to `DayPicker` as `components={{ Day: CalendarDay, ...components }}` — the caller's own `components` spread after it, so a caller can still replace any part DayPicker exposes, `Day` included. It takes the `modifiers` object DayPicker already computed for a given cell and, for every entry that's `true` and isn't one of DayPicker's own nine internal flags (`disabled`, `hidden`, `outside`, `focused`, `today`, `selected`, `range_start`, `range_middle`, `range_end`), writes a `data-<kebab-case-name>` attribute onto the cell — `hasEvent: true` becomes `data-has-event="true"`, the same shape `data-slot` already establishes across this directory, so a caller can dot a day with `[data-has-event="true"]` in CSS rather than reaching into `react-day-picker`'s own class-name API. Six of the nine excluded keys (everything but the three `range_*` ones) coincide exactly with attributes DayPicker already writes onto the same cell through its own dedicated props — excluding them avoids a pointless duplicate assignment, not a value conflict, since both sides always compute the same boolean. The three `range_*` keys are not natively exposed as attributes at all; excluding them is a deliberate choice to keep this generic dot-a-day mechanism from also becoming the public surface for `react-day-picker`'s own selection vocabulary, which nothing in this component's required scope exercises or tests.
 
 `classNames` maps four keys to Olive tokens, merged so a caller's own `classNames` prop still overrides any one of them: the weekday header (`UI.Weekday`) gets `text-muted-foreground-subtle text-[10px] font-bold`; a plain day cell (`UI.Day`) gets `text-xs rounded-xs`; an outside-month day (`DayFlag.outside`) adds `text-muted-foreground-subtle`; today (`DayFlag.today`) adds `bg-pill-blue text-pill-blue-foreground` — never `--accent-blue`, which measures 3.88:1 against `--background`/`--card` and fails AA behind text, the same reason the lecture pill and the planner's hour gutter both reach past it already. `showOutsideDays` defaults to `true` and `weekStartsOn` defaults to `1` (Monday), both still overridable by a caller — and both are genuine departures from `DayPicker`'s own defaults, not restatements of them: with `showOutsideDays` left unset, `!showOutsideDays` reads `true` for `undefined`, so an outside day is hidden — rendered as an empty cell with no day number — unless something sets it explicitly, which is exactly what this wrapper does by default.
 
@@ -1692,8 +1751,8 @@ Every assertion in `planner-filters.test.tsx`, `mini-calendar.test.tsx`, the pag
 | `PlannerFilters`: every chip's href `kind` reads `activeKind` instead of its own `filter.kind`            | Fails "keeps the day and the view when the filter changes" (activeKind `'all'` leaks into the Labs chip's own href) and the four-chip href test                                                                                                                                               |
 | `PlannerFilters`: `aria-current` value changed from `'true'` to `'page'`                                  | Fails "marks the active filter for assistive technology, not only in colour" plus all four `it.each` cases, which all read the literal `'true'` string                                                                                                                                        |
 | `PlannerFilters`: active chip's fill swapped `bg-primary` → `bg-olive`                                    | No assertion otherwise reads the chip's own class list; "paints the active chip with the audited `--primary` fill" closes the gap and fails only against this mutation                                                                                                                        |
-| `MiniCalendar`: `month` hardcoded to January 2026                                                         | Fails four of the five assertions                                                                                                                                                                                                                                                             |
-| `MiniCalendar`: `hasEvent` hardcoded to `[]`                                                              | Fails three of the five assertions                                                                                                                                                                                                                                                            |
+| `MiniCalendar`: `month` hardcoded to January 2026                                                         | Fails five of the six assertions                                                                                                                                                                                                                                                              |
+| `MiniCalendar`: `hasEvent` hardcoded to `[]`                                                              | Fails three of the six assertions                                                                                                                                                                                                                                                             |
 | `MiniCalendar`: `labelWithEvent` always appends the event text                                            | Fails only "says nothing extra about a day with no event"                                                                                                                                                                                                                                     |
 | `MiniCalendar`: `labelWithEvent` never appends it                                                         | Fails only "gives an event day text..."                                                                                                                                                                                                                                                       |
 | `MiniCalendar`: `after:bg-olive` dropped from the dot's class string                                      | Fails only "paints the dot itself..."                                                                                                                                                                                                                                                         |
@@ -1702,8 +1761,8 @@ Every assertion in `planner-filters.test.tsx`, `mini-calendar.test.tsx`, the pag
 | `MiniCalendar`: `modifiers={{ hasEvent }}` changed to `modifiers={{ hasEvent: true }}` (every day dotted) | Both negative assertions in "…and no other day"/"paints the dot itself" catch day 15 wrongly gaining the marker; "says nothing extra about a day with no event" fails the same way                                                                                                            |
 | `page.tsx`: toggle links' href hardcoded (fixed date, `kind: 'all'`)                                      | Fails only "carries the viewed date and the active filter on the toggle links"                                                                                                                                                                                                                |
 | `page.tsx`: toggle `isActive` computed as `toggle.view === 'day'`                                         | The default-view test alone cannot tell "reads `view.view`" from "always marks Day active, since that's the default"; "moves the toggle's own aria-current when the view actually switches" (`?view=week`) closes the gap and fails only against this mutation                                |
-| `page.tsx`: day/week grid branch condition inverted (`view.view === 'week' ? Day : Week`)                 | Fails three of the seven assertions                                                                                                                                                                                                                                                           |
-| `page.tsx`: `activeKind` hardcoded to `'all'`                                                             | Fails three of the seven assertions                                                                                                                                                                                                                                                           |
+| `page.tsx`: day/week grid branch condition inverted (`view.view === 'week' ? Day : Week`)                 | Fails four of the eight assertions                                                                                                                                                                                                                                                            |
+| `page.tsx`: `activeKind` hardcoded to `'all'`                                                             | Fails three of the eight assertions                                                                                                                                                                                                                                                           |
 | `page.tsx`: `MiniCalendar`'s `eventDates` hardcoded to `[]`                                               | No test otherwise checks the mini calendar's own dots at the page level, only `MiniCalendar`'s own unit tests, which can't see a page wiring the wrong prop; "dots the mini calendar with getPlanner's own eventDates, not an empty prop" closes the gap and fails only against this mutation |
 | `planner.ts`: `normalizePlannerKind` weakened to `kind ?? 'all'` (drops the `FILTERABLE` check)           | Fails the new "falls back to all for an unrecognised kind" case and `getPlanner`'s own pre-existing "falls back to every kind when the filter is not one it knows"                                                                                                                            |
 

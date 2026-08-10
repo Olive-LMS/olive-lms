@@ -376,11 +376,13 @@ else in this repository.** That is the gap worth understanding before you
 trust a green build:
 
 - **Axe's `color-contrast` rule evaluates text only.** Every accessibility
-  scan in `e2e/` runs `@axe-core/playwright` — the design-system page, the
-  three persona shells at two widths in both themes (twelve scans), and the
-  four learner screens at two widths in both themes (sixteen more). Not one
-  of them checks a focus indicator, a control boundary, or a state
-  indicator. WCAG 1.4.11 passes straight through a browser scan whatever
+  scan in `e2e/` runs `@axe-core/playwright` — the design-system page in
+  both themes, the three persona shells at two widths in both themes (twelve
+  scans), the four learner screens at two widths in both themes (sixteen
+  more), and the planner, gradebook and notifications screens at 1280px in
+  both themes (twelve more: three planner views, two gradebook states, and
+  the notifications list). Not one of them checks a focus indicator, a
+  control boundary, or a state indicator. WCAG 1.4.11 passes straight through a browser scan whatever
   colour those are. That gap is the entire reason the unit-level suite
   exists.
 - **It measures the pairs someone listed.** A new token, or an existing
@@ -521,7 +523,15 @@ attributes — only into a day cell's class list — so `Calendar` supplies its
 own `Day` component, `CalendarDay`, that turns every non-internal, truthy
 modifier into a `data-<kebab-case-name>` attribute (`hasEvent: true` becomes
 `data-has-event="true"`), a selector-friendly shape in the same spirit as
-`data-slot` elsewhere in this directory. `showOutsideDays`
+`data-slot` elsewhere in this directory. That names the day; it does not
+paint it. `MiniCalendar` dots its event days through `modifiersClassNames`,
+`react-day-picker`'s own API for that, and the attribute is what lets a test
+say which day carries an event — a stylesheet could select on it too, though
+none does. `timeZone` defaults to `utc`, because every date this app hands a
+calendar is an instant at UTC midnight and the library's own default
+`DateLib` would resolve its calendar fields in the reader's local zone,
+rendering the previous day — and, at the turn of a month, the previous
+month — for anyone west of Greenwich. `showOutsideDays`
 defaults to `true` and `weekStartsOn` to `1` (Monday), both overridable,
 because `react-day-picker`'s own unset defaults are the opposite of what
 this app's calendars need.
