@@ -59,7 +59,11 @@ export default async function GradesPage({
               {tab.code}
             </span>
           ) : (
-            <Link key={tab.courseId} href={tab.href} className={`${TAB_CLASS} text-muted-foreground-subtle`}>
+            <Link
+              key={tab.courseId}
+              href={tab.href}
+              className={`${TAB_CLASS} text-muted-foreground-subtle`}
+            >
               {tab.code}
             </Link>
           ),
@@ -77,7 +81,9 @@ export default async function GradesPage({
           <div className="text-[17px] font-bold tracking-[-0.2px] text-foreground">
             {view.learnerName}
           </div>
-          <div className="mt-1 mb-[18px] text-[13px] text-muted-foreground">{view.learnerProgram}</div>
+          <div className="mt-1 mb-[18px] text-[13px] text-muted-foreground">
+            {view.learnerProgram}
+          </div>
           <ProgressChain nodes={view.chain} progressPercent={view.progressPercent} />
         </div>
         <div className="flex items-center justify-end gap-3">

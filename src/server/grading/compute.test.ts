@@ -3,22 +3,42 @@ import type { Grade, GradeCategory, GradeItem, GradingScheme } from '@/fixtures/
 import { computeCourseGrade, letterFor } from './compute'
 
 const scheme: GradingScheme = {
-  id: 's', orgId: 'o', name: 'Standard',
+  id: 's',
+  orgId: 'o',
+  name: 'Standard',
   bands: [
-    { letter: 'A', min: 93, isPassing: true }, { letter: 'A−', min: 90, isPassing: true },
-    { letter: 'B+', min: 87, isPassing: true }, { letter: 'B', min: 83, isPassing: true },
-    { letter: 'B−', min: 80, isPassing: true }, { letter: 'C+', min: 77, isPassing: true },
-    { letter: 'C', min: 73, isPassing: true }, { letter: 'C−', min: 70, isPassing: true },
-    { letter: 'D+', min: 67, isPassing: true }, { letter: 'D', min: 63, isPassing: true },
-    { letter: 'D−', min: 60, isPassing: true }, { letter: 'F', min: 0, isPassing: false },
+    { letter: 'A', min: 93, isPassing: true },
+    { letter: 'A−', min: 90, isPassing: true },
+    { letter: 'B+', min: 87, isPassing: true },
+    { letter: 'B', min: 83, isPassing: true },
+    { letter: 'B−', min: 80, isPassing: true },
+    { letter: 'C+', min: 77, isPassing: true },
+    { letter: 'C', min: 73, isPassing: true },
+    { letter: 'C−', min: 70, isPassing: true },
+    { letter: 'D+', min: 67, isPassing: true },
+    { letter: 'D', min: 63, isPassing: true },
+    { letter: 'D−', min: 60, isPassing: true },
+    { letter: 'F', min: 0, isPassing: false },
   ],
 }
 
 const cat = (id: string, weight: number): GradeCategory => ({ id, courseId: 'c', name: id, weight })
-const item = (id: string, categoryId: string, pointsPossible: number): GradeItem =>
-  ({ id, courseId: 'c', categoryId, name: id, pointsPossible, dueAt: '2026-05-01T00:00:00.000Z' })
-const grade = (gradeItemId: string, points: number): Grade =>
-  ({ id: `g_${gradeItemId}`, userId: 'u', gradeItemId, points, feedback: '', gradedAt: '2026-05-02T00:00:00.000Z' })
+const item = (id: string, categoryId: string, pointsPossible: number): GradeItem => ({
+  id,
+  courseId: 'c',
+  categoryId,
+  name: id,
+  pointsPossible,
+  dueAt: '2026-05-01T00:00:00.000Z',
+})
+const grade = (gradeItemId: string, points: number): Grade => ({
+  id: `g_${gradeItemId}`,
+  userId: 'u',
+  gradeItemId,
+  points,
+  feedback: '',
+  gradedAt: '2026-05-02T00:00:00.000Z',
+})
 
 describe('computeCourseGrade', () => {
   it('returns null when nothing is graded', () => {
@@ -52,7 +72,13 @@ describe('computeCourseGrade', () => {
   it('excludes an ungraded category and rescales the rest', () => {
     const result = computeCourseGrade(
       [cat('as', 40), cat('qz', 20), cat('pt', 10), cat('fin', 30)],
-      [item('i1', 'as', 40), item('i2', 'as', 60), item('i3', 'qz', 20), item('i4', 'pt', 100), item('i5', 'fin', 100)],
+      [
+        item('i1', 'as', 40),
+        item('i2', 'as', 60),
+        item('i3', 'qz', 20),
+        item('i4', 'pt', 100),
+        item('i5', 'fin', 100),
+      ],
       [grade('i1', 38), grade('i2', 50), grade('i3', 18), grade('i4', 87)],
       scheme,
     )
@@ -63,7 +89,13 @@ describe('computeCourseGrade', () => {
   it('does not treat an ungraded category as a zero', () => {
     const result = computeCourseGrade(
       [cat('as', 40), cat('qz', 20), cat('pt', 10), cat('fin', 30)],
-      [item('i1', 'as', 40), item('i2', 'as', 60), item('i3', 'qz', 20), item('i4', 'pt', 100), item('i5', 'fin', 100)],
+      [
+        item('i1', 'as', 40),
+        item('i2', 'as', 60),
+        item('i3', 'qz', 20),
+        item('i4', 'pt', 100),
+        item('i5', 'fin', 100),
+      ],
       [grade('i1', 38), grade('i2', 50), grade('i3', 18), grade('i4', 87)],
       scheme,
     )
@@ -86,8 +118,17 @@ describe('computeCourseGrade', () => {
 
 describe('letterFor', () => {
   it.each([
-    [100, 'A'], [93, 'A'], [92.99, 'A−'], [90, 'A−'], [89.99, 'B+'],
-    [87, 'B+'], [83, 'B'], [80, 'B−'], [60, 'D−'], [59.99, 'F'], [0, 'F'],
+    [100, 'A'],
+    [93, 'A'],
+    [92.99, 'A−'],
+    [90, 'A−'],
+    [89.99, 'B+'],
+    [87, 'B+'],
+    [83, 'B'],
+    [80, 'B−'],
+    [60, 'D−'],
+    [59.99, 'F'],
+    [0, 'F'],
   ])('maps %s to %s', (percent, letter) => {
     expect(letterFor(percent, scheme)).toBe(letter)
   })

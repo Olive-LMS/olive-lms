@@ -14,32 +14,41 @@ const mine = lessonProgress.filter((p) => p.userId === CURRENT_USER_ID)
 
 const forCourse = (code: string) => {
   const course = courses.find((c) => c.code === code)!
-  const courseUnits = units.filter((u) => u.courseId === course.id).sort((a, b) => a.ordinal - b.ordinal)
+  const courseUnits = units
+    .filter((u) => u.courseId === course.id)
+    .sort((a, b) => a.ordinal - b.ordinal)
   const unitIds = new Set(courseUnits.map((u) => u.id))
   const courseLessons = lessons.filter((l) => unitIds.has(l.unitId))
   return { course, courseUnits, courseLessons }
 }
 
 describe('the fixtures reproduce the design', () => {
-  it.each([['PSY101', 70], ['SOC101', 45], ['MAT201', 28], ['PHY101', 12], ['PHI102', 0], ['POL101', 0]])(
-    '%s reads %i%% complete', (code, expected) => {
-      const { courseLessons } = forCourse(code)
-      expect(deriveCourseProgress(courseLessons, mine)).toBe(expected)
-    },
-  )
+  it.each([
+    ['PSY101', 70],
+    ['SOC101', 45],
+    ['MAT201', 28],
+    ['PHY101', 12],
+    ['PHI102', 0],
+    ['POL101', 0],
+  ])('%s reads %i%% complete', (code, expected) => {
+    const { courseLessons } = forCourse(code)
+    expect(deriveCourseProgress(courseLessons, mine)).toBe(expected)
+  })
 
-  it.each([['PSY101', 'B+'], ['SOC101', 'A−'], ['MAT201', 'B']])(
-    '%s reads %s', (code, letter) => {
-      const { course } = forCourse(code)
-      const result = computeCourseGrade(
-        gradeCategories.filter((c) => c.courseId === course.id),
-        gradeItems.filter((i) => i.courseId === course.id),
-        grades.filter((g) => g.userId === CURRENT_USER_ID),
-        scheme,
-      )
-      expect(result?.letter).toBe(letter)
-    },
-  )
+  it.each([
+    ['PSY101', 'B+'],
+    ['SOC101', 'A−'],
+    ['MAT201', 'B'],
+  ])('%s reads %s', (code, letter) => {
+    const { course } = forCourse(code)
+    const result = computeCourseGrade(
+      gradeCategories.filter((c) => c.courseId === course.id),
+      gradeItems.filter((i) => i.courseId === course.id),
+      grades.filter((g) => g.userId === CURRENT_USER_ID),
+      scheme,
+    )
+    expect(result?.letter).toBe(letter)
+  })
 
   it.each(['PHY101', 'PHI102', 'POL101'])('%s has no grade at all', (code) => {
     const { course } = forCourse(code)

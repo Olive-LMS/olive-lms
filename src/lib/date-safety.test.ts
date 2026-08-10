@@ -111,17 +111,15 @@ describe('the local-accessor scanner', () => {
  * codebase currently lives — `weekNumberOf` and `groupItemsIntoWeeks` in
  * `grade-weeks.ts`, `formatRelative`/`formatEventTime`/`formatWeekLabel` in
  * `format.ts`, and the current-week arithmetic in
- * `server/queries/dashboard.ts` — confirmed by grepping both trees for
- * `new Date(` immediately before writing this scan. (Two more files that
- * grep turned up, `server/derive/unit-state.ts` and
- * `server/queries/course-detail.ts`, only ever compare raw millisecond
- * instants through `Date.parse` and never extract a calendar field from
- * either side, so they have no local-vs-UTC question to get wrong — this
- * guard still scans them, and correctly finds nothing.) Scanning both trees
- * whole, rather than naming only today's known offenders' files, is what
- * makes this guard catch a module that does not exist yet: a new file
- * dropped into either tree is scanned the moment it lands, with no second
- * step to remember.
+ * `server/queries/dashboard.ts`. (Two more files under these roots,
+ * `server/derive/unit-state.ts` and `server/queries/course-detail.ts`, only
+ * ever compare raw millisecond instants through `Date.parse` and never
+ * extract a calendar field from either side, so they have no local-vs-UTC
+ * question to get wrong — this guard still scans them, and correctly finds
+ * nothing.) Scanning both trees whole, rather than naming only today's known
+ * offenders' files, is what makes this guard catch a module that does not
+ * exist yet: a new file dropped into either tree is scanned the moment it
+ * lands, with no second step to remember.
  */
 const SCAN_ROOTS = ['src/server', 'src/lib']
 

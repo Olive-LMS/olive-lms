@@ -1,12 +1,27 @@
 import { Icon } from '@/components/olive/icon'
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import type { GradeItemView, GradeWeekView } from '@/server/derive/grade-weeks'
 
 const EM_DASH = '—'
 
-const COLUMNS = ['Grade item', 'Grade', 'Range', 'Percentage', 'Status', 'Weightage', 'Feedback'] as const
+const COLUMNS = [
+  'Grade item',
+  'Grade',
+  'Range',
+  'Percentage',
+  'Status',
+  'Weightage',
+  'Feedback',
+] as const
 
 /**
  * Cell padding shared by every header and data cell: the design's `10px 8px`
@@ -65,7 +80,9 @@ function WeekVerdict({ isPassing }: { isPassing: boolean | null }) {
         aria-hidden="true"
         className={cn(
           'grid size-[22px] shrink-0 place-items-center rounded-full',
-          isPassing ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground',
+          isPassing
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-destructive text-destructive-foreground',
         )}
       >
         <Icon name={isPassing ? 'check' : 'x'} size={12} strokeWidth={3} />
@@ -107,7 +124,9 @@ function ItemVerdict({ isPassing }: { isPassing: boolean | null }) {
       aria-label={isPassing ? 'Passed' : 'Not passed'}
       className={cn(
         'grid size-[18px] place-items-center rounded-full',
-        isPassing ? 'bg-primary text-primary-foreground' : 'bg-destructive text-destructive-foreground',
+        isPassing
+          ? 'bg-primary text-primary-foreground'
+          : 'bg-destructive text-destructive-foreground',
       )}
     >
       <Icon name={isPassing ? 'check' : 'x'} size={10} strokeWidth={3.5} />
@@ -119,7 +138,9 @@ function GradeItemRow({ item }: { item: GradeItemView }) {
   return (
     <TableRow>
       <TableCell className={TD_CLASS}>{item.name}</TableCell>
-      <TableCell className={TD_CLASS}>{item.points === null ? 'Not yet graded' : item.points}</TableCell>
+      <TableCell className={TD_CLASS}>
+        {item.points === null ? 'Not yet graded' : item.points}
+      </TableCell>
       <TableCell className={TD_CLASS}>{item.rangeLabel}</TableCell>
       <TableCell className={TD_CLASS}>
         {item.percent === null ? EM_DASH : `${Math.round(item.percent)}%`}
@@ -139,13 +160,13 @@ function GradeItemRow({ item }: { item: GradeItemView }) {
  *
  * Renders a single `AccordionItem` meant to sit inside a caller-provided,
  * shared `Accordion type="multiple"` root — it does not stand up a root of
- * its own. A private `Accordion` per week was tried first and rendered
- * correctly, but broke keyboard navigation: Radix's roving tabindex, the
+ * its own. A private `Accordion` per week would render correctly but breaks
+ * keyboard navigation: Radix's roving tabindex, the
  * ARIA APG accordion pattern's `ArrowUp`/`ArrowDown`/`Home`/`End` behaviour
  * across a set of headers, only works within one shared root. Five private
- * roots left every week's trigger reachable only by `Tab`, with the arrow
- * keys and `Home`/`End` all inert — verified in a real browser, not only in
- * the unit suite, which cannot exercise Radix's keyboard wiring at all.
+ * roots would leave every week's trigger reachable only by `Tab`, with the arrow
+ * keys and `Home`/`End` all inert — a real-browser-only failure mode, since
+ * the unit suite cannot exercise Radix's keyboard wiring at all.
  * `gradeWeekAccordionValue` is exported so `GradesPage` can build that
  * shared root's `defaultValue`, and so this component's own test can stand
  * up the same minimal root around it — required regardless, since Radix's

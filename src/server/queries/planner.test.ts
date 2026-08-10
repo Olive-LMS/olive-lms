@@ -107,8 +107,8 @@ describe('getPlanner', () => {
     // One event with a lesson (the lessonHref branch) and one without (the
     // courseHref fallback — cal_psy101_6_extra has no lessonId, being a
     // supplementary session rather than a tracked lesson page) — so both
-    // branches of the href decision are proven, not just whichever one a
-    // single sample event happens to exercise.
+    // branches of the href decision are exercised, not just whichever one a
+    // single sample event happens to hit.
     const view = await getPlanner('usr_donna', REFERENCE_NOW, {})
     const lecture = view.dayEvents.find((e) => e.id === 'cal_psy101_6_1')!
     expect(lecture.title).toBe('Foundations of Early Intervention')

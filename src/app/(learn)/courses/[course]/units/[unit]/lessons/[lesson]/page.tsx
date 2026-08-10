@@ -49,7 +49,9 @@ export default async function LessonPage({
       </div>
       <div className="mb-5 flex items-center gap-2">
         <Badge variant="dark">Lesson {view.ordinal}</Badge>
-        <span className="text-[13px] font-semibold text-muted-foreground-subtle">{view.subtitle}</span>
+        <span className="text-[13px] font-semibold text-muted-foreground-subtle">
+          {view.subtitle}
+        </span>
       </div>
 
       <LessonProgressStepper steps={view.steps} remainingSeconds={view.remainingSeconds} />

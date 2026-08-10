@@ -22,9 +22,7 @@ describe('parseEnv', () => {
   })
 
   it('rejects an unknown email provider', () => {
-    expect(() => parseEnv({ ...valid, EMAIL_PROVIDER: 'carrier-pigeon' })).toThrow(
-      /EMAIL_PROVIDER/,
-    )
+    expect(() => parseEnv({ ...valid, EMAIL_PROVIDER: 'carrier-pigeon' })).toThrow(/EMAIL_PROVIDER/)
   })
 
   it('requires the api key that matches the chosen provider', () => {

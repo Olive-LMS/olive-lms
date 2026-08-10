@@ -74,8 +74,8 @@ describe('PlannerEventCard', () => {
     expect(container.innerHTML).not.toMatch(/\bbg-olive\b/)
   })
 
-  // The tests above prove a kind badge exists and carries its label text —
-  // neither proves it carries the *right colour*. Swapping the
+  // The tests above show a kind badge exists and carries its label text —
+  // neither shows it carries the *right colour*. Swapping the
   // kind → variant mapping (lecture and exam, say) would still leave every
   // assertion above green, since none of them reads which `Badge` variant
   // rendered. Each case here is anchored to the one badge that carries that
@@ -101,12 +101,10 @@ describe('PlannerEventCard', () => {
 
   // A narrow lane — the week grid's own day columns, not the day grid's
   // wide one — can squeeze this card well below the width its two badges
-  // and their gap want. Without a way to stop content escaping the card's
-  // own box, the row overflows past the card's right edge and, in a narrow
-  // enough neighbour, bleeds into the day column beside it: confirmed by
-  // rendering the pair in a real browser at week-grid column widths before
-  // this class existed, screenshotted, and watched with `overflow-hidden`
-  // removed — see `docs/notes/planner-grades-notifications.md`.
+  // and their gap want. Without `overflow-hidden`, the row would overflow
+  // past the card's right edge and, in a narrow enough neighbour, bleed
+  // into the day column beside it — see
+  // `docs/notes/planner-grades-notifications.md`.
   it("clips its own content at its own edge, rather than letting it escape into a neighbour's column", () => {
     render(<PlannerEventCard event={event({ column: 1, columnCount: 2 })} />)
     expect(screen.getByRole('link')).toHaveClass('overflow-hidden')
@@ -115,7 +113,7 @@ describe('PlannerEventCard', () => {
   // `toHaveAccessibleName` above can pass from `aria-label` alone, even if
   // the title or course code were never actually painted as visible text —
   // aria-label overrides the browser's default name computation entirely,
-  // so it does not prove anything about the rendered DOM besides the
+  // so it does not show anything about the rendered DOM besides the
   // attribute's own string. This anchors to the visible nodes directly.
   it('shows the title and course code as visible text, not only inside the link name', () => {
     render(<PlannerEventCard event={event()} />)

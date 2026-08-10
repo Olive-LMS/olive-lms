@@ -75,9 +75,9 @@ const KIND_STYLE: Record<NotificationKind, { icon: IconName; circle: string; gly
  * is this state's only colour-bearing one (the wash falls even further
  * short, and is kept only as reinforcement — see `theme.contrast.test.ts`'s
  * own comment on why it stays unaudited). The value actually painted below
- * is the lowest whole-percent alpha that clears 3:1 in both themes, derived
- * by raising the number until `theme.contrast.test.ts`'s own
- * composited-boundary check passed rather than picked and asserted. That
+ * is the lowest whole-percent alpha that clears 3:1 in both themes, rather
+ * than an arbitrary pick — `theme.contrast.test.ts`'s own
+ * composited-boundary check holds it to that floor. That
  * test reads the alpha out of the live `ring-primary/<n>` class below via
  * `paintedAlpha` rather than a second, restated copy of it — deliberately
  * not repeated as a number in this comment, so there is exactly one place

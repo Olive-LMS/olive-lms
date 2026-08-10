@@ -12,7 +12,13 @@ import type { NavItem } from './nav-config'
  * stay server-rendered; the rail, header, compact bottom bar, FAB and Toaster
  * are the client components it composes.
  */
-export function AppShell({ nav, children }: { nav: readonly NavItem[]; children: React.ReactNode }) {
+export function AppShell({
+  nav,
+  children,
+}: {
+  nav: readonly NavItem[]
+  children: React.ReactNode
+}) {
   return (
     <div className="relative grid min-h-screen grid-cols-1 grid-rows-[var(--header-h)_1fr] bg-card md:grid-cols-[var(--sidebar-w)_1fr]">
       <a

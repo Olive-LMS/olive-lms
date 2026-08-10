@@ -32,7 +32,7 @@ describe('PlannerFilters', () => {
     expect(screen.queryByText('Filters')).toBeNull()
   })
 
-  // aria-current alone proves the active chip is marked *some* way, not
+  // aria-current alone shows the active chip is marked *some* way, not
   // which fill it is marked with. The design's own `.filter-chip.active`
   // paints `var(--olive)`, measured elsewhere in this codebase
   // (`theme.css`'s comment on `--primary`) at 2.50:1 against white text —
@@ -54,7 +54,7 @@ describe('PlannerFilters', () => {
   // "All", "Lectures", or "Exams" would pass every test above. This reads
   // all four hrefs, in order, from one render — a positional array
   // comparison, not four separate lookups-by-name that would each only
-  // prove its own chip and stay silent about the rest — and uses a `view`
+  // show its own chip and stay silent about the rest — and uses a `view`
   // other than the default ('week') so a chip that silently fell back to
   // 'day' instead of threading the prop through would also be caught.
   it('carries the current view and date on every chip, not only the one a single lookup happens to check', () => {

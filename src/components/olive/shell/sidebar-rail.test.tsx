@@ -19,7 +19,9 @@ describe('SidebarRail', () => {
 
   it('marks exactly one item as the current page', () => {
     render(<SidebarRail nav={LEARNER_NAV} />)
-    const current = screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    const current = screen
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('aria-current') === 'page')
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveAccessibleName('Dashboard')
   })
@@ -27,7 +29,9 @@ describe('SidebarRail', () => {
   it('follows the route into a nested page', () => {
     mockPathname.mockReturnValue('/courses/psy101/units/3')
     render(<SidebarRail nav={LEARNER_NAV} />)
-    const current = screen.getAllByRole('link').find((a) => a.getAttribute('aria-current') === 'page')
+    const current = screen
+      .getAllByRole('link')
+      .find((a) => a.getAttribute('aria-current') === 'page')
     expect(current).toHaveAccessibleName('Courses')
   })
 

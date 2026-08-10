@@ -14,14 +14,15 @@ describe('PlannerPage', () => {
       screen.getByText('Introduction to Psychology: Carl Jung and Psychoanalytics'),
     ).toBeInTheDocument()
     expect(screen.getByText('Unit 6 Quiz: Reviewing Key Concepts')).toBeInTheDocument()
-    // The mini calendar's own month caption, proving `dateIso` reached it.
+    // The mini calendar's own month caption, which reflects whatever
+    // `dateIso` it receives.
     expect(screen.getByText('May 2026')).toBeInTheDocument()
   })
 
-  // MiniCalendar's own suite proves it dots whatever `eventDates` it's
-  // given; this proves the page actually hands it `view.eventDates` rather
-  // than, say, an empty array — a wiring mistake MiniCalendar's own tests
-  // can't see, since they never touch this page.
+  // MiniCalendar's own suite covers whether it dots whatever `eventDates`
+  // it's given; this test instead covers whether the page actually hands it
+  // `view.eventDates` rather than, say, an empty array — a wiring mistake
+  // MiniCalendar's own tests can't catch, since they never touch this page.
   it('dots the mini calendar with getPlanner’s own eventDates, not an empty prop', async () => {
     await renderPage()
     expect(screen.getByText('21')).toHaveAttribute('data-has-event', 'true')
@@ -72,7 +73,7 @@ describe('PlannerPage', () => {
   })
 
   // The toggle sits outside PlannerFilters — its own href-building code, so
-  // PlannerFilters' own href tests prove nothing about it. Dropping `date`
+  // PlannerFilters' own href tests say nothing about it. Dropping `date`
   // or `kind` here causes the same real bug a chip that drops either one
   // causes: switching view would silently jump back to today, or clear
   // whatever filter was active.

@@ -40,9 +40,10 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
       dayLabel: 'Wed',
       dayOfMonth: 29,
       // Two events on the same day — the day-grid's own analogous fixture
-      // already proves a single day can hold more than one, and this file
-      // needs its own proof: with only ever one event per day anywhere in
-      // this fixture, a component reading `day.events.slice(0, 1)` instead
+      // already covers a single day holding more than one event, and this
+      // file needs its own version of that coverage: with only ever one
+      // event per day anywhere in this fixture, a component reading
+      // `day.events.slice(0, 1)` instead
       // of the full array would still pass every test below.
       events: [
         {
@@ -164,11 +165,11 @@ describe('PlannerWeekGrid', () => {
   // (`src/server/queries/planner.ts`) always walks Monday through Friday in
   // array order, so `dayLabel` specifically
   // can never disagree with position for any real `PlannerWeekDay[]`, and
-  // no realistic fixture can prove this component reads `day.dayLabel`
+  // no realistic fixture can show this component reads `day.dayLabel`
   // rather than an internal `['Mon', 'Tue', …][i]` table. This fixture is
   // deliberately not realistic — nonsense labels no real week would ever
   // carry, `dayOfMonth` values with no arithmetic relationship to their own
-  // index at all — for exactly that reason: it is the only way to prove
+  // index at all — for exactly that reason: it is the only way to show
   // the rendered text traces back to the prop, not to a lookup table or a
   // formula keyed on array position.
   it("renders exactly the label and date it was handed, never a value derived from a column's position", () => {

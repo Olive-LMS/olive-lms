@@ -11,7 +11,7 @@ the Tailwind classes `text-muted-foreground-subtle` and `text-primary-strong`.
 
 **What a reader must understand:** Three ink tiers exist, and all three can
 carry text: `--foreground` (16.85:1 on white), `--muted-foreground` (7.04:1),
-and `--muted-foreground-subtle` (4.86:1). `--primary` is a *fill* token — as
+and `--muted-foreground-subtle` (4.86:1). `--primary` is a _fill_ token — as
 text it measures 4.31:1 on `--muted`, under AA — so primary-coloured text uses
 `--primary-strong` instead.
 
@@ -88,7 +88,7 @@ Neither component carries a `focus-visible:` ring of its own — the audited
 **Why it is this way:** `--input` aliases `--input-border` in `theme.css`, so
 that any upstream shadcn component styled with `border-input` inherits our
 3:1 boundary for free. Upstream shadcn's `Switch`, however, also uses
-`--input` as a *fill* for the unchecked track, not a border — a pattern we
+`--input` as a _fill_ for the unchecked track, not a border — a pattern we
 inherited rather than designed. Because our `--input` is the same mid-grey as
 `--input-border` rather than a pale hairline, the track renders visibly
 grey instead of a faint neutral tone. This is deliberate, not a bug to
@@ -228,7 +228,7 @@ in dark mode — blur is a depth cue that does not depend on luminance
 contrast the way alpha does. In light mode the alpha alone is doing real
 work: `bg-black/50` over `--background` (`#FFFFFF`) composites to roughly
 4:1. `--foreground` was considered and rejected as the scrim colour — it
-would flip the overlay to a *light* wash in dark mode, since `--foreground`
+would flip the overlay to a _light_ wash in dark mode, since `--foreground`
 is near-white there — and no token in `theme.css` represents an
 always-dark overlay.
 
@@ -252,7 +252,7 @@ both a genuine ancestor of `pathname` and the longest one that qualifies.
 Declaration order cannot affect that result for any of these three navs.
 `isUnder` requires `pathname` to equal `prefix` or to start with
 `` `${prefix}/` ``, so a match forces the first `prefix.length` characters of
-`pathname` to equal `prefix` exactly — which means two *distinct* prefixes of
+`pathname` to equal `prefix` exactly — which means two _distinct_ prefixes of
 the same length can never both match the same `pathname`. All three navs do
 contain same-length prefixes (`LEARNER_NAV` alone has three such groups —
 `/search` and `/grades` at length 7; `/courses`, `/planner`, `/profile` and
@@ -261,7 +261,7 @@ contain same-length prefixes (`LEARNER_NAV` alone has three such groups —
 but every pair is distinct text, so by the argument above none of them can
 tie in practice. The comparison is a strict `prefix.length > best.length`, so
 the only pairing declaration order actually decides is two items declaring
-the *identical* prefix string — in that case whichever is declared first
+the _identical_ prefix string — in that case whichever is declared first
 keeps the win over a later, equally specific duplicate. None of the three
 navs here repeats a prefix, but an ad hoc array built the same way is
 unguarded against it. "Ancestor" means `pathname`
@@ -388,27 +388,25 @@ measured indicator with an unmeasured one.
 
 **Deviation from the source design — the search field's border:** The
 source design's search field is a borderless filled pill: no edge, just
-`bg-muted` sitting on the header's `bg-card`. Both search `Input`s (the
-desktop form and the sheet's copy) originally reproduced that with
-`border-transparent`, which overrides `Input`'s own `border-input-border`
-because `cn()` resolves conflicting Tailwind utilities in favour of
-whichever comes last. With no border, the only edge the control has is the
+`bg-muted` sitting on the header's `bg-card`. Reproducing that literally
+with `border-transparent` would override `Input`'s own `border-input-border`,
+since `cn()` resolves conflicting Tailwind utilities in favour of whichever
+comes last. With no border, the only edge the control would have is the
 colour change from `--muted` to `--card` — 1.06:1 in the light theme and
 1.07:1 in the dark theme, far under the 3:1 WCAG 1.4.11 requires for the
 boundary of an interactive control (`theme.contrast.test.ts` cannot catch
 this on its own: it asserts `--input-border` clears 3:1 against every
-surface, but nothing forced `Input`'s two header call sites to actually use
+surface, but nothing forces `Input`'s two header call sites to actually use
 it, and `input.test.tsx` only proves the component's own default carries
-the class). Both `Input`s now keep `bg-muted` but drop the
-`border-transparent` override, so they take `Input`'s default
-`border-input-border` — 3.49:1 on `--card` in the light theme, 3.76:1 in
-the dark theme, both clearing 3:1. This is not the source design's
-borderless pill, and that is deliberate: a search field a keyboard or
-low-vision user cannot locate on the page is not a design detail worth
-reproducing faithfully. The same call was made earlier in this project for
-four of the source design's own colour pairings — white text on raw
-`--olive`, `--olive-mint`, `--accent-blue` and `--accent-red` — which all
-failed AA outright and were darkened into `--primary`, `--secondary`,
+the class). Both `Input`s keep `bg-muted` and drop the `border-transparent`
+override, taking `Input`'s default `border-input-border` instead — 3.49:1
+on `--card` in the light theme, 3.76:1 in the dark theme, both clearing
+3:1. This is not the source design's borderless pill, and that is
+deliberate: a search field a keyboard or low-vision user cannot locate on
+the page is not a design detail worth reproducing faithfully. The same call
+applies to four of the source design's own colour pairings — white text on
+raw `--olive`, `--olive-mint`, `--accent-blue` and `--accent-red` — which
+all fail AA outright and are darkened into `--primary`, `--secondary`,
 `--destructive` and the blue pill token rather than reproduced verbatim
 (see ADR 0002).
 
@@ -498,9 +496,9 @@ above it (`--header-h` is 64px, `--sidebar-w` is 88px, both from
 `theme.css`); the rail's wrapper is `hidden md:contents` so it occupies no
 space and renders nothing below that breakpoint. `MobileNav` is what
 replaces it there: its own `md:hidden` switches at the identical
-breakpoint, confirmed in a real browser (the rail is present at 768px and
-absent at 767px, and the bar is exactly the reverse), so the two are never
-both on screen and never both absent. `Fab` has no such breakpoint: it
+breakpoint — the rail is present at 768px and absent at 767px, and the bar
+is exactly the reverse — so the two are never both on screen and never both
+absent. `Fab` has no such breakpoint: it
 renders at every width, fixed at `bottom-[84px]` so it clears `MobileNav`'s
 64px bar, falling back to `bottom-5` at `md:` once that bar is hidden and
 the offset is no longer needed. The skip link is the first element in the DOM, an anchor
@@ -524,9 +522,8 @@ persona's URLs plain (`/teaching`, not `/teach/teaching`) while still sharing
 one `AppShell` and one `layout.tsx` per group. The FAB's `bottom-[84px]`
 offset is arithmetic, not a guess: it is the 64px bar plus the 20px
 clearance `bottom-5` already gives a desktop FAB, so the button sits clear
-of the touch target `MobileNav` occupies at exactly that strip — confirmed
-in a real browser, where the FAB's bottom edge sits a further 20px above
-the bar's top edge at 375px.
+of the touch target `MobileNav` occupies at exactly that strip: at 375px
+the FAB's bottom edge sits a further 20px above the bar's top edge.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -547,10 +544,10 @@ primitives rather than a new overlay mechanism.
 destinations; on `LEARNER_NAV`'s six items that drops `Settings`, which
 stays reachable from the header's account menu instead. The bar is
 `md:hidden` and the rail's wrapper in `app-shell.tsx` is `hidden
-md:contents` — both switch at Tailwind's default `md` breakpoint (768px),
-confirmed in a real browser: the rail is present at 768px and absent at
-767px, and the bar is exactly the reverse, so the two landmarks are never
-both on screen and never both absent. Their accessible names are
+md:contents` — both switch at Tailwind's default `md` breakpoint (768px):
+the rail is present at 768px and absent at 767px, and the bar is exactly
+the reverse, so the two landmarks are never both on screen and never both
+absent. Their accessible names are
 deliberately distinct — "Primary" for the rail, "Primary, compact" for the
 bar — even though only one is ever visible at a time, because both render
 into the DOM regardless of viewport (there is no real layout engine backing
@@ -564,10 +561,9 @@ colour itself. Neither the tab nor the navy label exists in this bar, so
 only `aria-current` and the icon colour carry the active state here, and the
 colour has to clear real contrast on its own: `text-primary-strong`
 measures 6.56:1 against `--card`. The content canvas's rounded top-left
-corner (`md:rounded-tl-xl` in `app-shell.tsx`) already carried the correct
-breakpoint before this — confirmed unchanged here, and confirmed in a real
-browser to compute `border-top-left-radius: 24px` at 768px and `0px` at
-375px, the literal value the source design's own `.canvas` uses. `Fab`
+corner (`md:rounded-tl-xl` in `app-shell.tsx`) computes to
+`border-top-left-radius: 24px` at 768px and `0px` at 375px, the literal
+value the source design's own `.canvas` uses. `Fab`
 clears the bar with a `bottom-[84px]` offset below `md:`,
 falling back to `bottom-5` at and above it; in a real browser at 375px the
 FAB's bottom edge sits a further 20px above the bar's top edge, matching the
@@ -579,10 +575,9 @@ icon button, `md:hidden`, opens a `Sheet` (`side="top"`) holding a
 second `Input` is a separate element, not the desktop one relocated:
 `SheetContent` portals to `document.body` and Radix unmounts it entirely
 while closed, so there is no way to hand the same DOM node between the two.
-Confirmed in a real browser that only one `searchbox` named "Search Olive"
-is ever both mounted and visible at once — the desktop `Input` is
-`display:none` below `md:`, and the sheet's copy doesn't exist in the DOM
-until the sheet opens.
+Only one `searchbox` named "Search Olive" is ever both mounted and visible
+at once: the desktop `Input` is `display:none` below `md:`, and the
+sheet's copy doesn't exist in the DOM until the sheet opens.
 
 **Why it is this way:** Two navigation landmarks offering the same
 destinations is a genuine screen-reader trap, not a cosmetic one, which is
@@ -604,10 +599,10 @@ job.
 **Audience:** Contributors adding a new primitive to `src/components/ui`, or
 auditing the three persona shells for an accessibility regression.
 
-**Public surface:** `/design-system` now renders a live example of every
-component family in `src/components/ui` — fourteen files, excluding
-`*.test.tsx` — alongside the colour, button, pill, icon and illustration
-sections already there: `Input`, `Switch`, `Avatar`, `DropdownMenu`, `Tabs`,
+**Public surface:** `/design-system` renders a live example of fourteen of
+`src/components/ui`'s component families — `Calendar`, added afterward, is
+not yet among them — alongside the colour, button, pill, icon and
+illustration sections already there: `Input`, `Switch`, `Avatar`, `DropdownMenu`, `Tabs`,
 `Accordion`, `Progress`, `Skeleton`, `Table`, `Sheet`, and the `Toaster`/
 `toast` pair from `sonner`, plus `Button`, `Badge` and `Card`. This is
 family-level, not exhaustive at the export level: secondary exports such as
@@ -625,26 +620,25 @@ reaching `<main>` from the skip link by keyboard alone.
 `src/components/ui/data-slot-convention.test.ts` reads every non-test file
 in `src/components/ui` and asserts each exported component's own
 declaration contains its own kebab-case `data-slot` value — `AvatarFallback`
-must contain `data-slot="avatar-fallback"`, not merely *a* `data-slot`
+must contain `data-slot="avatar-fallback"`, not merely _a_ `data-slot`
 somewhere nearby.
 
 **What a reader must understand:** All twelve scans currently report zero
 violations — the contrast, labelling and focus-handling decisions recorded
-throughout the rest of this file held up unchanged across every width and
-theme combination the matrix adds. Two things surfaced while building it,
-both fixed at the source rather than papered over in the test. First,
-`Button`, `Badge`, `Card`, `CardHeader`, `CardTitle` and `CardContent` had
-carried no `data-slot` since the project's foundational commit — the
-shadcn convention every other primitive in the directory follows — an
-oversight nothing had caught because nothing checked for it; all six now
-carry one. Second, the rail/bottom-bar behavioural test needs `exact: true`
+throughout the rest of this file hold up unchanged across every width and
+theme combination the matrix adds. Two things are fixed at the source
+rather than papered over in the test. First, `Button`, `Badge`, `Card`,
+`CardHeader`, `CardTitle` and `CardContent` each carry a `data-slot` now —
+the shadcn convention every other primitive in the directory follows, which
+nothing enforces on a component that carries none until something actually
+checks for it. Second, the rail/bottom-bar behavioural test needs `exact: true`
 on its `getByRole('navigation', { name: 'Primary' })` calls: Playwright's
 default name match is substring and case-insensitive, and "Primary,
 compact" contains "Primary", so once the rail becomes `display:none` below
 the breakpoint and drops out of the accessibility tree, the un-exact query
 silently resolves to the bottom bar instead of correctly reporting the rail
 as gone — the component was never wrong, only the query. The `data-slot`
-guard reads source rather than rendering: several of these fourteen
+guard reads source rather than rendering: several of these fifteen
 components need a Radix provider, a portal target, or specific props just
 to mount, and a text check is both cheaper and, for a plain string literal
 a build step would otherwise strip of meaning, just as reliable. One
@@ -657,13 +651,13 @@ than carrying none: a selector written against it would compile and then
 never match anything.
 
 **Why it is this way:** A gate that renders every primitive and scans every
-shell is only worth as much as its ability to fail. The `data-slot` guard
-was rewritten once already during this work: a looser first version, which
-only checked whether *any* `data-slot` appeared near a component's
-declaration, kept passing even after the attribute was deleted from
-`Switch`'s root, because the unrelated, unexported `switch-thumb` slot
-nested inside the same declaration satisfied it. Matching the exact
-expected value, closing quote included, closes that hole. The accessibility
+shell is only worth as much as its ability to fail. Checking only whether
+_any_ `data-slot` appears near a component's declaration is not enough: a
+nested, unexported child can carry its own slot value and satisfy that
+check even when the component's own root has none — `Switch`'s `Thumb`, for
+instance, carries `data-slot="switch-thumb"` regardless of what `Switch`'s
+own root carries. Matching the exact expected value, closing quote
+included, rules that out. The accessibility
 matrix is deliberately three shells, not one: `AppHeader`, `SidebarRail`,
 `MobileNav` and `AppShell` are shared across all three route groups, but
 each persona's `nav-config` entry renders different labels and

@@ -1,6 +1,11 @@
 import Link from 'next/link'
 import { Icon } from '@/components/olive/icon'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { CourseListCourse, CourseListUnit } from '@/server/queries/course-list'
@@ -77,10 +82,9 @@ function UnitState({ state }: { state: CourseListUnit['state'] }) {
  * from `context.open || isPresent`, where `isPresent` mirrors the `present`
  * value `forceMount` hard-codes to `true`. That makes `isOpen` true
  * unconditionally, so content mounted with `forceMount` never receives the
- * `hidden` attribute regardless of whether the accordion is actually open —
- * confirmed by rendering this page and inspecting the DOM directly, not
- * assumed from reading the source: every course rendered its full unit list
- * on first paint, with every row already open. The closing keyframe
+ * `hidden` attribute regardless of whether the accordion is actually open:
+ * every course would render its full unit list on first paint, with every
+ * row already open. The closing keyframe
  * (`accordion-up`, `src/app/globals.css`) does not cover this either — it
  * has no `animation-fill-mode: forwards`, so the height it animates to
  * reverts once the animation ends, which is invisible only because the

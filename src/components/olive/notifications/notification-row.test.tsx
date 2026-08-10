@@ -46,8 +46,8 @@ describe('NotificationRow', () => {
   it('stays opaque on its own card surface even when unread', () => {
     // cn() is twMerge(clsx(...)): bg-card and a second background-colour
     // utility land in the same tailwind-merge conflict group, and the later
-    // class silently wins. An unread row once lost bg-card entirely this
-    // way and fell back to whatever surface sat behind it on the page.
+    // class silently wins, so an unread row could lose bg-card entirely this
+    // way and fall back to whatever surface sat behind it on the page.
     render(<NotificationRow row={row({ isUnread: true })} />)
     const classes = screen.getByRole('link').className.split(' ')
     expect(classes).toContain('bg-card')

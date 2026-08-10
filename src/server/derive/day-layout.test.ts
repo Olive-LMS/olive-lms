@@ -23,7 +23,8 @@ const at = (id: string, from: string, to: string): CalendarEvent => ({
   endsAt: `2026-05-20T${to}:00.000Z`,
 })
 
-const byId = (laid: ReturnType<typeof layoutDayEvents>, id: string) => laid.find((e) => e.id === id)!
+const byId = (laid: ReturnType<typeof layoutDayEvents>, id: string) =>
+  laid.find((e) => e.id === id)!
 
 describe('layoutDayEvents', () => {
   it('places an event at its offset from the top of the grid', () => {
@@ -189,7 +190,10 @@ describe('layoutDayEvents', () => {
     // every event's clamp, not just a malformed row's, so the correct
     // answer is nothing, the same as `deriveNowLine` returns for this input.
     const brokenWindow = { ...WINDOW, dayStartsAt: 'nonsense' }
-    const laid = layoutDayEvents([at('a', '09:00', '10:00'), at('b', '11:00', '12:00')], brokenWindow)
+    const laid = layoutDayEvents(
+      [at('a', '09:00', '10:00'), at('b', '11:00', '12:00')],
+      brokenWindow,
+    )
     expect(laid).toEqual([])
   })
 
@@ -238,10 +242,16 @@ describe('deriveNowLine', () => {
   })
 
   it('includes the marker at the instant the grid opens', () => {
-    expect(deriveNowLine('2026-05-20T08:00:00.000Z', WINDOW)).toEqual({ topPx: 0, timeLabel: '08:00' })
+    expect(deriveNowLine('2026-05-20T08:00:00.000Z', WINDOW)).toEqual({
+      topPx: 0,
+      timeLabel: '08:00',
+    })
   })
 
   it('includes the marker at the instant the grid closes', () => {
-    expect(deriveNowLine('2026-05-20T19:00:00.000Z', WINDOW)).toEqual({ topPx: 880, timeLabel: '19:00' })
+    expect(deriveNowLine('2026-05-20T19:00:00.000Z', WINDOW)).toEqual({
+      topPx: 880,
+      timeLabel: '19:00',
+    })
   })
 })

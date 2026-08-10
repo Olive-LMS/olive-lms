@@ -4,26 +4,59 @@ import { deriveUnitStates } from './unit-state'
 
 const NOW = '2026-05-20T10:00:00.000Z'
 
-const unit = (id: string, ordinal: number, release: ReleaseRule = { kind: 'immediate' }): Unit =>
-  ({ id, courseId: 'c', ordinal, title: id, release })
+const unit = (id: string, ordinal: number, release: ReleaseRule = { kind: 'immediate' }): Unit => ({
+  id,
+  courseId: 'c',
+  ordinal,
+  title: id,
+  release,
+})
 
-const lesson = (id: string, unitId: string, required = true): Lesson =>
-  ({ id, unitId, ordinal: 1, title: id, subtitle: '', kind: 'video', durationSeconds: 100, required })
+const lesson = (id: string, unitId: string, required = true): Lesson => ({
+  id,
+  unitId,
+  ordinal: 1,
+  title: id,
+  subtitle: '',
+  kind: 'video',
+  durationSeconds: 100,
+  required,
+})
 
-const done = (lessonId: string): LessonProgress =>
-  ({ id: `p_${lessonId}`, userId: 'u', lessonId, positionSeconds: 100, completedAt: NOW })
+const done = (lessonId: string): LessonProgress => ({
+  id: `p_${lessonId}`,
+  userId: 'u',
+  lessonId,
+  positionSeconds: 100,
+  completedAt: NOW,
+})
 
-const partway = (lessonId: string, seconds = 40): LessonProgress =>
-  ({ id: `p_${lessonId}`, userId: 'u', lessonId, positionSeconds: seconds, completedAt: null })
+const partway = (lessonId: string, seconds = 40): LessonProgress => ({
+  id: `p_${lessonId}`,
+  userId: 'u',
+  lessonId,
+  positionSeconds: seconds,
+  completedAt: null,
+})
 
 describe('deriveUnitStates', () => {
   it('marks a unit done when every required lesson is complete', () => {
-    const states = deriveUnitStates([unit('u1', 1)], [lesson('a', 'u1'), lesson('b', 'u1')], [done('a'), done('b')], NOW)
+    const states = deriveUnitStates(
+      [unit('u1', 1)],
+      [lesson('a', 'u1'), lesson('b', 'u1')],
+      [done('a'), done('b')],
+      NOW,
+    )
     expect(states.u1).toBe('done')
   })
 
   it('marks a unit current when some but not all are complete', () => {
-    const states = deriveUnitStates([unit('u1', 1)], [lesson('a', 'u1'), lesson('b', 'u1')], [done('a')], NOW)
+    const states = deriveUnitStates(
+      [unit('u1', 1)],
+      [lesson('a', 'u1'), lesson('b', 'u1')],
+      [done('a')],
+      NOW,
+    )
     expect(states.u1).toBe('current')
   })
 
@@ -44,7 +77,10 @@ describe('deriveUnitStates', () => {
 
   it('ignores optional lessons when deciding done', () => {
     const states = deriveUnitStates(
-      [unit('u1', 1)], [lesson('a', 'u1'), lesson('b', 'u1', false)], [done('a')], NOW,
+      [unit('u1', 1)],
+      [lesson('a', 'u1'), lesson('b', 'u1', false)],
+      [done('a')],
+      NOW,
     )
     expect(states.u1).toBe('done')
   })
@@ -97,13 +133,17 @@ describe('deriveUnitStates', () => {
       unit('u8', 8, { kind: 'afterUnit', unitId: 'u7' }),
     ]
     const lessons = units.map((u) => lesson(`l_${u.id}`, u.id))
-    const progress = [
-      ...['u1', 'u2', 'u3', 'u4', 'u5'].map((u) => done(`l_${u}`)),
-      partway('l_u6'),
-    ]
+    const progress = [...['u1', 'u2', 'u3', 'u4', 'u5'].map((u) => done(`l_${u}`)), partway('l_u6')]
     const states = deriveUnitStates(units, lessons, progress, NOW)
     expect(Object.values(states)).toEqual([
-      'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+      'current',
+      'available',
+      'locked',
     ])
   })
 

@@ -30,9 +30,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
   const active = activeNavId(nav, pathname)
 
   return (
-    <aside
-      className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5"
-    >
+    <aside className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5">
       <Link
         href="/dashboard"
         aria-label="Olive home"
@@ -41,7 +39,10 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
         <Icon name="leaf" size={26} aria-hidden />
       </Link>
 
-      <nav aria-label="Primary" className="relative flex w-full flex-1 flex-col items-center gap-0.5 pt-1.5">
+      <nav
+        aria-label="Primary"
+        className="relative flex w-full flex-1 flex-col items-center gap-0.5 pt-1.5"
+      >
         {nav.map((item) => {
           const isActive = item.id === active
           return (

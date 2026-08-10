@@ -8,11 +8,20 @@ const week = (over: Partial<GradeWeekView> = {}): GradeWeekView => ({
   weekNumber: 3,
   percent: 95,
   isPassing: true,
-  items: [{
-    id: 'i1', name: 'Assignment 1', categoryName: 'Assignments', pointsPossible: 40,
-    points: 36, rangeLabel: '0 - 40', percent: 90, weightLabel: '40%',
-    isPassing: true, feedback: 'In-depth analysis',
-  }],
+  items: [
+    {
+      id: 'i1',
+      name: 'Assignment 1',
+      categoryName: 'Assignments',
+      pointsPossible: 40,
+      points: 36,
+      rangeLabel: '0 - 40',
+      percent: 90,
+      weightLabel: '40%',
+      isPassing: true,
+      feedback: 'In-depth analysis',
+    },
+  ],
   ...over,
 })
 
@@ -62,8 +71,11 @@ describe('GradeWeek', () => {
 
   it('shows an ungraded item as pending rather than as a zero', () => {
     const pending = week({
-      percent: null, isPassing: null,
-      items: [{ ...week().items[0]!, points: null, percent: null, isPassing: null, feedback: null }],
+      percent: null,
+      isPassing: null,
+      items: [
+        { ...week().items[0]!, points: null, percent: null, isPassing: null, feedback: null },
+      ],
     })
     renderOpen(pending)
     expect(screen.getByRole('cell', { name: 'Not yet graded' })).toBeInTheDocument()

@@ -33,9 +33,7 @@ export type Enrollment = {
  * and this is the only thing that explains the difference.
  */
 export type ReleaseRule =
-  | { kind: 'immediate' }
-  | { kind: 'afterUnit'; unitId: string }
-  | { kind: 'onDate'; at: string }
+  { kind: 'immediate' } | { kind: 'afterUnit'; unitId: string } | { kind: 'onDate'; at: string }
 
 export type Unit = {
   id: string

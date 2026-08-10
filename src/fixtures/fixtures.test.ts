@@ -149,7 +149,12 @@ describe('fixtures store facts', () => {
 describe('catalog and content', () => {
   it('carries the six courses the design shows', () => {
     expect(courses.map((c) => c.code)).toEqual([
-      'PSY101', 'SOC101', 'MAT201', 'PHY101', 'PHI102', 'POL101',
+      'PSY101',
+      'SOC101',
+      'MAT201',
+      'PHY101',
+      'PHI102',
+      'POL101',
     ])
   })
 
@@ -175,7 +180,10 @@ describe('catalog and content', () => {
 
   it('numbers units from one, without gaps, within each course', () => {
     for (const c of courses) {
-      const ordinals = units.filter((u) => u.courseId === c.id).map((u) => u.ordinal).sort((a, b) => a - b)
+      const ordinals = units
+        .filter((u) => u.courseId === c.id)
+        .map((u) => u.ordinal)
+        .sort((a, b) => a - b)
       expect(ordinals, c.code).toEqual(ordinals.map((_, i) => i + 1))
     }
   })
@@ -191,8 +199,12 @@ describe('catalog and content', () => {
   })
 
   it.each([
-    ['crs_psy101', 20], ['crs_soc101', 20], ['crs_mat201', 25],
-    ['crs_phy101', 25], ['crs_phi102', 4], ['crs_pol101', 4],
+    ['crs_psy101', 20],
+    ['crs_soc101', 20],
+    ['crs_mat201', 25],
+    ['crs_phy101', 25],
+    ['crs_phi102', 4],
+    ['crs_pol101', 4],
   ])('gives %s exactly %i lessons', (courseId, count) => {
     const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
     expect(lessons.filter((l) => unitIds.includes(l.unitId))).toHaveLength(count)
@@ -205,8 +217,12 @@ describe('catalog and content', () => {
 
 describe('progress, assessment, and activity', () => {
   it.each([
-    ['crs_psy101', 14], ['crs_soc101', 9], ['crs_mat201', 7],
-    ['crs_phy101', 3], ['crs_phi102', 0], ['crs_pol101', 0],
+    ['crs_psy101', 14],
+    ['crs_soc101', 9],
+    ['crs_mat201', 7],
+    ['crs_phy101', 3],
+    ['crs_phi102', 0],
+    ['crs_pol101', 0],
   ])('records %i completed lessons for %s', (courseId, done) => {
     const unitIds = units.filter((u) => u.courseId === courseId).map((u) => u.id)
     const lessonIds = lessons.filter((l) => unitIds.includes(l.unitId)).map((l) => l.id)
@@ -217,7 +233,9 @@ describe('progress, assessment, and activity', () => {
   })
 
   it('leaves the lesson on screen partly watched', () => {
-    const p = lessonProgress.find((r) => r.lessonId === 'lsn_psy101_6_2' && r.userId === 'usr_donna')
+    const p = lessonProgress.find(
+      (r) => r.lessonId === 'lsn_psy101_6_2' && r.userId === 'usr_donna',
+    )
     expect(p).toMatchObject({ positionSeconds: 1638, completedAt: null })
   })
 
@@ -232,13 +250,16 @@ describe('progress, assessment, and activity', () => {
   it('never records a position beyond a lesson duration', () => {
     const byId = new Map(lessons.map((l) => [l.id, l]))
     for (const p of lessonProgress) {
-      expect(p.positionSeconds, p.lessonId).toBeLessThanOrEqual(byId.get(p.lessonId)!.durationSeconds)
+      expect(p.positionSeconds, p.lessonId).toBeLessThanOrEqual(
+        byId.get(p.lessonId)!.durationSeconds,
+      )
     }
   })
 
   it('sums each course’s category weights to 100', () => {
     const byCourse = new Map<string, number>()
-    for (const c of gradeCategories) byCourse.set(c.courseId, (byCourse.get(c.courseId) ?? 0) + c.weight)
+    for (const c of gradeCategories)
+      byCourse.set(c.courseId, (byCourse.get(c.courseId) ?? 0) + c.weight)
     for (const [courseId, total] of byCourse) expect(total, courseId).toBe(100)
   })
 
@@ -250,7 +271,10 @@ describe('progress, assessment, and activity', () => {
 
   it('gives ungraded courses no categories at all', () => {
     for (const courseId of ['crs_phy101', 'crs_phi102', 'crs_pol101']) {
-      expect(gradeCategories.filter((c) => c.courseId === courseId), courseId).toHaveLength(0)
+      expect(
+        gradeCategories.filter((c) => c.courseId === courseId),
+        courseId,
+      ).toHaveLength(0)
     }
   })
 

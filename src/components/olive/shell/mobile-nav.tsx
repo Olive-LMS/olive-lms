@@ -44,7 +44,9 @@ export function MobileNav({ nav }: { nav: readonly NavItem[] }) {
             aria-current={isActive ? 'page' : undefined}
             className={cn(
               'flex flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold tracking-[0.2px] transition-colors',
-              isActive ? 'text-primary-strong' : 'text-muted-foreground-subtle hover:text-foreground',
+              isActive
+                ? 'text-primary-strong'
+                : 'text-muted-foreground-subtle hover:text-foreground',
             )}
           >
             <Icon name={item.icon} size={20} aria-hidden />

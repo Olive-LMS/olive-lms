@@ -5,9 +5,9 @@ import { resolve } from 'node:path'
 /**
  * Executes the WCAG contrast arithmetic the token layer is designed around.
  *
- * The ratios justifying `theme.css` existed only as prose — in ADR 0002 and
- * in review notes — so nothing failed when a pair drifted. The e2e axe scan
- * does not close that gap either: axe's `color-contrast` rule evaluates
+ * The ratios justifying `theme.css` are documented only as prose, in ADR
+ * 0002 — nothing fails automatically if a pair drifts out of step with it.
+ * The e2e axe scan does not close that gap either: axe's `color-contrast` rule evaluates
  * *text* only, so focus indicators and control boundaries (WCAG 1.4.11
  * non-text contrast, 3:1) pass straight through it no matter what colour
  * they are. Those are checked here instead.
@@ -373,10 +373,9 @@ describe.each(THEMES)('WCAG contrast — %s theme', (theme) => {
 
   it.each(SURFACE_SAFE_PAIRS)('%s clears AA for normal text on %s', (token, surface) => {
     const measured = ratio(theme, token, surface)
-    expect(
-      measured,
-      `${token} on ${surface} is ${measured.toFixed(2)}:1`,
-    ).toBeGreaterThanOrEqual(4.5)
+    expect(measured, `${token} on ${surface} is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      4.5,
+    )
   })
 
   it('keeps --input aliased to --input-border', () => {
@@ -457,10 +456,9 @@ describe.each(THEMES)('WCAG contrast — video stage scoped focus ring — %s th
 describe.each(THEMES)('WCAG contrast — video stage seek rail state — %s theme', (theme) => {
   it('the filled portion (--olive) clears 3:1 against --video-scrim', () => {
     const measured = ratio(theme, '--olive', '--video-scrim')
-    expect(
-      measured,
-      `--olive on --video-scrim is ${measured.toFixed(2)}:1`,
-    ).toBeGreaterThanOrEqual(3)
+    expect(measured, `--olive on --video-scrim is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      3,
+    )
   })
 
   it('the thumb (--accent-yellow) clears 3:1 against --video-scrim', () => {
@@ -499,12 +497,17 @@ describe.each(THEMES)('WCAG contrast — grade week verdict badge — %s theme',
 
   it('the fail fill (--destructive) clears 3:1 against the week container closed (--muted)', () => {
     const measured = ratio(theme, '--destructive', '--muted')
-    expect(measured, `--destructive on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+    expect(measured, `--destructive on --muted is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+      3,
+    )
   })
 
   it('the fail fill (--destructive) clears 3:1 against the week container open (--border)', () => {
     const measured = ratio(theme, '--destructive', '--border')
-    expect(measured, `--destructive on --border is ${measured.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+    expect(
+      measured,
+      `--destructive on --border is ${measured.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(3)
   })
 })
 
@@ -634,8 +637,8 @@ describe('forced-colors', () => {
   it('keeps an outline fallback for the focus indicator', () => {
     // box-shadow is not painted in forced-colors mode. Without this block the
     // base rule's glow disappears and the outline is the only thing left, so
-    // it has to be restated in a system colour. Deleting the block used to
-    // pass this suite 40/40.
+    // it has to be restated in a system colour. Without this assertion,
+    // deleting the block would still leave the rest of this suite passing.
     const fallback = globalsCss.match(
       /@media\s*\(\s*forced-colors:\s*active\s*\)\s*\{\s*:focus-visible\s*\{([^}]*)\}/,
     )

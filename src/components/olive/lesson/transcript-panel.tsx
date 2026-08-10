@@ -21,8 +21,13 @@ export function TranscriptPanel({ cues }: { cues: readonly CueView[] }) {
       <h2 className="mb-2.5 text-[15px] font-bold text-foreground">Video transcript</h2>
       <ul role="list">
         {cues.map((cue) => (
-          <li key={cue.id} className="grid grid-cols-[48px_1fr] gap-3.5 py-1.5 text-[13px] leading-[1.55]">
-            <span className="text-xs font-semibold text-muted-foreground-subtle">{cue.timeLabel}</span>
+          <li
+            key={cue.id}
+            className="grid grid-cols-[48px_1fr] gap-3.5 py-1.5 text-[13px] leading-[1.55]"
+          >
+            <span className="text-xs font-semibold text-muted-foreground-subtle">
+              {cue.timeLabel}
+            </span>
             <span className="text-foreground">{cue.text}</span>
           </li>
         ))}

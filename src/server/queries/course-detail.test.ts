@@ -20,7 +20,14 @@ describe('getCourseDetail', () => {
     const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
     expect(view!.units.map((u) => u.ordinal)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(view!.units.map((u) => u.state)).toEqual([
-      'done', 'done', 'done', 'done', 'done', 'current', 'available', 'locked',
+      'done',
+      'done',
+      'done',
+      'done',
+      'done',
+      'current',
+      'available',
+      'locked',
     ])
   })
 
@@ -29,7 +36,9 @@ describe('getCourseDetail', () => {
     const withDetail = view!.units.filter((u) => u.detail != null)
     expect(withDetail).toHaveLength(1)
     expect(withDetail[0]!.id).toBe('unit_psy101_6')
-    expect(withDetail[0]!.detail!.href).toBe(lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'))
+    expect(withDetail[0]!.detail!.href).toBe(
+      lessonHref('crs_psy101', 'unit_psy101_6', 'lsn_psy101_6_2'),
+    )
   })
 
   it("does not leak another learner's teamwork into this learner's rail", async () => {
