@@ -43,10 +43,11 @@ from `src/fixtures/` — `CURRENT_USER_ID` and `REFERENCE_NOW` — hands them to
 its query, and everything else on the page arrives in that one return value.
 Presentation components go one step further: their props are _types_ from the
 query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`), and
-no component reads fixture data. The only fixture import anywhere under
-`src/components/` is a type — `lesson-kind-icon.ts` takes `LessonKind` from
-`@/fixtures/types`, to key a map by it — which carries no rows and
-disappears at compile time.
+no component reads fixture data. The two fixture imports anywhere under
+`src/components/` are both types, each keying a map by a union —
+`lesson-kind-icon.ts` takes `LessonKind` and `notifications/notification-row.tsx`
+takes `NotificationKind`, both from `@/fixtures/types`. Neither carries rows;
+both disappear at compile time.
 
 Two things follow from that, and both are the reason for the rule:
 
@@ -429,11 +430,14 @@ drops there and stays reachable from the header's account menu.
 
 Two of those are worth calling out for a new contributor.
 
-`src/lib/routes.ts` is two functions, and exists so a URL is written once
-rather than assembled by hand at each call site. Every course and lesson
-link in the app goes through `courseHref` or `lessonHref`; a hand-written
-template string at even one call site could drift without any test noticing
-until a link broke in a browser.
+`src/lib/routes.ts` is four functions, and exists so a URL is written once
+rather than assembled by hand at each call site. Every course, lesson,
+gradebook and planner link in the app goes through `courseHref`,
+`lessonHref`, `gradesHref` or `plannerHref`; a hand-written template string
+at even one call site could drift without any test noticing until a link
+broke in a browser. The two that carry a query string are the ones with most
+to get wrong: `plannerHref` always writes `view`, `date` and `kind` together,
+so a link that changes one cannot silently drop the other two.
 
 `src/lib/format.ts` holds every user-facing string conversion. Two of its
 functions look interchangeable and are not: `formatClock` renders `0:12` for
@@ -453,9 +457,9 @@ than retrofitted later. See
 
 ## Continuous integration
 
-Every push and pull request runs `typecheck`, `lint`, the unit suite, a
-migration against a real Postgres service container, and a Playwright suite
-that makes a production build and drives it. That suite scans with
+Every push and pull request runs `typecheck`, `lint`, `format`, the unit
+suite, a migration against a real Postgres service container, and a
+Playwright suite that makes a production build and drives it. That suite scans with
 `@axe-core/playwright`: the design-system page in both themes, the three
 persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and

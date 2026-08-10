@@ -51,7 +51,7 @@ ever leaves your machine.
 ## Checks
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test    # unit
+pnpm typecheck && pnpm lint && pnpm format && pnpm test   # unit; format is a check, not a rewrite
 pnpm test:e2e                                # Playwright, against a real production build
 ```
 

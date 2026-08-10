@@ -684,7 +684,7 @@ brand palette's colours, every `Button` and `Badge` variant, all 50 icons,
 and both brand illustrations on one page — it is the living reference a
 contributor checks a change against, not a demo that can drift out of sync
 unnoticed. The colour strip is a sample, not an exhaustive list: `theme.css`'s
-`:root` declares 57 colour-valued properties, and the semantic, pill,
+`:root` declares 60 colour-valued properties, and the semantic, pill,
 note, video and chart tokens are on none of the eight swatches shown.
 The other counts on this page — variants, icons, illustrations — are
 each derived directly from their source and are exhaustive; the colour
@@ -716,9 +716,11 @@ relative-luminance ratio for every foreground/background token pair in
 both themes, and asserts 4.5:1 for text pairs and 3:1 for the focus
 indicator and `--input-border`. Adding a token pair without adding it
 there leaves it unchecked by anything. The GitHub Actions workflow in `.github/workflows/ci.yml` runs
-`typecheck`, `lint`, the unit suite, a database migration against a
-Postgres service container, and this same Playwright suite, on Node 20 and
-pnpm 10 to match local development exactly.
+`typecheck`, `lint`, `format`, the unit suite, a database migration against
+a Postgres service container, and this same Playwright suite, on Node 20 and
+pnpm 10 to match local development exactly. `format` is `prettier --check`,
+not `--write`: CI reports a formatting drift rather than silently repairing
+one, so the fix lands in the branch it came from.
 **How to use it:** Run `pnpm dev` and open `/design-system` to check a
 token, primitive, icon, or illustration change by eye, in both themes,
 before opening a pull request. Run `pnpm test:e2e` to run the same checks

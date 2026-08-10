@@ -53,12 +53,30 @@ describe('enrolledCourseIds', () => {
   it('returns nothing for someone enrolled in nothing', () => {
     expect(enrolledCourseIds('usr_nobody').size).toBe(0)
   })
+
+  it('returns one learner’s courses, not every enrolled course', () => {
+    // Donna's own count cannot show the `userId` filter doing anything: she
+    // is enrolled in all six courses, so dropping the filter still answers
+    // six for her — the other enrollment row names a course she already
+    // holds. Carl is enrolled in exactly one, which is the only count in
+    // this fixture set the two implementations disagree on.
+    expect(enrolledCourseIds('usr_carl').size).toBe(1)
+  })
 })
 
 describe('isEnrolled', () => {
   it('is true for an enrolled course and false for an unknown one', () => {
     expect(isEnrolled('usr_donna', 'crs_psy101')).toBe(true)
     expect(isEnrolled('usr_donna', 'crs_nothing')).toBe(false)
+  })
+
+  it('is false for a real course this learner alone is not enrolled in', () => {
+    // A check that read only `courseId` would answer true for SOC101 here,
+    // since Donna holds a row for it. Both assertions above use the one
+    // learner enrolled everywhere, where such a check agrees with the
+    // correct one on every course that exists.
+    expect(isEnrolled('usr_carl', 'crs_psy101')).toBe(true)
+    expect(isEnrolled('usr_carl', 'crs_soc101')).toBe(false)
   })
 })
 
