@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { stateFor } from './e2e/accounts'
 
 /**
  * The same negative offset `vitest.config.ts` pins, for the same reason: a
@@ -11,14 +12,37 @@ import { defineConfig } from '@playwright/test'
  */
 const TIME_ZONE = 'America/Los_Angeles'
 
+/** Apart from the development server's port, so a run never tests whatever is open there. */
+const PORT = 3100
+const APP_URL = `http://localhost:${PORT}`
+
+/**
+ * A database of its own, on whichever server development uses. Every run
+ * reloads the demo data into it.
+ */
+const database = new URL(process.env.DATABASE_URL ?? 'postgres://olive:olive@localhost:5433/olive')
+database.pathname = '/olive_e2e'
+
 export default defineConfig({
   testDir: './e2e',
-  use: { baseURL: 'http://localhost:3000', timezoneId: TIME_ZONE },
+  use: { baseURL: APP_URL, timezoneId: TIME_ZONE },
+  projects: [
+    { name: 'accounts', testMatch: /accounts\.setup\.ts/ },
+    { name: 'chromium', dependencies: ['accounts'], use: { storageState: stateFor('learner') } },
+  ],
   webServer: {
-    command: 'pnpm build && pnpm start',
-    url: 'http://localhost:3000',
+    command: 'pnpm e2e:serve',
+    url: `${APP_URL}/sign-in`,
     reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    env: { TZ: TIME_ZONE },
+    timeout: 240_000,
+    env: {
+      TZ: TIME_ZONE,
+      PORT: String(PORT),
+      APP_URL,
+      DATABASE_URL: database.href,
+      AUTH_SECRET: 'browser-tests-only-secret-never-deployed',
+      // The demo's own Wednesday, so the screens show the dates the tests name.
+      OLIVE_NOW: '2026-05-20T10:00:00.000Z',
+    },
   },
 })

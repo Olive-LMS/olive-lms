@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation'
 import { Accordion } from '@/components/ui/accordion'
 import { GradeWeek, gradeWeekAccordionValue } from '@/components/olive/grades/grade-week'
 import { ProgressChain } from '@/components/olive/grades/progress-chain'
+import { NoCourses } from '@/components/olive/no-courses'
 import { ScoreRing } from '@/components/olive/grades/score-ring'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { defaultGradebookCourseId, getGradebook } from '@/server/queries/gradebook'
 
 const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
@@ -34,11 +35,19 @@ export default async function GradesPage({
 }: {
   searchParams: Promise<{ course?: string }>
 }) {
+  const user = await requireUser()
   const { course } = await searchParams
-  const courseId = course ?? defaultGradebookCourseId(CURRENT_USER_ID)
-  if (!courseId) notFound()
+  const courseId = course ?? (await defaultGradebookCourseId(user.id))
+  if (!courseId) {
+    return (
+      <>
+        <h1 className="mb-4 text-[22px] font-extrabold tracking-tight">Gradebook</h1>
+        <NoCourses>Grades will show up here once you’re enrolled in a course.</NoCourses>
+      </>
+    )
+  }
 
-  const view = await getGradebook(CURRENT_USER_ID, courseId, REFERENCE_NOW)
+  const view = await getGradebook(user.id, courseId, requestNow())
   if (!view) notFound()
 
   return (

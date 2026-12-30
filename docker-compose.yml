@@ -8,7 +8,8 @@ services:
     # Published on the loopback interface only: these credentials are fixed,
     # public, and guessable by design, so the service must not be reachable
     # from the rest of the network a developer's machine happens to be on.
-    ports: ['127.0.0.1:5432:5432']
+    # On 5433, because 5432 is where any other Postgres on the machine already is.
+    ports: ['127.0.0.1:5433:5432']
     volumes: ['olive-pgdata:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U olive']

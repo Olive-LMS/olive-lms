@@ -1,3 +1,5 @@
+import type { Role } from '@/lib/roles'
+
 export type User = {
   id: string
   name: string
@@ -5,6 +7,7 @@ export type User = {
   initials: string
   email: string
   program: string
+  role: Role
 }
 
 export type Term = { id: string; name: string; startsOn: string; endsOn: string }

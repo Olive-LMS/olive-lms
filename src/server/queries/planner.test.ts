@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import type { CalendarEvent } from '@/fixtures/types'
 
@@ -48,6 +48,10 @@ vi.mock('@/fixtures/activity', async (importOriginal) => {
 })
 
 import { getPlanner, normalizePlannerKind } from './planner'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('normalizePlannerKind', () => {
   it('passes a filterable kind through unchanged', () => {
@@ -244,7 +248,7 @@ describe('getPlanner', () => {
   it('reports every date holding an event, for the calendar’s dots', async () => {
     const view = await getPlanner('usr_donna', REFERENCE_NOW, {})
     // Includes 2026-05-25 alongside the three real dates: the mocked
-    // out-of-order events above land there too, and enrolledCourseIds
+    // out-of-order events above land there too, and enrolledCourses
     // already carries `crs_psy101`.
     expect(view.eventDates).toEqual(['2026-05-20', '2026-05-21', '2026-05-22', '2026-05-25'])
   })

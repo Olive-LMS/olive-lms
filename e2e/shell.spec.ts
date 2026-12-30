@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { stateFor } from './accounts'
 
 const SHELLS = [
-  { path: '/dashboard', nav: 'Planner' },
-  { path: '/teaching', nav: 'Roster' },
-  { path: '/admin', nav: 'Catalog' },
+  { path: '/dashboard', nav: 'Planner', account: 'learner' },
+  { path: '/teaching', nav: 'Roster', account: 'educator' },
+  { path: '/admin', nav: 'Catalog', account: 'admin' },
 ] as const
 
 const WIDTHS = [
@@ -27,8 +28,22 @@ async function freezeAnimation(page: Page) {
   })
 }
 
-test.describe('application shell', () => {
-  for (const shell of SHELLS) {
+for (const shell of SHELLS) {
+  test.describe(`the shell at ${shell.path}`, () => {
+    test.use({ storageState: stateFor(shell.account) })
+
+    test('renders its own navigation', async ({ page }) => {
+      await page.goto(shell.path)
+      // Scoped to the rail, not the whole page: a page is free to link the
+      // same destination from its own content, as the learner dashboard's
+      // "Planner" button does.
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Primary', exact: true })
+          .getByRole('link', { name: shell.nav }),
+      ).toBeVisible()
+    })
+
     for (const size of WIDTHS) {
       for (const theme of ['light', 'dark'] as const) {
         test(`${shell.path} has no accessibility violations — ${size.name}, ${theme}`, async ({
@@ -45,28 +60,13 @@ test.describe('application shell', () => {
         })
       }
     }
-  }
+  })
+}
 
+test.describe('application shell', () => {
   test('redirects the root to the learner dashboard', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/dashboard$/)
-  })
-
-  test('each persona route renders its own navigation', async ({ page }) => {
-    for (const shell of SHELLS) {
-      await page.goto(shell.path)
-      // Scoped to the rail, not the whole page: this asserts that the route
-      // renders *its own navigation*, and a page is free to link the same
-      // destination from its own content. The learner dashboard does exactly
-      // that — its header carries a "Planner" button beside "Filters" — so an
-      // unscoped query resolves to two elements and fails strict mode without
-      // anything being wrong with the navigation the test is named for.
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Primary', exact: true })
-          .getByRole('link', { name: shell.nav }),
-      ).toBeVisible()
-    }
   })
 
   test('the active tab overhangs the rail rather than being clipped', async ({ page }) => {

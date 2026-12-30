@@ -1,9 +1,9 @@
-import { courses } from '@/fixtures/catalog'
-import { lessons, transcriptCues, units } from '@/fixtures/content'
-import { notes } from '@/fixtures/progress'
+import { and, asc, eq } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import { courses, lessons, notes, transcriptCues, units } from '@/db/schema'
 import type { LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
-import { isEnrolled, unitStatesFor } from './enrollment'
+import { courseStanding, isEnrolled } from './enrollment'
 import { formatCueTime } from '@/lib/format'
 import { courseHref } from '@/lib/routes'
 
@@ -46,9 +46,9 @@ export type LessonView = {
  * that only accepted it would happily render a real lesson underneath
  * whatever course and unit the caller passed, including ones it does not
  * belong to. That page would look internally consistent and be completely
- * wrong — exactly what a hand-edited or stale URL produces. Each segment is
- * checked against the one above it (the lesson against the unit, the unit
- * against the course) and any mismatch returns `null` instead of a page that
+ * wrong — exactly what a hand-edited or stale URL produces. The lookup joins
+ * the lesson to its unit and the unit to its course and requires all three
+ * ids, so any mismatch finds no row and returns `null` instead of a page that
  * lies about where it is.
  *
  * Those checks only prove the three ids agree with each other, which is a
@@ -65,29 +65,28 @@ export async function getLesson(
   lessonId: string,
   now: string,
 ): Promise<LessonView | null> {
-  const course = courses.find((c) => c.id === courseId)
-  if (!course) return null
+  if (!(await isEnrolled(userId, courseId))) return null
 
-  if (!isEnrolled(userId, course.id)) return null
-
-  const unit = units.find((u) => u.id === unitId)
-  if (!unit || unit.courseId !== course.id) return null
-
-  const lesson = lessons.find((l) => l.id === lessonId)
-  if (!lesson || lesson.unitId !== unit.id) return null
+  const db = getDb()
+  const [found] = await db
+    .select({ course: courses, unit: units, lesson: lessons })
+    .from(lessons)
+    .innerJoin(units, eq(units.id, lessons.unitId))
+    .innerJoin(courses, eq(courses.id, units.courseId))
+    .where(and(eq(lessons.id, lessonId), eq(units.id, unitId), eq(courses.id, courseId)))
+  if (!found) return null
+  const { course, unit, lesson } = found
 
   // A syntactically valid route through a locked unit is still not one the
   // learner is allowed to see: `unit`, `lesson`, and `course` above only
   // prove the three ids agree with each other, not that release has actually
   // opened this unit yet. The same `now` that gates the journey stepper gates
   // the lesson screen behind it.
-  const { states, progress: myProgress } = unitStatesFor(course.id, userId, now)
+  const standing = await courseStanding(course.id, userId, now)
+  const { states, progress: myProgress } = standing
   if (states[unit.id] === 'locked') return null
 
-  const unitLessons = lessons
-    .filter((l) => l.unitId === unit.id)
-    .slice()
-    .sort((a, b) => a.ordinal - b.ordinal)
+  const unitLessons = standing.lessons.filter((l) => l.unitId === unit.id)
 
   const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
   const progress = progressByLesson.get(lesson.id)
@@ -104,34 +103,35 @@ export async function getLesson(
           : 'upcoming',
   }))
 
-  const transcript: CueView[] = transcriptCues
-    .filter((cue) => cue.lessonId === lesson.id)
-    .slice()
-    .sort((a, b) => a.atSeconds - b.atSeconds)
-    .map((cue) => ({
-      id: cue.id,
-      atSeconds: cue.atSeconds,
-      timeLabel: formatCueTime(cue.atSeconds),
-      text: cue.text,
-    }))
+  // Notes are filtered by owner as well as by lesson. The enrollment gate does
+  // not cover this: two learners in the same course both pass it and then read
+  // the same lesson, so the owner check is the only thing keeping one
+  // learner's private notes off the other's screen.
+  const [cueRows, noteRows] = await Promise.all([
+    db
+      .select()
+      .from(transcriptCues)
+      .where(eq(transcriptCues.lessonId, lesson.id))
+      .orderBy(asc(transcriptCues.atSeconds), asc(transcriptCues.id)),
+    db
+      .select()
+      .from(notes)
+      .where(and(eq(notes.lessonId, lesson.id), eq(notes.userId, userId)))
+      .orderBy(asc(notes.atSeconds), asc(notes.id)),
+  ])
 
-  // Notes are per-learner data, so they are filtered by userId as well as by
-  // lessonId — the same guard `getDashboard` applies to activityEvents. The
-  // enrollment gate above does not cover this: two learners enrolled in the
-  // same course both resolve past it and then read the same lesson, so the
-  // owner check is the only thing standing between one learner's private
-  // notes and the other's screen. `notes` carries a row belonging to another
-  // learner on this very lesson so that stays provable rather than incidental.
-  const myNotes: NoteView[] = notes
-    .filter((note) => note.lessonId === lesson.id && note.userId === userId)
-    .slice()
-    .sort((a, b) => a.atSeconds - b.atSeconds)
-    .map((note) => ({
-      id: note.id,
-      atSeconds: note.atSeconds,
-      timeLabel: formatCueTime(note.atSeconds),
-      body: note.body,
-    }))
+  const transcript: CueView[] = cueRows.map((cue) => ({
+    id: cue.id,
+    atSeconds: cue.atSeconds,
+    timeLabel: formatCueTime(cue.atSeconds),
+    text: cue.text,
+  }))
+  const myNotes: NoteView[] = noteRows.map((note) => ({
+    id: note.id,
+    atSeconds: note.atSeconds,
+    timeLabel: formatCueTime(note.atSeconds),
+    body: note.body,
+  }))
 
   return {
     id: lesson.id,

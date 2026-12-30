@@ -7,6 +7,7 @@ export const users: readonly User[] = [
     initials: 'DL',
     email: 'donna.l@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
   {
     id: 'usr_carl',
@@ -14,6 +15,7 @@ export const users: readonly User[] = [
     initials: 'CW',
     email: 'carl.w@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
   {
     id: 'usr_anisha',
@@ -21,12 +23,25 @@ export const users: readonly User[] = [
     initials: 'AB',
     email: 'anisha.b@olivelx.edu',
     program: 'Bachelor of Sociology Major',
+    role: 'learner',
+  },
+  {
+    id: 'usr_maya',
+    name: 'Maya Haddad',
+    initials: 'MH',
+    email: 'maya.h@olivelx.edu',
+    program: '',
+    role: 'educator',
+  },
+  {
+    id: 'usr_tomas',
+    name: 'Tomas Reyes',
+    initials: 'TR',
+    email: 'tomas.r@olivelx.edu',
+    program: '',
+    role: 'admin',
   },
 ]
 
-/**
- * The learner every screen renders for. There is no session yet, so queries
- * take a user id and the pages pass this one. Introducing real sessions
- * changes the caller, not the query.
- */
+/** The learner most demo data belongs to. */
 export const CURRENT_USER_ID = 'usr_donna'

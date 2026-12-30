@@ -3,6 +3,7 @@ import { REFERENCE_NOW } from '@/fixtures/now'
 import {
   formatClock,
   formatCueTime,
+  formatDateSpan,
   formatDurationLabel,
   formatEventTime,
   formatRelative,
@@ -139,5 +140,13 @@ describe('formatWeekLabel', () => {
     withTimezone('Pacific/Kiritimati', () => {
       expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
     })
+  })
+})
+
+describe('formatDateSpan', () => {
+  it('names the month twice only when the span crosses into another', () => {
+    const day = (iso: string) => Date.parse(`${iso}T00:00:00.000Z`)
+    expect(formatDateSpan(day('2026-05-18'), day('2026-05-24'))).toBe('May 18–24')
+    expect(formatDateSpan(day('2026-05-25'), day('2026-06-01'))).toBe('May 25–Jun 1')
   })
 })

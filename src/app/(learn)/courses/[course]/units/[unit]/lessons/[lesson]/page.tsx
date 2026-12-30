@@ -5,8 +5,8 @@ import { LessonProgressStepper } from '@/components/olive/lesson/lesson-progress
 import { NotesPanel } from '@/components/olive/lesson/notes-panel'
 import { TranscriptPanel } from '@/components/olive/lesson/transcript-panel'
 import { Badge } from '@/components/ui/badge'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { getLesson } from '@/server/queries/lesson'
 
 /**
@@ -22,8 +22,9 @@ export default async function LessonPage({
 }: {
   params: Promise<{ course: string; unit: string; lesson: string }>
 }) {
+  const user = await requireUser()
   const { course, unit, lesson } = await params
-  const view = await getLesson(CURRENT_USER_ID, course, unit, lesson, REFERENCE_NOW)
+  const view = await getLesson(user.id, course, unit, lesson, requestNow())
   if (!view) notFound()
 
   return (

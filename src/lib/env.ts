@@ -14,15 +14,36 @@ const providerKeyFields = Object.fromEntries(
   Object.values(PROVIDER_KEYS).map((key) => [key, z.string().optional()]),
 ) as Record<EmailProviderKey, z.ZodOptional<z.ZodString>>
 
+/**
+ * The value `.env.example` ships, so a fresh checkout can sign in without a
+ * setup step. It is public, and anyone holding the secret can forge a session,
+ * so a production process refuses it.
+ */
+export const EXAMPLE_AUTH_SECRET = 'development-only-secret-replace-in-production'
+
 const schema = z
   .object({
+    NODE_ENV: z.string().optional(),
     DATABASE_URL: z.string().url(),
     APP_URL: z.string().url(),
+    /** Signs session cookies. */
+    AUTH_SECRET: z.string().min(32),
+    /** Proves that whoever opens `/setup` first runs this server. */
+    SETUP_TOKEN: z.string().min(16).optional(),
+    /** Holds the application's clock still, so a browser test sees fixed dates. */
+    OLIVE_NOW: z.iso.datetime().optional(),
     EMAIL_FROM: z.string().min(1),
     EMAIL_PROVIDER: z.enum(EMAIL_PROVIDERS),
     ...providerKeyFields,
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.AUTH_SECRET === EXAMPLE_AUTH_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AUTH_SECRET'],
+        message: 'is the public example value; generate one with: openssl rand -base64 32',
+      })
+    }
     const key = PROVIDER_KEYS[env.EMAIL_PROVIDER]
     if (!env[key]) {
       ctx.addIssue({

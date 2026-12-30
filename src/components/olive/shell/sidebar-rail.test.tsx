@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { signOut } from '@/server/auth/actions'
 import { LEARNER_NAV } from './nav-config'
 import { SidebarRail } from './sidebar-rail'
+
+vi.mock('@/server/auth/actions', () => ({ signOut: vi.fn() }))
 
 const mockPathname = vi.fn(() => '/dashboard')
 vi.mock('next/navigation', () => ({ usePathname: () => mockPathname() }))
@@ -50,5 +54,11 @@ describe('SidebarRail', () => {
     for (const el of container.querySelectorAll('aside, nav, a')) {
       expect(el.className).not.toMatch(/\boverflow-hidden\b/)
     }
+  })
+
+  it('signs out from its own button', async () => {
+    render(<SidebarRail nav={LEARNER_NAV} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(signOut).toHaveBeenCalledOnce()
   })
 })

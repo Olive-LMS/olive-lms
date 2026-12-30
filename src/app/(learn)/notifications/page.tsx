@@ -1,16 +1,16 @@
-import { CURRENT_USER_ID } from '@/fixtures/users'
-import { REFERENCE_NOW } from '@/fixtures/now'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { NotificationRow } from '@/components/olive/notifications/notification-row'
 import { NotificationsEmpty } from '@/components/olive/notifications/notifications-empty'
 import { getNotifications } from '@/server/queries/notifications'
 
 /**
- * The design's "Mark all as read" button is omitted: it writes, and there is
- * nowhere to write. `getNotifications` has no companion mutation, and
- * `readAt` is a fixture fact, not client state a button here could flip.
+ * The design's "Mark all as read" button is omitted: it writes, and
+ * `getNotifications` has no companion mutation for it to call.
  */
 export default async function NotificationsPage() {
-  const { rows } = await getNotifications(CURRENT_USER_ID, REFERENCE_NOW)
+  const user = await requireUser()
+  const { rows } = await getNotifications(user.id, requestNow())
 
   return (
     <>
