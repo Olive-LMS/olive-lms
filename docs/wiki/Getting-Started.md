@@ -36,7 +36,7 @@ share the password `olive-demo-password`.
 | `donna.l@olivelx.edu`  | Learner, with the most to look at |
 | `carl.w@olivelx.edu`   | Learner, in one course            |
 | `anisha.b@olivelx.edu` | Learner, in no courses            |
-| `maya.h@olivelx.edu`   | Educator                          |
+| `maya.h@olivelx.edu`   | Educator, teaching two courses    |
 | `tomas.r@olivelx.edu`  | Administrator                     |
 
 The design system lives at http://localhost:3000/design-system, and needs no
@@ -53,6 +53,12 @@ anyone can read here.
 Skip `pnpm db:seed`. With no accounts in the database, every page leads to
 `/setup`, which names the institution and creates its first administrator, and
 then closes for good.
+
+As that administrator, add a term under **Catalog**, then create a course under
+**Teaching**. A course starts as a draft: add its units and lessons under
+**Content**, enroll people under **Roster**, and publish it when it is ready.
+Only people who already have an account can be enrolled, and there is no screen
+for creating accounts yet.
 
 ## Configuration
 

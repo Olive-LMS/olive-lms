@@ -77,4 +77,13 @@ export const enrollments: readonly Enrollment[] = [
     role: 'student',
     enrolledAt: '2026-04-06T09:00:00.000Z',
   },
+  // An educator teaching two of the six, so a query that offered every course
+  // to every educator would have something to get wrong.
+  ...['crs_psy101', 'crs_soc101'].map((courseId): Enrollment => ({
+    id: `enr_maya_${courseId}`,
+    userId: 'usr_maya',
+    courseId,
+    role: 'instructor',
+    enrolledAt: '2026-04-06T09:00:00.000Z',
+  })),
 ]

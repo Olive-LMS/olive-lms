@@ -1,0 +1,111 @@
+# Teaching — engineering notes
+
+## Actions on a course
+
+**Audience:** Contributors adding something an educator or administrator can
+change.
+
+**Public surface:** `requireTaughtCourse`, `taughtCourses` and `chosenCourse`
+from `src/server/teaching/access.ts`; `field`, `requiredText`, `day`, `refuse`
+and `saved` from `src/server/teaching/form.ts`; the actions in
+`src/server/teaching/*-actions.ts` and `src/server/admin/term-actions.ts`.
+
+**What a reader must understand:** The first line of an action is
+`requireTaughtCourse(form.get('courseId'))`, or `requireRole(…)` when there is
+no course yet. After it, every other id in the form is still something a
+stranger typed: look each one up together with `course.id`. Answer a mistake
+with `refuse(…)`, in words the person can act on, and success with `saved(…)`,
+which also refreshes the pages that show what changed.
+
+**Gotchas:** An empty number box arrives as `''`, and `Number('')` is 0. Parse
+with a pattern, so a blank mark is not a zero. Dates from a date input are read
+as UTC days, and work due on a day is due at 23:59 of it.
+
+**Why it is this way:** Actions take form fields because that is what a form
+sends, and one shape lets `ActionForm` and `ActionButton` run any of them.
+Unknown courses and other people's courses answer alike, so an id cannot be
+tested for existence.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## Drafts
+
+**Audience:** Contributors writing a query a learner's screen uses.
+
+**Public surface:** `courses.published_at`; `isOpen`, `enrolledCourses` and
+`isEnrolled` from `src/server/queries/enrollment.ts`.
+
+**What a reader must understand:** An enrollment alone does not open a course.
+A query that starts from `enrolledCourses` or `isEnrolled` is already right;
+one that joins `enrollments` itself has to join `courses` and add `isOpen`.
+
+**Why it is this way:** The column records when the course opened, which is a
+fact, and "is a draft" is the absence of it. Instructors see their own drafts on
+the learner screens because that is the preview: the same page a student will
+get, not an imitation of it.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## Editing the outline
+
+**Audience:** Contributors changing how units and lessons are arranged.
+
+**Public surface:** `src/server/teaching/content-actions.ts`; `parseLength` from
+`src/lib/length.ts`.
+
+**What a reader must understand:** `editOutline` holds the course's row for the
+length of the edit. Units and lessons are renumbered 1, 2, 3… after a move or a
+delete, because those numbers are the ones on screen. A unit another one opens
+after cannot be deleted until that rule changes.
+
+**Why it is this way:** Two edits that are each fine can be wrong together: two
+units given the same place, or two release rules that close a loop. Holding one
+row makes them take turns. Loops are refused here rather than tolerated when
+read, because `deriveUnitStates` has no sensible answer to give for one.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## The mark sheet
+
+**Audience:** Contributors changing how marks are entered.
+
+**Public surface:** `saveMarks` from `src/server/teaching/grading-actions.ts`;
+`getMarkbook` from `src/server/queries/teaching.ts`; `MarkSheet` from
+`src/components/olive/teaching/mark-sheet.tsx`.
+
+**What a reader must understand:** Each student's row sends `mark:<id>` and
+`feedback:<id>` with the values the page was opened with beside them, as
+`was:<id>` and `wasFeedback:<id>`. Rows that match are skipped. A row that
+differs is written only if the database still holds what the page was showing.
+One bad row saves nobody's marks, so what is on screen is never half saved.
+
+**Why it is this way:** Two people marking the same class is ordinary, and the
+usual result of a plain save is that the second one silently restores every mark
+the first one changed. Comparing against what was shown catches that without
+locking anyone out while the page is open. Course grades are worked out by the
+same `computeCourseGrade` the student's gradebook uses, so the two agree.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## Forms that save
+
+**Audience:** Contributors building a screen with something to fill in.
+
+**Public surface:** `ActionForm`, `ActionButton` and `Disclosure`, and the
+fields in `field.tsx`, all in `src/components/olive/form/`; `FormState` and
+`FormAction` from `src/lib/form-state.ts`.
+
+**What a reader must understand:** `ActionForm` submits to an action and shows
+its answer: an error beside the button, a success as a toast. `adds` marks a
+form that creates something, which empties itself afterwards; any other form
+folds away the `Disclosure` it is in. `ActionButton` is for an action with
+nothing to type, and `confirm` asks first.
+
+**Gotchas:** React empties a form whose `action` it ran, even when the action
+refused. `ActionForm` submits by hand so a refusal costs nobody their typing.
+
+**Why it is this way:** `Disclosure` is the browser's own `<details>`, which
+brings its keyboard behaviour and its announced state with it, so a page with
+forty foldable forms needs no script to open one.
+
+**Wiki page this feeds:** Architecture-Overview.md

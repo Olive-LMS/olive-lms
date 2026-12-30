@@ -15,6 +15,13 @@
       "when": 1798646646876,
       "tag": "0001_identity_and_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798648407650,
+      "tag": "0002_course_drafts",
+      "breakpoints": true
     }
   ]
 }

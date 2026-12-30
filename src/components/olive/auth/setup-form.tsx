@@ -4,7 +4,7 @@ import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/lib/password'
 import { setUp } from '@/server/auth/actions'
-import { Field, FormError } from './field'
+import { Field, FormError } from '@/components/olive/form/field'
 
 export function SetupForm({ needsToken }: { needsToken: boolean }) {
   const [state, action, pending] = useActionState(setUp, {})

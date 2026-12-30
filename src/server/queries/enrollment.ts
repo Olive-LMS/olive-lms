@@ -1,16 +1,22 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { courses, enrollments, lessonProgress, lessons, units } from '@/db/schema'
 import type { Course, Lesson, LessonProgress, ReleaseRule, Unit } from '@/fixtures/types'
 import { deriveUnitStates, type UnitState } from '@/server/derive/unit-state'
 
-/** Every course a learner is enrolled in, in catalog order. */
+/**
+ * Whether an enrollment lets someone open its course. A draft is open only to
+ * the people teaching it, who see it here exactly as a student will.
+ */
+export const isOpen = or(isNotNull(courses.publishedAt), eq(enrollments.role, 'instructor'))
+
+/** Every course a learner can open, in catalog order. */
 export async function enrolledCourses(userId: string): Promise<Course[]> {
   const rows = await getDb()
     .select({ course: courses })
     .from(enrollments)
     .innerJoin(courses, eq(courses.id, enrollments.courseId))
-    .where(eq(enrollments.userId, userId))
+    .where(and(eq(enrollments.userId, userId), isOpen))
     .orderBy(asc(courses.catalogOrder), asc(courses.code), asc(courses.id))
   return rows.map((r) => r.course)
 }
@@ -20,7 +26,8 @@ export async function isEnrolled(userId: string, courseId: string): Promise<bool
   const rows = await getDb()
     .select({ id: enrollments.id })
     .from(enrollments)
-    .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))
+    .innerJoin(courses, eq(courses.id, enrollments.courseId))
+    .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId), isOpen))
     .limit(1)
   return rows.length > 0
 }

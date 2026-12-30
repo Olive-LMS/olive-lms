@@ -232,10 +232,8 @@ const SURFACES = ['--background', '--card', '--muted'] as const
  * Foreground tokens that must clear AA as text on *every* app surface.
  *
  * --primary is deliberately absent: it is a fill token. As text it is 4.31:1
- * on --muted, under AA. Button's `ghost` variant is safe only because it
- * swaps to --primary-hover exactly when its background becomes muted, which
- * is a coincidence of that one component, not a property of the token.
- * Primary-coloured text uses --primary-strong.
+ * on --muted, under AA. Primary-coloured text uses --primary-strong, and so
+ * does Button's transparent `ghost` variant, which can be on any of these.
  */
 const SURFACE_SAFE_TEXT = [
   '--muted-foreground-subtle',
