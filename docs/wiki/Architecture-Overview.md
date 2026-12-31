@@ -614,7 +614,7 @@ filter by user and enrollment, which already belong to one institution. See
 ## Continuous integration
 
 Every push and pull request runs `typecheck`, `lint`, `format`, the unit
-suite with file storage tested against a real MinIO, a migration against a real
+suite with file storage tested against a real S3 service, a migration against a real
 Postgres service container, and a Playwright suite that loads the demo data, makes a production build and drives it. That suite scans with
 `@axe-core/playwright`: the design-system page in both themes, the three
 persona shells at 1280 and 375 in both themes (twelve scans), the four

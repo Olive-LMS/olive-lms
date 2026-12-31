@@ -10,7 +10,7 @@ import { createStorage } from './index'
 
 /**
  * One suite for every kind of storage, against the real thing and not a mock
- * of it. The bucket needs a server: `docker compose up -d minio`, and then
+ * of it. The bucket needs a server: `docker compose up -d s3`, and then
  * `S3_TEST_ENDPOINT=http://localhost:9000`. The checks on a pull request
  * always set it.
  */

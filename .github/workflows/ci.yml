@@ -37,9 +37,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format
-      # Started by hand: a service container cannot be given the command MinIO
-      # needs. File storage is tested against it rather than against a mock.
-      - run: docker compose up -d --wait minio
+      # File storage is tested against a real S3 service rather than a mock, the
+      # same one, at the same version, that a contributor runs.
+      - run: docker compose up -d --wait s3
       - run: pnpm test
         env: { S3_TEST_ENDPOINT: 'http://localhost:9000' }
       - run: pnpm db:migrate
