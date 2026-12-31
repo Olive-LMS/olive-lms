@@ -213,6 +213,28 @@ Google's CDN, so a self-hosted deployment never makes an outbound request
 to a third party just to render text.
 **Wiki page this feeds:** Design-System.md
 
+## DESIGN.md
+
+**Audience:** contributor
+**Public surface:** `DESIGN.md`; `src/app/design-md.test.ts`
+**What a reader must understand:** `DESIGN.md` is a short account of how Olive
+looks and speaks, in [Google's open format](https://github.com/google-labs-code/design.md):
+token values as data at the top, rules as prose below. Coding agents and design
+tools read it before building a screen. `src/app/theme.css` is still where a value
+is set. The test lists every colour a Tailwind class can name and fails when one
+is missing from `DESIGN.md` or differs in either theme, and runs the format's own
+linter, which measures the contrast of each component listed.
+**Gotchas:** The linter also warns about each token no listed component uses.
+The test leaves those out, because most tokens are for classes and not for one
+component. The format is a draft, so the linter's version is worth reading about
+before it is raised.
+**Why it is this way:** shadcn/ui gives an agent working components and says
+nothing about when to use which, or how Olive writes to people. The wiki page has
+the full reasoning and is too long to read before every change. Copying the
+values is what the format asks for, and a copy is only safe if something checks
+it.
+**Wiki page this feeds:** Design-System.md
+
 ## UI primitives
 
 **Audience:** contributor

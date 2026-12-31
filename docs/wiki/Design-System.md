@@ -7,6 +7,11 @@ Tailwind picks them up through the `@theme inline` block in
 `src/components/ui/` read them through their semantic names — so they render
 as Olive without being forked.
 
+`DESIGN.md` in the repository root is the short form of this page, for coding
+agents and design tools as much as for people: the token values, and the rules
+for using them and for writing the words on a screen. This page has the reasons
+and the measurements.
+
 Token-driven is not token-only, and the three exceptions are worth knowing
 before you go looking for a token that is not there:
 
