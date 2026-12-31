@@ -47,6 +47,24 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).not.toThrow()
   })
 
+  it('keeps files on disk unless told otherwise', () => {
+    expect(parseEnv(valid)).toMatchObject({ STORAGE_PROVIDER: 'disk', UPLOAD_MAX_MB: 100 })
+  })
+
+  it('requires everything a bucket is reached with', () => {
+    const s3 = {
+      ...valid,
+      STORAGE_PROVIDER: 's3',
+      S3_BUCKET: 'olive',
+      S3_ACCESS_KEY_ID: 'key',
+      S3_SECRET_ACCESS_KEY: 'secret',
+    }
+    expect(() => parseEnv(s3)).not.toThrow()
+    for (const name of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) {
+      expect(() => parseEnv({ ...s3, [name]: undefined }), name).toThrow(name)
+    }
+  })
+
   it('takes a fixed clock only as a full instant', () => {
     expect(() => parseEnv({ ...valid, OLIVE_NOW: '2026-05-20' })).toThrow(/OLIVE_NOW/)
     expect(parseEnv({ ...valid, OLIVE_NOW: '2026-05-20T10:00:00.000Z' }).OLIVE_NOW).toBe(

@@ -1,0 +1,503 @@
+// @vitest-environment node
+import { asc, eq, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadDemo } from '@/db/demo'
+import {
+  assignments,
+  courses,
+  enrollments,
+  files,
+  gradeItems,
+  grades,
+  lessonBlocks,
+  submissionFiles,
+  submissions,
+  users,
+} from '@/db/schema'
+import type { CurrentUser } from '@/server/auth/current-user'
+import { GET } from '@/app/api/files/[file]/route'
+import { POST } from '@/app/api/files/route'
+import { cleanName, storeFile, sweepFiles } from '@/server/files/files'
+import { getAssignment, getAssignments } from '@/server/queries/assignment'
+import { getGradebook } from '@/server/queries/gradebook'
+import { getBlocks } from '@/server/queries/lesson'
+import { getCollection } from '@/server/queries/teaching'
+import { saveAssignment, stopCollecting } from '@/server/teaching/assignment-actions'
+import { deleteItem } from '@/server/teaching/grading-actions'
+import { addBlock, deleteBlock, updateBlock } from '@/server/teaching/material-actions'
+import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
+import { handIn } from './assignment-actions'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('next/server', () => ({ after: () => {} }))
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('not found')
+  },
+}))
+vi.mock('@/lib/env', () => ({
+  getEnv: () => ({ APP_URL: 'https://olive.example', UPLOAD_MAX_MB: 1 }),
+}))
+
+const clock = vi.hoisted(() => ({ now: '' }))
+vi.mock('@/server/clock', () => ({ requestNow: () => clock.now }))
+
+const who = vi.hoisted(() => ({ id: null as string | null }))
+vi.mock('@/server/auth/current-user', () => {
+  const me = async () =>
+    who.id === null ? null : (await getDb().select().from(users).where(eq(users.id, who.id)))[0]
+  return {
+    getCurrentUser: me,
+    requireUser: me,
+    requireRole: async (...roles: string[]) => {
+      const user = await me()
+      if (!roles.includes(user!.role)) throw new Error('not found')
+      return user
+    },
+  }
+})
+
+const kept = vi.hoisted(() => new Map<string, Uint8Array>())
+const broken = vi.hoisted(() => ({ is: false }))
+vi.mock('@/server/adapters/storage', () => ({
+  getStorage: () => ({
+    put: async (key: string, body: ReadableStream) => {
+      if (broken.is) throw new Error('disk full')
+      kept.set(key, new Uint8Array(await new Response(body).arrayBuffer()))
+    },
+    get: async (key: string) =>
+      kept.has(key) ? new Blob([kept.get(key)! as BlobPart]).stream() : null,
+    delete: async (key: string) => void kept.delete(key),
+  }),
+}))
+
+const PSY = 'crs_psy101'
+const FINAL = 'gitm_psy101_final_1' // Text or files, twice, until two days after it is due.
+const PROPOSAL = 'gitm_psy101_assignment_2'
+const SOC = 'gitm_soc101_assignment_1' // Already due, and takes no late work.
+const LESSON = 'lsn_psy101_6_2'
+const LOCKED = 'lsn_psy101_8_1'
+
+const doc = (text: string) =>
+  JSON.stringify({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  })
+
+type Action = typeof handIn
+const run = (action: Action, fields: Record<string, string | string[]>) => {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(fields)) {
+    for (const one of [value].flat()) form.append(name, one)
+  }
+  return action({}, form)
+}
+const give = (fields: Record<string, string | string[]> = {}) =>
+  run(handIn, { itemId: FINAL, attempt: '1', body: doc('My essay'), ...fields })
+
+const upload = async (
+  as: string,
+  courseId = PSY,
+  name = 'essay.pdf',
+  contentType = 'application/pdf',
+) => {
+  const [user] = await getDb().select().from(users).where(eq(users.id, as))
+  const body = new Blob(['hello']).stream()
+  return (await storeFile(user as CurrentUser, { courseId, name, contentType, size: 5, body }))!
+}
+const fetchFile = (id: string, headers = {}) =>
+  GET(new Request(`https://olive.example/api/files/${id}`, { headers }), {
+    params: Promise.resolve({ file: id }),
+  })
+const handedIn = (itemId = FINAL) =>
+  getDb()
+    .select()
+    .from(submissions)
+    .where(eq(submissions.gradeItemId, itemId))
+    .orderBy(asc(submissions.attempt))
+
+beforeAll(migrateDatabase)
+beforeEach(async () => {
+  who.id = 'usr_donna'
+  clock.now = '2026-05-20T10:00:00.000Z'
+  kept.clear()
+  broken.is = false
+  await emptyDatabase()
+  await loadDemo(getDb())
+})
+
+describe('handing in', () => {
+  it('keeps the text and files together, with a receipt', async () => {
+    const file = await upload('usr_donna')
+    expect((await give({ fileId: file.id })).done).toBe('Handed in Wed 20 May, 10am UTC.')
+    const view = (await getAssignment('usr_donna', PSY, FINAL, clock.now))!
+    expect(view.status).toBe('handed-in')
+    expect(view.window.attemptsLeft).toBe(1)
+    expect(view.attempts).toHaveLength(1)
+    expect(view.attempts[0]).toMatchObject({
+      attempt: 1,
+      isLate: false,
+      whenLabel: 'Wed 20 May, 10am UTC',
+      body: JSON.parse(doc('My essay')),
+      files: [{ id: file.id, name: 'essay.pdf', size: 5 }],
+    })
+  })
+
+  it('needs something to hand in, of a kind that was asked for', async () => {
+    expect((await give({ body: '' })).error).toBe('Add your work first.')
+    // This one takes no links, so a link is not work.
+    expect((await give({ body: '', link: 'https://example.com' })).error).toBeTruthy()
+    const linked = { itemId: PROPOSAL, attempt: '3', body: '' }
+    expect((await give({ ...linked, link: 'javascript:alert(1)' })).error).toMatch(/https/)
+    expect((await give({ ...linked, link: 'https://example.com/a' })).done).toBeTruthy()
+    expect(await handedIn()).toHaveLength(0)
+  })
+
+  it('counts a second press of the button once', async () => {
+    await give()
+    expect((await give()).error).toMatch(/already handed this in/)
+    expect(await handedIn()).toHaveLength(1)
+  })
+
+  it('adds another attempt beside the first, until they run out', async () => {
+    await give()
+    await give({ attempt: '2', body: doc('Better') })
+    expect((await give({ attempt: '3' })).error).toBe('You have used every attempt.')
+    expect((await handedIn()).map((s) => JSON.stringify(s.body))).toEqual([
+      expect.stringContaining('My essay'),
+      expect.stringContaining('Better'),
+    ])
+  })
+
+  it('takes late work until the last day for it, and says it is late', async () => {
+    clock.now = '2026-06-16T09:00:00.000Z'
+    expect((await give()).done).toBeTruthy()
+    const view = (await getAssignment('usr_donna', PSY, FINAL, clock.now))!
+    expect(view.attempts[0]!.isLate).toBe(true)
+    clock.now = '2026-06-18T00:00:00.000Z'
+    expect((await give({ attempt: '2' })).error).toMatch(/closed/)
+    expect(await handedIn()).toHaveLength(1)
+  })
+
+  it('is over at the due date when late work is not taken', async () => {
+    const late = { itemId: SOC, link: 'https://example.com' }
+    expect((await give(late)).error).toMatch(/closed/)
+    clock.now = '2026-04-24T12:00:00.000Z'
+    expect((await give(late)).done).toBeTruthy()
+  })
+
+  it('is only for students who can open the course', async () => {
+    who.id = 'usr_anisha' // Not in this course.
+    await expect(give()).rejects.toThrow('not found')
+    who.id = 'usr_maya' // Teaches it.
+    expect((await give()).error).toBe('Only students hand work in.')
+    who.id = 'usr_donna'
+    await getDb().update(courses).set({ publishedAt: null }).where(eq(courses.id, PSY))
+    await expect(give()).rejects.toThrow('not found')
+    expect(await handedIn()).toHaveLength(0)
+  })
+
+  it('does not take an item nobody hands in', async () => {
+    await expect(give({ itemId: 'gitm_psy101_quiz_1' })).rejects.toThrow('not found')
+  })
+
+  it('takes only files this student uploaded here and has not used', async () => {
+    const mine = await upload('usr_donna')
+    const carls = await upload('usr_carl')
+    const elsewhere = await upload('usr_donna', 'crs_soc101')
+    for (const other of [carls.id, elsewhere.id, 'file_none']) {
+      expect((await give({ fileId: [mine.id, other] })).error, other).toMatch(/no longer here/)
+    }
+    expect(await handedIn()).toHaveLength(0)
+    await give({ fileId: mine.id })
+    expect((await give({ attempt: '2', fileId: mine.id })).error).toMatch(/no longer here/)
+  })
+})
+
+describe('where a student sees it', () => {
+  it('lists each one with where it stands, for that student', async () => {
+    const list = async (userId: string) =>
+      (await getAssignments(userId, PSY, clock.now)).map((a) => [a.itemId, a.status])
+    expect(await list('usr_donna')).toEqual([
+      [PROPOSAL, 'marked'],
+      [FINAL, 'to-do'],
+    ])
+    expect(await list('usr_carl')).toEqual([
+      [PROPOSAL, 'missing'],
+      [FINAL, 'to-do'],
+    ])
+  })
+
+  it('never shows another student’s work or mark', async () => {
+    const view = (await getAssignment('usr_carl', PSY, PROPOSAL, clock.now))!
+    expect(view.attempts).toEqual([])
+    expect(view.mark).toBeNull()
+  })
+
+  it('is nowhere outside the course, or under another one', async () => {
+    expect(await getAssignment('usr_anisha', PSY, FINAL, clock.now)).toBeNull()
+    expect(await getAssignment('usr_donna', 'crs_soc101', FINAL, clock.now)).toBeNull()
+  })
+
+  it('is linked from the gradebook, where there is something to hand in', async () => {
+    const view = (await getGradebook('usr_donna', PSY, clock.now))!
+    expect(Object.keys(view.handInHrefs).sort()).toEqual([PROPOSAL, FINAL].sort())
+  })
+})
+
+describe('setting it up', () => {
+  const EXAM = 'gitm_psy101_quiz_1'
+  const settings = { courseId: PSY, itemId: EXAM, acceptsText: 'on', late: 'accept' }
+  const stored = async (id = EXAM) =>
+    (await getDb().select().from(assignments).where(eq(assignments.gradeItemId, id)))[0]
+  beforeEach(() => {
+    who.id = 'usr_maya'
+  })
+
+  it('starts, changes and stops', async () => {
+    await run(saveAssignment, { ...settings, attempts: '3', instructions: doc('Do this') })
+    expect(await stored()).toMatchObject({ acceptsText: true, acceptsFiles: false, maxAttempts: 3 })
+    await run(saveAssignment, { ...settings, late: 'until', lateUntil: '2026-04-30' })
+    expect(await stored()).toMatchObject({
+      latePolicy: 'until',
+      lateUntil: '2026-04-30T23:59:00.000Z',
+      maxAttempts: null,
+      instructions: null,
+    })
+    await run(stopCollecting, { courseId: PSY, itemId: EXAM })
+    expect(await stored()).toBeUndefined()
+  })
+
+  it('refuses settings that make no sense', async () => {
+    const { acceptsText: _none, ...nothing } = settings
+    const wrong: Record<string, string>[] = [
+      nothing,
+      { ...settings, late: 'perhaps' },
+      { ...settings, late: 'until' },
+      { ...settings, late: 'until', lateUntil: '2026-04-27' }, // The day it is due.
+      { ...settings, attempts: '0' },
+      { ...settings, itemId: 'gitm_mat201_homework_1' }, // Not Maya’s.
+    ]
+    for (const fields of wrong) {
+      expect((await run(saveAssignment, fields)).error, JSON.stringify(fields)).toBeTruthy()
+    }
+    expect(await stored()).toBeUndefined()
+    expect(await stored('gitm_mat201_homework_1')).toBeUndefined()
+  })
+
+  it('cannot be undone once there is work, which would be lost with it', async () => {
+    await getDb().delete(grades).where(eq(grades.gradeItemId, PROPOSAL))
+    const target = { courseId: PSY, itemId: PROPOSAL }
+    expect((await run(stopCollecting, target)).error).toMatch(/handed work in/)
+    expect((await run(deleteItem, target)).error).toMatch(/handed work in/)
+    expect(await handedIn(PROPOSAL)).toHaveLength(2)
+  })
+
+  it('shows the latest attempt, whether it was late, and whether it is marked yet', async () => {
+    const latest = async () => {
+      const [item] = await getDb().select().from(gradeItems).where(eq(gradeItems.id, PROPOSAL))
+      return (await getCollection(item!)).latest
+    }
+    expect(await latest()).toEqual({
+      usr_donna: { attempt: 2, whenLabel: 'Tue 5 May, 8:05am UTC', isLate: true, isNew: false },
+    })
+    who.id = 'usr_donna'
+    await give({ itemId: PROPOSAL, attempt: '3' })
+    expect((await latest()).usr_donna).toMatchObject({ attempt: 3, isNew: true })
+  })
+})
+
+describe('uploading', () => {
+  const post = (init: RequestInit & { course?: string } = {}) => {
+    const { course = PSY, ...rest } = init
+    return POST(
+      new Request(`https://olive.example/api/files?course=${course}`, {
+        method: 'POST',
+        body: 'hello',
+        ...rest,
+        headers: { 'x-file-name': 'r%C3%A9sum%C3%A9.txt', 'content-length': '5', ...rest.headers },
+      }),
+    )
+  }
+
+  it('keeps the file and answers with what the form needs', async () => {
+    const response = await post()
+    expect(response.status).toBe(200)
+    const file = await response.json()
+    expect(file).toEqual({ id: expect.stringMatching(/^file_/), name: 'résumé.txt', size: 5 })
+    expect(new TextDecoder().decode(kept.get(file.id))).toBe('hello')
+  })
+
+  it('is for people in the course', async () => {
+    who.id = null
+    expect((await post()).status).toBe(401)
+    who.id = 'usr_anisha'
+    expect((await post()).status).toBe(404)
+    who.id = 'usr_tomas' // An administrator, enrolled in nothing.
+    expect((await post()).status).toBe(200)
+    expect(await getDb().$count(files)).toBe(1)
+  })
+
+  it('refuses what has no name, no size, or too much of one', async () => {
+    expect((await post({ headers: { 'x-file-name': '' } })).status).toBe(400)
+    expect((await post({ headers: { 'x-file-name': '%' } })).status).toBe(400)
+    expect((await post({ headers: { 'content-length': '0' } })).status).toBe(400)
+    expect((await post({ headers: { 'content-length': '1000001' } })).status).toBe(413)
+    expect(await getDb().$count(files)).toBe(0)
+  })
+
+  it('leaves no record of a file that could not be kept', async () => {
+    broken.is = true
+    await expect(post()).rejects.toThrow('disk full')
+    expect(await getDb().$count(files)).toBe(0)
+  })
+
+  it('stops someone who only ever uploads', async () => {
+    for (let i = 0; i < 50; i++) await upload('usr_donna')
+    expect((await post()).status).toBe(429)
+    who.id = 'usr_carl'
+    expect((await post()).status).toBe(200)
+  })
+
+  it('takes the name and leaves the path', () => {
+    expect(cleanName('C:\\Users\\me\\essay.pdf')).toBe('essay.pdf')
+    expect(cleanName('../../etc/passwd')).toBe('passwd')
+    expect(cleanName('a"b\r\n.txt')).toBe('ab.txt')
+    expect(cleanName('  ')).toBe('file')
+    expect(cleanName(`${'x'.repeat(300)}.pdf`)).toMatch(/^x{196}\.pdf$/)
+  })
+})
+
+describe('who can read a file', () => {
+  const readers = async (id: string) => {
+    const able: string[] = []
+    for (const person of ['usr_donna', 'usr_carl', 'usr_anisha', 'usr_maya', 'usr_tomas', null]) {
+      who.id = person
+      if ((await fetchFile(id)).status === 200) able.push(String(person))
+    }
+    return able
+  }
+
+  it('is the student and the people teaching, for work handed in', async () => {
+    const file = await upload('usr_donna')
+    await give({ fileId: file.id })
+    expect(await readers(file.id)).toEqual(['usr_donna', 'usr_maya', 'usr_tomas'])
+  })
+
+  it('is everyone who can open the lesson, for a file in one', async () => {
+    const add = async (lessonId: string) => {
+      who.id = 'usr_maya'
+      const file = await upload('usr_maya')
+      const fields = { courseId: PSY, lessonId, kind: 'file', title: 'Reading', fileId: file.id }
+      expect((await run(addBlock, fields)).done).toBeTruthy()
+      return file.id
+    }
+    expect(await readers(await add(LESSON))).toEqual(
+      expect.arrayContaining(['usr_donna', 'usr_maya', 'usr_tomas']),
+    )
+    expect(await readers(await add(LESSON))).not.toContain('usr_anisha')
+    expect(await readers(await add(LOCKED))).toEqual(['usr_maya', 'usr_tomas'])
+  })
+
+  it('never lets one run as a page of this site', async () => {
+    const page = await upload('usr_donna', PSY, 'x.html', 'text/html')
+    const picture = await upload('usr_donna', PSY, 'é’s.png', 'image/png')
+    const drawing = await upload('usr_donna', PSY, 'x.svg', 'image/svg+xml')
+    for (const { id } of [page, drawing]) {
+      const { headers } = await fetchFile(id)
+      expect(headers.get('content-type')).toBe('application/octet-stream')
+      expect(headers.get('content-disposition')).toMatch(/^attachment/)
+      expect(headers.get('x-content-type-options')).toBe('nosniff')
+      expect(headers.get('content-security-policy')).toContain('sandbox')
+    }
+    const { headers } = await fetchFile(picture.id)
+    expect(headers.get('content-type')).toBe('image/png')
+    expect(headers.get('content-disposition')).toBe("inline; filename*=UTF-8''%C3%A9%E2%80%99s.png")
+  })
+
+  it('checks again before saying a kept copy is still good', async () => {
+    const file = await upload('usr_donna')
+    const fresh = { 'if-none-match': `"${file.id}"` }
+    expect((await fetchFile(file.id, fresh)).status).toBe(304)
+    who.id = 'usr_carl'
+    expect((await fetchFile(file.id, fresh)).status).toBe(404)
+  })
+})
+
+describe('a file in a lesson', () => {
+  const target = { courseId: PSY, lessonId: LESSON }
+  beforeEach(() => {
+    who.id = 'usr_maya'
+  })
+  const last = async () => (await getBlocks(LESSON)).at(-1)!
+
+  it('is a picture only when a browser can show it, and has a description', async () => {
+    const pdf = await upload('usr_maya')
+    const png = await upload('usr_maya', PSY, 'a.png', 'image/png')
+    const add = (fields: Record<string, string>) =>
+      run(addBlock, { ...target, kind: 'image', alt: 'A frog', ...fields })
+    expect((await add({ fileId: pdf.id })).error).toMatch(/picture/)
+    expect((await add({ fileId: png.id, alt: '' })).error).toMatch(/Describe/)
+    expect((await add({ fileId: '' })).error).toBeTruthy()
+    expect((await add({ fileId: png.id })).done).toBeTruthy()
+    expect(await last()).toMatchObject({ kind: 'image', file: { name: 'a.png' } })
+  })
+
+  it('cannot be a file a student handed in', async () => {
+    const work = await upload('usr_donna')
+    const state = await run(addBlock, { ...target, kind: 'file', title: 'X', fileId: work.id })
+    expect(state.error).toMatch(/no longer here/)
+  })
+
+  it('can be renamed, or replaced', async () => {
+    const [first, second] = [await upload('usr_maya'), await upload('usr_maya')]
+    await run(addBlock, { ...target, kind: 'file', title: 'One', fileId: first.id })
+    const { id: blockId } = await last()
+    const edit = { ...target, blockId, kind: 'file', title: 'Two' }
+    expect((await run(updateBlock, { ...edit, version: '1', fileId: first.id })).done).toBeTruthy()
+    expect((await run(updateBlock, { ...edit, version: '2', fileId: second.id })).done).toBeTruthy()
+    expect(await last()).toMatchObject({ data: { title: 'Two' }, file: { id: second.id } })
+  })
+})
+
+describe('sweeping up', () => {
+  const age = (id: string) =>
+    getDb()
+      .update(files)
+      .set({ createdAt: sql`now() - interval '2 days'` as unknown as string })
+      .where(eq(files.id, id))
+
+  it('removes old files nothing uses, and no others', async () => {
+    const [abandoned, recent, given, shown, elsewhere] = [
+      await upload('usr_donna'),
+      await upload('usr_donna'),
+      await upload('usr_donna'),
+      await upload('usr_maya'),
+      await upload('usr_donna', 'crs_soc101'),
+    ]
+    await give({ fileId: given.id })
+    who.id = 'usr_maya'
+    const block = { courseId: PSY, lessonId: LESSON }
+    await run(addBlock, { ...block, kind: 'file', title: 'X', fileId: shown.id })
+    for (const { id } of [abandoned, given, shown, elsewhere]) await age(id)
+
+    await sweepFiles(PSY)
+    expect([...kept.keys()].sort()).toEqual([recent.id, given.id, shown.id, elsewhere.id].sort())
+    expect(await getDb().$count(files)).toBe(4)
+
+    const [row] = await getDb().select().from(lessonBlocks).where(eq(lessonBlocks.fileId, shown.id))
+    await run(deleteBlock, { ...block, blockId: row!.id })
+    await sweepFiles(PSY)
+    expect(kept.has(shown.id)).toBe(false)
+  })
+})
+
+it('a course goes with everything in it, files included', async () => {
+  const file = await upload('usr_donna')
+  await give({ fileId: file.id })
+  await getDb().delete(enrollments).where(eq(enrollments.courseId, PSY))
+  await getDb().delete(courses).where(eq(courses.id, PSY))
+  expect(await getDb().$count(submissionFiles)).toBe(0)
+  expect(await getDb().$count(files)).toBe(0)
+})

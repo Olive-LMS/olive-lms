@@ -101,6 +101,16 @@ export function formatEventTime(iso: string): string {
 }
 
 /**
+ * A deadline or a receipt: `Wed 20 May, 11:59pm UTC`. Names its zone, because
+ * the reader's own clock can be on another day.
+ */
+export function formatDeadline(iso: string): string {
+  const [time, date] = formatEventTime(iso).split(', ')
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(iso).getUTCDay()]
+  return `${weekday} ${date}, ${time} UTC`
+}
+
+/**
  * Which week of the term `now` falls in, and that week's date span:
  * `Week 7 · May 18–24`. Weeks run Monday–Sunday from the term's start date.
  * `termStartsOn` is a bare date with no time-of-day, so it is parsed as UTC

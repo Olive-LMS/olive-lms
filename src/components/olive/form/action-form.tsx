@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'
-import type { FormAction } from '@/lib/form-state'
+import type { FormAction, FormState } from '@/lib/form-state'
 import { cn } from '@/lib/utils'
 import { FormError } from './field'
 
@@ -31,12 +31,17 @@ export function ActionForm({
   className?: string
   children: React.ReactNode
 }) {
-  const [state, submit, pending] = useActionState(action, {})
+  const [state, submit, pending] = useActionState<FormState, FormData>(async (previous, data) => {
+    const next = await action(previous, data)
+    // Said here and not in an effect, because what was saved can replace this
+    // form on the page, and an effect of a form that is gone never runs.
+    if (next.done) toast.success(next.done)
+    return next
+  }, {})
   const form = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     if (!state.done) return
-    toast.success(state.done)
     if (adds) form.current?.reset()
     else form.current?.closest('details')?.removeAttribute('open')
   }, [state, adds])

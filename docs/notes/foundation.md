@@ -468,15 +468,16 @@ from `src/server/adapters/email/index.ts`.
 **What a reader must understand:** Every external service Olive talks to
 — email, identity, object storage, video hosting, search — is reached
 through an interface declared once in `src/server/adapters/types.ts`.
-Application code depends on the interface, never on a vendor SDK. Email
-is the one fully wired up so far: `createEmailTransport(env)` reads
+Application code depends on the interface, never on a vendor SDK. For email,
+`createEmailTransport(env)` reads
 `EMAIL_PROVIDER` (`resend`, `sendgrid`, or `smtp`) from the validated
 `Env` and returns an `EmailTransport` backed by the matching
 implementation in `src/server/adapters/email/` — `resend.ts`,
-`sendgrid.ts`, or `smtp.ts`. `IdentityProvider`, `ObjectStorage`,
-`VideoHost`, and `SearchIndex` are declared in the same file with no
+`sendgrid.ts`, or `smtp.ts`. `ObjectStorage` is covered in
+`docs/notes/assignments.md`. `IdentityProvider`, `VideoHost`, and
+`SearchIndex` are declared in the same file with no
 implementation yet; that is intentional, not an oversight — it means
-nothing can be written against a specific identity, storage, video, or
+nothing can be written against a specific identity, video, or
 search vendor until the corresponding adapter exists.
 **How to use it:** Pick `EMAIL_PROVIDER` in your environment and set the
 one variable it requires: `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY`
@@ -557,7 +558,7 @@ in shape. If a provider's mock is missing or fails to intercept its SDK's
 import, an unmocked SDK call reaches the real API and fails on the fake
 test credentials rather than silently passing, which is what makes the
 mocked run trustworthy as evidence no test sends real mail.
-`ObjectStorage`, `IdentityProvider`, `VideoHost`, and `SearchIndex` have
+`IdentityProvider`, `VideoHost`, and `SearchIndex` have
 no backing implementation and must not be given one just to look
 complete — a stub implementation would let feature code compile against
 a vendor that was never actually chosen or configured.
@@ -565,8 +566,7 @@ a vendor that was never actually chosen or configured.
 Olive at whatever SMTP relay, identity provider, or storage bucket the
 institution already runs, without editing application code — that is
 what makes "open source" also mean "actually deployable elsewhere."
-Declaring all five interfaces up front, before any of the last four has
-a consumer, is what stops a future feature from importing a vendor SDK
+Declaring every interface up front, before it has a consumer, is what stops a future feature from importing a vendor SDK
 directly out of convenience: the interface exists first, so there is
 never a moment where the only way to reach that service is through one
 vendor's client. The email contract test is written once, against the

@@ -11,6 +11,7 @@ coverage/
 playwright-report/
 test-results/
 e2e/.auth/
+/storage/
 .DS_Store
 
 # Local planning artifacts must never be committed

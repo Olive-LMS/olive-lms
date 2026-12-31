@@ -1,3 +1,5 @@
+import { FileLink } from '@/components/olive/file-link'
+import { fileHref } from '@/lib/files'
 import type { Cue } from '@/lib/transcript'
 import type { BlockView } from '@/server/queries/lesson'
 import { LessonVideo } from './lesson-video'
@@ -51,6 +53,24 @@ export function LessonBlock({
               Open in a new tab
             </a>
           </p>
+        </div>
+      )
+    case 'image':
+      return (
+        <div className="rounded-lg bg-card p-3.5 shadow-card-lg">
+          {/* eslint-disable-next-line @next/next/no-img-element -- its size is not known, and
+              the image optimizer would ask for it without the reader's session. */}
+          <img
+            src={fileHref(block.file.id)}
+            alt={block.data.alt}
+            className="mx-auto max-h-[70vh] max-w-full rounded-md"
+          />
+        </div>
+      )
+    case 'file':
+      return (
+        <div className="rounded-lg bg-card p-3.5 shadow-card-lg">
+          <FileLink file={block.file} title={block.data.title} />
         </div>
       )
   }

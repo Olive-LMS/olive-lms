@@ -3,11 +3,19 @@
 import { and, eq, gt } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/db/client'
-import { enrollments, gradeCategories, gradeItems, grades, users } from '@/db/schema'
+import {
+  assignments,
+  enrollments,
+  gradeCategories,
+  gradeItems,
+  grades,
+  submissions,
+  users,
+} from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
 import { requestNow } from '@/server/clock'
 import { requireTaughtCourse } from './access'
-import { day, field, refuse, requiredText, saved } from '../form'
+import { day, endOf, field, refuse, requiredText, saved } from '../form'
 
 const GONE = 'That is no longer in this course. Reload the page.'
 
@@ -96,9 +104,6 @@ async function categoryIsIn(courseId: string, categoryId: string): Promise<boole
   return (await getDb().$count(gradeCategories, here)) > 0
 }
 
-/** Work due on a day can arrive until that day ends. */
-const endOf = (due: string) => `${due}T23:59:00.000Z`
-
 export async function addItem(_previous: FormState, form: FormData): Promise<FormState> {
   const { course } = await requireTaughtCourse(form.get('courseId'))
   const parsed = readItem(form)
@@ -150,6 +155,12 @@ export async function deleteItem(_previous: FormState, form: FormData): Promise<
     if (!current) return refuse(GONE)
     if ((await tx.$count(grades, eq(grades.gradeItemId, current.id))) > 0) {
       return refuse('This has marks. Clear them before deleting it.')
+    }
+    // Held so that work cannot arrive between the count and the delete, which
+    // would take it along.
+    await tx.select().from(assignments).where(eq(assignments.gradeItemId, current.id)).for('update')
+    if ((await tx.$count(submissions, eq(submissions.gradeItemId, current.id))) > 0) {
+      return refuse('Students have handed work in for this, so it has to stay.')
     }
     await tx.delete(gradeItems).where(eq(gradeItems.id, current.id))
     return saved('Item deleted.')

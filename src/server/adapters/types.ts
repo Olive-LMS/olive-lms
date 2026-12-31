@@ -34,12 +34,24 @@ export interface IdentityProvider {
   callback(params: Record<string, string>): Promise<IdentityClaims>
 }
 
+/**
+ * Where uploaded files are kept. A file goes in and comes out through the
+ * application, so storage never has to be reachable from a browser and every
+ * download can be checked against who is asking.
+ *
+ * A key is one path segment of letters, digits, `_` and `-`.
+ */
 export interface ObjectStorage {
-  presignUpload(
+  /** Keeps nothing under `key` unless all `size` bytes arrive. */
+  put(
     key: string,
+    body: ReadableStream<Uint8Array>,
+    size: number,
     contentType: string,
-  ): Promise<{ url: string; fields: Record<string, string> }>
-  presignDownload(key: string, expiresInSeconds: number): Promise<string>
+  ): Promise<void>
+  /** The file's bytes, or null when there is nothing under `key`. */
+  get(key: string): Promise<ReadableStream<Uint8Array> | null>
+  /** Succeeds when there was nothing to delete. */
   delete(key: string): Promise<void>
 }
 

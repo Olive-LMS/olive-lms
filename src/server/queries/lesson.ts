@@ -1,10 +1,11 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { courses, lessonBlocks, lessons, notes, transcriptCues, units } from '@/db/schema'
+import { courses, files, lessonBlocks, lessons, notes, transcriptCues, units } from '@/db/schema'
 import type { LessonBlockContent, LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
 import { courseStanding, isEnrolled } from './enrollment'
 import { formatCueTime } from '@/lib/format'
+import type { FileView } from '@/lib/files'
 import { courseHref, lessonHref } from '@/lib/routes'
 
 export type StepperStep = {
@@ -22,7 +23,12 @@ export type NoteView = {
   timeLabel: string | null
   body: string
 }
-export type BlockView = { id: string } & LessonBlockContent
+export type BlockView = { id: string } & (
+  | Exclude<LessonBlockContent, { fileId: string }>
+  // What storage knows about the file, in place of its bare id.
+  | (Omit<Extract<LessonBlockContent, { kind: 'image' }>, 'fileId'> & { file: FileView })
+  | (Omit<Extract<LessonBlockContent, { kind: 'file' }>, 'fileId'> & { file: FileView })
+)
 
 export type LessonView = {
   id: string
@@ -178,13 +184,14 @@ export async function getLesson(
 /** A lesson's material, in order. Not gated: the caller has decided who is reading. */
 export async function getBlocks(lessonId: string): Promise<(BlockView & { version: number })[]> {
   const rows = await getDb()
-    .select()
+    .select({ block: lessonBlocks, file: { id: files.id, name: files.name, size: files.size } })
     .from(lessonBlocks)
+    .leftJoin(files, eq(files.id, lessonBlocks.fileId))
     .where(eq(lessonBlocks.lessonId, lessonId))
     .orderBy(asc(lessonBlocks.ordinal), asc(lessonBlocks.id))
   return rows.map(
-    ({ id, kind, data, version }) =>
-      // `kind` and `data` are written together, from one checked value.
-      ({ id, kind, data, version }) as BlockView & { version: number },
+    ({ block: { id, kind, data, version }, file }) =>
+      // `kind`, `data` and the file are written together, from one checked value.
+      ({ id, kind, data, version, ...(file && { file }) }) as BlockView & { version: number },
   )
 }

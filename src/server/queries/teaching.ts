@@ -1,9 +1,20 @@
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { enrollments, lessons, terms, transcriptCues, units, users } from '@/db/schema'
-import type { GradeCategory, GradeItem, LessonKind, Term } from '@/fixtures/types'
-import { formatClock } from '@/lib/format'
+import {
+  assignments,
+  enrollments,
+  grades,
+  lessons,
+  submissions,
+  terms,
+  transcriptCues,
+  units,
+  users,
+} from '@/db/schema'
+import type { Assignment, GradeCategory, GradeItem, LessonKind, Term } from '@/fixtures/types'
+import { formatClock, formatDeadline } from '@/lib/format'
 import { formatTranscript } from '@/lib/transcript'
+import { isLate } from '@/server/derive/hand-in'
 import { computeCourseGrade } from '@/server/grading/compute'
 import type { TaughtCourse } from '@/server/teaching/access'
 import { classAssessment } from './assessment'
@@ -226,5 +237,44 @@ export async function getMarkbook(course: TaughtCourse): Promise<Markbook> {
           ),
         }
       }),
+  }
+}
+
+export type HandIn = { attempt: number; whenLabel: string; isLate: boolean; isNew: boolean }
+
+export type Collection = {
+  /** Null when this item is only marked. */
+  assignment: Assignment | null
+  /** Each student's latest hand-in, by user id. */
+  latest: Record<string, HandIn>
+}
+
+/** What students have handed in for one item, and how they are asked to. */
+export async function getCollection(item: GradeItem): Promise<Collection> {
+  const db = getDb()
+  const [[assignment], rows, marks] = await Promise.all([
+    db.select().from(assignments).where(eq(assignments.gradeItemId, item.id)),
+    db
+      .select()
+      .from(submissions)
+      .where(eq(submissions.gradeItemId, item.id))
+      .orderBy(asc(submissions.attempt)),
+    db.select().from(grades).where(eq(grades.gradeItemId, item.id)),
+  ])
+  const gradedAt = new Map(marks.map((g) => [g.userId, g.gradedAt]))
+  return {
+    assignment: assignment ?? null,
+    // In order of attempt, so a later one takes the place of an earlier.
+    latest: Object.fromEntries(
+      rows.map((row) => [
+        row.userId,
+        {
+          attempt: row.attempt,
+          whenLabel: formatDeadline(row.submittedAt),
+          isLate: isLate(row.submittedAt, item.dueAt),
+          isNew: row.submittedAt > (gradedAt.get(row.userId) ?? ''),
+        },
+      ]),
+    ),
   }
 }

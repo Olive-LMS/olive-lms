@@ -1,6 +1,8 @@
+import { startTransition, useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { toast } from '@/components/ui/sonner'
 import type { FormAction } from '@/lib/form-state'
 import { ActionButton } from './action-button'
 import { ActionForm } from './action-form'
@@ -56,6 +58,31 @@ describe('ActionForm', () => {
     details.open = true
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(details.open).toBe(false))
+  })
+})
+
+describe('a form that what it saved replaces', () => {
+  it('still says that it saved', async () => {
+    const success = vi.spyOn(toast, 'success')
+    function Page() {
+      const [mark, setMark] = useState('')
+      return (
+        <ActionForm
+          key={mark}
+          action={async (_previous, form) => {
+            startTransition(() => setMark(String(form.get('mark'))))
+            return { done: 'Saved 1 mark.' }
+          }}
+          submitLabel="Save"
+        >
+          <Field label="Mark" name="mark" defaultValue={mark} />
+        </ActionForm>
+      )
+    }
+    render(<Page />)
+    await userEvent.type(screen.getByLabelText('Mark'), '18')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(success).toHaveBeenCalledExactlyOnceWith('Saved 1 mark.'))
   })
 })
 
