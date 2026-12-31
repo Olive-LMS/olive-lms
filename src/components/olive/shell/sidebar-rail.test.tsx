@@ -17,6 +17,15 @@ describe('SidebarRail', () => {
     expect(screen.getAllByRole('link')).toHaveLength(LEARNER_NAV.length + 1) // + the logo home link
   })
 
+  it('shows the Olive logo inside the home link, named once', () => {
+    render(<SidebarRail nav={LEARNER_NAV} />)
+    const home = screen.getByRole('link', { name: 'Olive home' })
+    expect(home).toHaveAttribute('href', '/dashboard')
+    const logo = home.querySelector('img')
+    expect(logo).toHaveAttribute('src', '/olive-logo.svg')
+    expect(logo).toHaveAttribute('alt', '')
+  })
+
   it('marks exactly one item as the current page', () => {
     render(<SidebarRail nav={LEARNER_NAV} />)
     const current = screen
