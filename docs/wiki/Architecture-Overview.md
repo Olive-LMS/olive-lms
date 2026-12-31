@@ -615,7 +615,7 @@ filter by user and enrollment, which already belong to one institution. See
 
 Every pull request, and every push to `main`, runs the type check, the linter,
 the formatting check, the unit suite with file storage tested against a real
-MinIO, and a Playwright suite that migrates a real
+S3 service, and a Playwright suite that migrates a real
 Postgres, loads the demo data and drives a production build. They run side by
 side, and a job named `ci` passes when all of them have. A change to
 documentation alone skips the build and the browser. The browser suite scans with

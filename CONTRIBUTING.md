@@ -5,7 +5,7 @@
 ```bash
 pnpm install
 cp .env.example .env
-docker compose up -d --wait      # postgres, minio, mailpit
+docker compose up -d --wait      # postgres, s3, mailpit
 pnpm db:migrate
 pnpm dev
 ```

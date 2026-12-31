@@ -79,13 +79,15 @@ it. Files go through Olive, which checks who is asking every time. If a proxy
 sits in front of Olive, let it accept bodies as large as `UPLOAD_MAX_MB`, which
 is 100 megabytes unless you change it.
 
-To try it with the MinIO that `docker compose` starts, make the bucket once and
+To try it with the `s3` service that `docker compose` starts, make the bucket once and
 use the values in `.env.example`:
 
 ```bash
-docker compose exec minio sh -c \
-  'mc alias set local http://localhost:9000 olive olive-secret && mc mb local/olive'
+docker compose exec s3 mkdir /data/olive
 ```
+
+That service is [Versity's gateway](https://github.com/versity/versitygw), which
+keeps each bucket as a folder.
 
 ### Adding a kind of storage
 
