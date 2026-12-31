@@ -488,6 +488,15 @@ so no call site carries its own size/stroke pair to keep in sync with the
 other 49. An icon with no accessible name renders `aria-hidden="true"`;
 naming it with `aria-label` drops that and adds `role="img"` instead.
 
+## Logo
+
+The Olive wordmark is `public/olive-logo.svg`, served at `/olive-logo.svg`.
+The navigation rail renders it at 68 by 25px inside the 88px column, as the
+link home. Its colours belong to the artwork rather than to the token layer,
+so it does not change between themes. Render it with an empty `alt` inside a
+control that already has a name, and with `alt="Olive"` anywhere it stands
+alone.
+
 ## Illustrations
 
 `CourseSummit` and `CourseStart`, from

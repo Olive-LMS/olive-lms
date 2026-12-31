@@ -12,8 +12,12 @@ import { stateFor } from './e2e/accounts'
  */
 const TIME_ZONE = 'America/Los_Angeles'
 
-/** Apart from the development server's port, so a run never tests whatever is open there. */
-const PORT = 3100
+/**
+ * Apart from the development server's port, so a run never tests whatever is
+ * open there. `E2E_PORT` moves a run to another port and database, so that two
+ * checkouts on one machine can run at once.
+ */
+const PORT = Number(process.env.E2E_PORT ?? 3100)
 const APP_URL = `http://localhost:${PORT}`
 
 /**
@@ -21,19 +25,25 @@ const APP_URL = `http://localhost:${PORT}`
  * reloads the demo data into it.
  */
 const database = new URL(process.env.DATABASE_URL ?? 'postgres://olive:olive@localhost:5433/olive')
-database.pathname = '/olive_e2e'
+database.pathname = PORT === 3100 ? '/olive_e2e' : `/olive_e2e_${PORT}`
+
+const CI = Boolean(process.env.CI)
 
 export default defineConfig({
   testDir: './e2e',
-  use: { baseURL: APP_URL, timezoneId: TIME_ZONE },
+  // A `.only` left in would quietly skip every other test.
+  forbidOnly: CI,
+  reporter: CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL: APP_URL, timezoneId: TIME_ZONE, trace: CI ? 'retain-on-failure' : 'off' },
   projects: [
     { name: 'accounts', testMatch: /accounts\.setup\.ts/ },
     { name: 'chromium', dependencies: ['accounts'], use: { storageState: stateFor('learner') } },
   ],
   webServer: {
-    command: 'pnpm e2e:serve',
+    // Several machines sharing one run are each given the finished build.
+    command: process.env.E2E_PREBUILT ? 'pnpm e2e:serve' : 'pnpm build && pnpm e2e:serve',
     url: `${APP_URL}/sign-in`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !CI,
     timeout: 240_000,
     env: {
       TZ: TIME_ZONE,
