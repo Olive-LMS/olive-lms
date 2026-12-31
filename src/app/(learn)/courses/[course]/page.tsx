@@ -6,6 +6,7 @@ import { ActivityFeed } from '@/components/olive/activity-feed'
 import { CourseJourney } from '@/components/olive/course/course-journey'
 import { RightRailCard } from '@/components/olive/course/right-rail-card'
 import { Badge } from '@/components/ui/badge'
+import { gradesHref } from '@/lib/routes'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { getCourseDetail } from '@/server/queries/course-detail'
@@ -13,8 +14,8 @@ import { getCourseDetail } from '@/server/queries/course-detail'
 /**
  * The four course sections the design tabs between. None of the four are
  * built as ARIA tabs (`role="tablist"`/`role="tab"`): "Grade book" is a page
- * navigation, not a panel switch — it leaves this screen for `/grades` — and
- * a tab whose activation navigates away rather than swapping a panel in
+ * navigation, not a panel switch — it leaves this screen for this course's
+ * grade book — and a tab whose activation navigates away rather than swapping a panel in
  * place is not what the tab pattern is for, regardless of whether the other
  * three have anywhere to go. "Syllabus" and "Resources" have no screen built
  * yet, the same "present but wired to nothing" placeholder `dashboard/
@@ -23,12 +24,13 @@ import { getCourseDetail } from '@/server/queries/course-detail'
  * linked: it names the page already on screen, so it renders the same way
  * the last, non-linked crumb in `Breadcrumbs` does.
  */
-const COURSE_TABS = [
-  { label: 'Overview', href: undefined },
-  { label: 'Syllabus', href: undefined },
-  { label: 'Grade book', href: '/grades' },
-  { label: 'Resources', href: undefined },
-] as const
+const courseTabs = (courseId: string) =>
+  [
+    { label: 'Overview', href: undefined },
+    { label: 'Syllabus', href: undefined },
+    { label: 'Grade book', href: gradesHref(courseId) },
+    { label: 'Resources', href: undefined },
+  ] as const
 
 const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
 
@@ -58,7 +60,7 @@ export default async function CourseDetailPage({
         aria-label="Course sections"
         className="mb-5 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
       >
-        {COURSE_TABS.map((tab) =>
+        {courseTabs(view.id).map((tab) =>
           tab.href ? (
             <Link
               key={tab.label}
