@@ -642,9 +642,40 @@ Olive ships single-institution: one deployment serves one organization.
 `organizations` is the tenant root; a normal deployment holds exactly one
 row in it, created at `/setup`. Every table an institution owns carries an
 `org_id` column referencing it. The authentication library's own tables do
-not, and reach it through their user. Queries do not filter on `org_id`: they
-filter by user and enrollment, which already belong to one institution. See
+not, and reach it through their user. See
 `docs/adr/0004-org-id-from-first-migration.md` in the repository for why.
+
+**Nothing one institution's people do reads, answers with or changes what is
+another's.** Most queries keep to that by filtering on the user, or on a course
+the user has been let into, both of which belong to one institution. A lookup
+by an id that came with the request has nothing else to go by, so it names the
+institution, or the course, in the same `where`.
+
+`src/server/isolation.test.ts` holds all of the server to it. It keeps Larch
+College alone in one database, and beside a second institution in another, and
+does each thing in both as somebody at Larch. The answer, the rows out of every
+statement and the rows left behind have to be the same, and the second
+institution's rows have to be untouched. Each id a request sends is also tried
+as each of the second institution's, which has to go exactly as it does for an
+id that does not exist.
+
+What it tries is found by reading the source: every exported function under
+`src/server/`, and every page, layout and route handler, through which the
+database can be reached. To add one of them, or a table:
+
+- **A new function, page, layout or handler** fails the test until the test file
+  says how to do it: who does it, and what the request sends. A page that takes
+  nothing from its address needs no entry. A function that relies on its caller
+  having checked something says so with `given`, which a page, an action or a
+  handler cannot.
+- **A new table** fails it until both institutions in
+  `src/test/two-institutions.ts` have rows in it. The second needs at least two,
+  one sorting before Larch's and one after, so that a query for the first or the
+  last row meets a foreign one.
+
+First-time setup and signing in are marked `readsAll`, because they happen
+before anyone's institution is known. Only the reading is excused: what they
+answer and write is compared like everything else.
 
 ## Continuous integration
 

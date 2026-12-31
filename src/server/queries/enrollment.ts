@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { courses, enrollments, lessonProgress, lessons, units } from '@/db/schema'
 import type { Course, Lesson, LessonProgress, ReleaseRule, Unit } from '@/fixtures/types'
+import type { CurrentUser } from '@/server/auth/current-user'
 import { deriveUnitStates, type UnitState } from '@/server/derive/unit-state'
 
 /**
@@ -127,7 +128,7 @@ export type OpenLesson = typeof lessons.$inferSelect
 
 /** The lesson, if this person could open it at `now`, which `getLesson` decides the same way. */
 export async function openLesson(
-  userId: string,
+  user: Pick<CurrentUser, 'id' | 'orgId'>,
   lessonId: string,
   now: string,
 ): Promise<OpenLesson | null> {
@@ -135,8 +136,8 @@ export async function openLesson(
     .select({ lesson: lessons, courseId: units.courseId })
     .from(lessons)
     .innerJoin(units, eq(units.id, lessons.unitId))
-    .where(eq(lessons.id, lessonId))
-  if (!found || !(await isEnrolled(userId, found.courseId))) return null
-  const { states } = await courseStanding(found.courseId, userId, now)
+    .where(and(eq(lessons.id, lessonId), eq(lessons.orgId, user.orgId)))
+  if (!found || !(await isEnrolled(user.id, found.courseId))) return null
+  const { states } = await courseStanding(found.courseId, user.id, now)
   return states[found.lesson.unitId] === 'locked' ? null : found.lesson
 }

@@ -67,16 +67,16 @@ export async function updateCategory(_previous: FormState, form: FormData): Prom
 export async function deleteCategory(_previous: FormState, form: FormData): Promise<FormState> {
   const { course } = await requireTaughtCourse(form.get('courseId'))
   const id = field(form, 'categoryId')
+  const here = and(eq(gradeCategories.id, id), eq(gradeCategories.courseId, course.id))
   return getDb().transaction(async (tx) => {
     // Held so that an item cannot arrive between the count and the delete,
     // which would take it along.
-    await tx.select().from(gradeCategories).where(eq(gradeCategories.id, id)).for('update')
+    const [current] = await tx.select().from(gradeCategories).where(here).for('update')
+    if (!current) return refuse(GONE)
     if ((await tx.$count(gradeItems, eq(gradeItems.categoryId, id))) > 0) {
       return refuse('Move or delete the items in this category first.')
     }
-    await tx
-      .delete(gradeCategories)
-      .where(and(eq(gradeCategories.id, id), eq(gradeCategories.courseId, course.id)))
+    await tx.delete(gradeCategories).where(here)
     return saved('Category deleted.')
   })
 }

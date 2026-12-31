@@ -30,6 +30,53 @@ server setting.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Keeping institutions apart
+
+**Audience:** Contributors adding a query, an action, a page or a table.
+
+**Public surface:** `src/server/isolation.test.ts`, which says how to do each
+operation; `crossings`, `openInstitutions` and the `Case` type from
+`src/test/isolation.ts`; `findOperations` from `src/test/operations.ts`; the
+rows in `src/test/two-institutions.ts`.
+
+**What a reader must understand:** Here an operation is anything that reaches
+the database: an exported function under `src/server/`, a page, a layout or a
+route handler, and not only what is in `src/server/operations/`. Each is done in
+a database where Larch College is alone and in one it shares with Birch and
+Willow Institute. Any difference between the two is a failure: in the answer, in
+a row that any statement returned, or in what is left behind. An id of Larch's
+in `sends` is also replaced by each of the other institution's of the same kind,
+one at a time, and then all together.
+
+A new operation goes in `PAGES`, `ACTIONS` or `FUNCTIONS` in the test file. Use
+`sends` for whatever comes from a request and `given` for what the caller has
+already checked. The ordinary use of an operation has to succeed, and an action
+has to change something, or the entry is refused as proving nothing.
+
+A lookup by an id from a request puts the institution or the course in the same
+`where`. Finding the row first and checking whose it is afterwards fails, even
+if the answer is a refusal.
+
+**Gotchas:** An entry proves only the path its input takes, so choose input
+that gets past the early refusals and reaches as many statements as it can.
+
+Everything runs in a transaction that is rolled back, on a clock
+and random values that stand still, so a new row is the same row in both
+databases. `given` moves the proof to the callers, so read what calls the
+function before using it. Discovery follows names through imports, and stops
+with an error at an export it cannot follow or an exported object that holds
+queries.
+
+**Why it is this way:** An installation holds one institution, so nothing on
+screen would ever show a query that forgot whose rows it wanted. Looking for
+foreign names in an answer misses a count that is too high and a refusal that
+gives away what exists; comparing with a world where the other institution was
+never there misses neither. The institutions differ in shape, and the foreign
+rows sort on both sides of Larch's, because two mirror images would let a
+swapped id or a query for the first row look right.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
 ## The demo institution
 
 **Audience:** Contributors, and anyone evaluating Olive.
