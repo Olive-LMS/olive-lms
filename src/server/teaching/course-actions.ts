@@ -11,7 +11,7 @@ import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { requireTaughtCourse } from './access'
-import { field, refuse, requiredText, saved } from './form'
+import { field, refuse, requiredText, saved } from '../form'
 
 const details = z.object({
   code: z.string().min(1, 'Enter a course code.').max(20, 'Use a code of at most 20 characters.'),

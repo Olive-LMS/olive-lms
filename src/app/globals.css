@@ -117,6 +117,62 @@
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
   }
+  /* Formatted text, in the editor and on the lesson screen alike. */
+  .rich-text {
+    font-size: 15px;
+    line-height: 1.65;
+    overflow-wrap: break-word;
+  }
+  .rich-text > * + * {
+    margin-top: 0.75em;
+  }
+  .rich-text h2,
+  .rich-text h3 {
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .rich-text > * + :is(h2, h3) {
+    margin-top: 1.4em;
+  }
+  .rich-text h2 {
+    font-size: 20px;
+  }
+  .rich-text h3 {
+    font-size: 16px;
+  }
+  .rich-text :is(ul, ol) {
+    padding-left: 1.5em;
+  }
+  .rich-text ul {
+    list-style: disc;
+  }
+  .rich-text ol {
+    list-style: decimal;
+  }
+  .rich-text blockquote {
+    border-left: 3px solid var(--olive-mint);
+    padding-left: 1em;
+  }
+  .rich-text a {
+    color: var(--primary-strong);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .rich-text :is(code, pre) {
+    background-color: var(--muted);
+    border-radius: var(--radius-xs);
+    padding: 0.1em 0.35em;
+  }
+  .rich-text pre {
+    overflow-x: auto;
+    padding: 0.75em 1em;
+  }
+  .rich-text pre code {
+    padding: 0;
+  }
+  .rich-text hr {
+    border-color: var(--border);
+  }
   /* The visible indicator is the opaque outline, not the glow. --ring is a
      translucent brand green (1.31:1 light, 2.37:1 dark once composited),
      well under the 3:1 WCAG 2.4.7 and 1.4.11 require of a focus indicator,

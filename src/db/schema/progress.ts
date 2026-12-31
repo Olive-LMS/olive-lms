@@ -44,7 +44,8 @@ export const notes = pgTable(
     lessonId: text('lesson_id')
       .notNull()
       .references(() => lessons.id, { onDelete: 'cascade' }),
-    atSeconds: integer('at_seconds').notNull(),
+    /** How far into the lesson's video it was written, or null for a note on the whole lesson. */
+    atSeconds: integer('at_seconds'),
     body: text('body').notNull(),
     createdAt: createdAt(),
   },

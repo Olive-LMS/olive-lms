@@ -12,8 +12,8 @@ describe('Icon', () => {
     }
   })
 
-  it('covers all 50 icons from the handoff set', () => {
-    expect(ICON_NAMES).toHaveLength(50)
+  it('covers the 50 icons from the handoff set and the 12 added for lessons', () => {
+    expect(ICON_NAMES).toHaveLength(62)
   })
 
   it('applies the Olive defaults of 20px at 1.8 stroke', () => {

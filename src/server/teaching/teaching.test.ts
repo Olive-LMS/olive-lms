@@ -24,6 +24,7 @@ import { taughtCourses } from './access'
 import * as content from './content-actions'
 import * as course from './course-actions'
 import * as grading from './grading-actions'
+import * as material from './material-actions'
 import * as roster from './roster-actions'
 
 vi.mock('@/db/client', () => import('@/test/db'))
@@ -124,7 +125,7 @@ describe('whose course it is', () => {
       title: 'Hijacked',
       direction: 'down',
     }
-    for (const actions of [content, roster, grading]) {
+    for (const actions of [content, material, roster, grading]) {
       for (const action of Object.values(actions)) {
         await expect(run(action, fields)).rejects.toThrow('not found')
       }

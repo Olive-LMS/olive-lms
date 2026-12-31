@@ -5,9 +5,12 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import type { LessonBlockContent } from '@/fixtures/types'
 import { createdAt, id, instant, orgId } from '../columns'
 import { courses } from './catalog'
 
@@ -67,6 +70,38 @@ export const lessons = pgTable(
     index('lessons_unit_id_idx').on(t.unitId),
     check('lessons_kind_check', sql`${t.kind} in ('video', 'reading', 'practice', 'quiz')`),
     check('lessons_duration_check', sql`${t.durationSeconds} >= 0`),
+  ],
+)
+
+/**
+ * What a lesson is made of, in order. `data` is checked where it is written,
+ * by `readBlock` in `src/server/teaching/material.ts`.
+ *
+ * A lesson has one video at most, because a transcript, a note's timestamp and
+ * the place a student got to are all a number of seconds into _the_ video.
+ */
+export const lessonBlocks = pgTable(
+  'lesson_blocks',
+  {
+    id: id('blk'),
+    orgId: orgId(),
+    lessonId: text('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    ordinal: integer('ordinal').notNull(),
+    kind: text('kind', { enum: ['text', 'video', 'embed'] }).notNull(),
+    data: jsonb('data').$type<LessonBlockContent['data']>().notNull(),
+    /** Goes up by one on every edit, so an edit to an older copy can be told apart. */
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('lesson_blocks_org_id_idx').on(t.orgId),
+    index('lesson_blocks_lesson_id_idx').on(t.lessonId),
+    uniqueIndex('lesson_blocks_one_video_unique')
+      .on(t.lessonId)
+      .where(sql`${t.kind} = 'video'`),
+    check('lesson_blocks_kind_check', sql`${t.kind} in ('text', 'video', 'embed')`),
   ],
 )
 

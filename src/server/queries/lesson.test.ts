@@ -193,4 +193,13 @@ describe('getLesson', () => {
     expect(view).not.toHaveProperty('required')
     expect(view!.steps[0]).not.toHaveProperty('durationSeconds')
   })
+
+  it('carries the lesson’s own material in order, and the way on', async () => {
+    const at = ['crs_psy101', 'unit_psy101_6'] as const
+    const view = await getLesson(CURRENT_USER_ID, ...at, 'lsn_psy101_6_2', REFERENCE_NOW)
+    expect(view!.blocks.map((b) => b.id)).toEqual(['blk_psy101_6_2_1', 'blk_psy101_6_2_2'])
+    expect(view!.nextHref).toMatch(/lsn_psy101_6_3$/)
+    const last = await getLesson(CURRENT_USER_ID, ...at, 'lsn_psy101_6_3', REFERENCE_NOW)
+    expect(last!.nextHref).toBeNull()
+  })
 })

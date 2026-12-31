@@ -333,8 +333,9 @@ inherits that guarantee for free.
 `src/components/olive/icon.tsx`
 **What a reader must understand:** Olive's icon set is drawn from
 `lucide-react`, reached only through this one wrapper — feature code never
-imports `lucide-react` directly. The wrapper's `ICONS` map pins each of the
-design's 50 icon names to a lucide component; `IconName` is `keyof typeof
+imports `lucide-react` directly. The wrapper's `ICONS` map pins each icon
+name to a lucide component: the design's 50, and 12 more for controls the
+design does not draw, such as the text editor's toolbar; `IconName` is `keyof typeof
 ICONS` and `ICON_NAMES` is `Object.keys(ICONS)`, so both are derived from
 the map rather than maintained by hand alongside it, and a name can't exist
 in the type without also existing in the map. Three name pairs are
@@ -373,10 +374,10 @@ an icon is a `className` (e.g. `text-destructive`) on the call site;
 resizing one is the `size` prop, never a raw `width`/`height`. Adding an
 icon the design doesn't call for is not free — it is one more entry a
 future contributor has to reconcile against the handoff — so the map only
-carries the 50 names the design specifies; a screen that needs something
-new adds it, and the `50` in the icon test's length assertion, when it
-changes, is a signal to re-check the map against the handoff rather than
-a number to bump blind.
+carries names a screen uses or the design specifies; a screen that needs
+something new adds it, and the count in the icon test's length assertion,
+when it changes, is a signal to re-check the map against the handoff rather
+than a number to bump blind.
 **Why it is this way:** Routing every icon through one module means a
 future icon-library change is a rewrite of `icon.tsx`, not a search-and-
 replace across every screen that renders an icon. Correcting lucide's
@@ -681,7 +682,7 @@ out.
 `e2e/design-system.spec.ts` and its config, `playwright.config.ts`; the
 `test:e2e` script; the workflow at `.github/workflows/ci.yml`.
 **What a reader must understand:** `/design-system` renders eight of the raw
-brand palette's colours, every `Button` and `Badge` variant, all 50 icons,
+brand palette's colours, every `Button` and `Badge` variant, every icon,
 and both brand illustrations on one page — it is the living reference a
 contributor checks a change against, not a demo that can drift out of sync
 unnoticed. The colour strip is a sample, not an exhaustive list: `theme.css`'s

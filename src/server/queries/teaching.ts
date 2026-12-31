@@ -1,11 +1,13 @@
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { enrollments, lessons, terms, units, users } from '@/db/schema'
+import { enrollments, lessons, terms, transcriptCues, units, users } from '@/db/schema'
 import type { GradeCategory, GradeItem, LessonKind, Term } from '@/fixtures/types'
 import { formatClock } from '@/lib/format'
+import { formatTranscript } from '@/lib/transcript'
 import { computeCourseGrade } from '@/server/grading/compute'
 import type { TaughtCourse } from '@/server/teaching/access'
 import { classAssessment } from './assessment'
+import { getBlocks, type BlockView } from './lesson'
 
 export type TeachingCourse = {
   id: string
@@ -127,6 +129,43 @@ export async function getOutline(courseId: string): Promise<OutlineUnit[]> {
         })),
     }
   })
+}
+
+export type Material = {
+  lessonId: string
+  title: string
+  unitTitle: string
+  durationSeconds: number
+  blocks: (BlockView & { version: number })[]
+  /** As `parseTranscript` reads it back. */
+  transcript: string
+}
+
+/** One lesson's material as it is edited, or null when the lesson is not in this course. */
+export async function getMaterial(courseId: string, lessonId: string): Promise<Material | null> {
+  const db = getDb()
+  const [found] = await db
+    .select({ lesson: lessons, unitTitle: units.title })
+    .from(lessons)
+    .innerJoin(units, eq(units.id, lessons.unitId))
+    .where(and(eq(lessons.id, lessonId), eq(units.courseId, courseId)))
+  if (!found) return null
+  const [blocks, cues] = await Promise.all([
+    getBlocks(lessonId),
+    db
+      .select()
+      .from(transcriptCues)
+      .where(eq(transcriptCues.lessonId, lessonId))
+      .orderBy(asc(transcriptCues.atSeconds), asc(transcriptCues.id)),
+  ])
+  return {
+    lessonId,
+    title: found.lesson.title,
+    unitTitle: found.unitTitle,
+    durationSeconds: found.lesson.durationSeconds,
+    blocks,
+    transcript: formatTranscript(cues),
+  }
 }
 
 export type RosterPerson = {

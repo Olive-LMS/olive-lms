@@ -1,11 +1,12 @@
-import { ActionButton } from '@/components/olive/form/action-button'
+import Link from 'next/link'
 import { ActionForm } from '@/components/olive/form/action-form'
 import { Disclosure } from '@/components/olive/form/disclosure'
 import { CheckField, Field, SelectField } from '@/components/olive/form/field'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { Badge } from '@/components/ui/badge'
-import type { FormAction } from '@/lib/form-state'
+import { Button } from '@/components/ui/button'
+import { materialHref } from '@/lib/routes'
 import type { OutlineLesson, OutlineUnit } from '@/server/queries/teaching'
 import {
   addLesson,
@@ -17,6 +18,7 @@ import {
   updateLesson,
   updateUnit,
 } from '@/server/teaching/content-actions'
+import { RowActions } from './row-actions'
 
 const KIND_LABEL = {
   video: 'Video',
@@ -87,60 +89,6 @@ function LessonFields({ lesson }: { lesson?: OutlineLesson }) {
   )
 }
 
-/** Up, down and delete, for one unit or one lesson. */
-function RowActions({
-  about,
-  values,
-  move,
-  remove,
-  isFirst,
-  isLast,
-}: {
-  about: string
-  values: Record<string, string>
-  move: FormAction
-  remove: FormAction
-  isFirst: boolean
-  isLast: boolean
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-1">
-      {!isFirst && (
-        <ActionButton
-          action={move}
-          values={{ ...values, direction: 'up' }}
-          variant="ghost"
-          size="icon"
-          aria-label={`Move ${about} up`}
-        >
-          <Icon name="caret-up" size={16} aria-hidden />
-        </ActionButton>
-      )}
-      {!isLast && (
-        <ActionButton
-          action={move}
-          values={{ ...values, direction: 'down' }}
-          variant="ghost"
-          size="icon"
-          aria-label={`Move ${about} down`}
-        >
-          <Icon name="caret-down" size={16} aria-hidden />
-        </ActionButton>
-      )}
-      <ActionButton
-        action={remove}
-        values={values}
-        confirm={`Delete ${about}? This can’t be undone.`}
-        variant="ghost"
-        size="sm"
-        aria-label={`Delete ${about}`}
-      >
-        Delete
-      </ActionButton>
-    </div>
-  )
-}
-
 function Lesson({
   courseId,
   lesson,
@@ -182,11 +130,19 @@ function Lesson({
           isLast={isLast}
         />
       </div>
-      <Disclosure label="Edit" about={`lesson “${lesson.title}”`} className="mt-2">
-        <ActionForm action={updateLesson} hidden={values} submitLabel="Save lesson">
-          <LessonFields lesson={lesson} />
-        </ActionForm>
-      </Disclosure>
+      <div className="mt-2 flex flex-wrap items-start gap-2">
+        <Button asChild size="sm" variant="mint">
+          <Link href={materialHref(courseId, lesson.id)}>
+            Material
+            <span className="sr-only"> for lesson “{lesson.title}”</span>
+          </Link>
+        </Button>
+        <Disclosure label="Edit" about={`lesson “${lesson.title}”`} className="open:w-full">
+          <ActionForm action={updateLesson} hidden={values} submitLabel="Save lesson">
+            <LessonFields lesson={lesson} />
+          </ActionForm>
+        </Disclosure>
+      </div>
     </li>
   )
 }
