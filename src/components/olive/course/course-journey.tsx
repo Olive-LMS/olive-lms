@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { Disclosure } from '@/components/olive/form/disclosure'
 import { Icon } from '@/components/olive/icon'
+import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { CourseStart } from '@/components/olive/illustrations/course-start'
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
 import { Badge } from '@/components/ui/badge'
@@ -87,10 +89,9 @@ function JourneyNode({ unit }: { unit: JourneyUnit }) {
 
 /**
  * The card the design inserts directly beneath the unit a learner is
- * currently working through, pointing at their next incomplete lesson.
- * `getCourseDetail` only ever produces this for the `current` unit, so
- * `CourseJourney` never has to decide when to show it — only whether the
- * unit it was handed has one.
+ * currently working through, or could start next, pointing at their next
+ * incomplete lesson. `getCourseDetail` decides which unit that is, so
+ * `CourseJourney` only has to ask whether the unit it was handed has one.
  *
  * The bold line is the lesson's kind (`detail.badge` — "Practice", "Video",
  * …), not its title: that is the design's own hierarchy — `.lbl` is the
@@ -117,7 +118,7 @@ function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']>
         <div className="min-w-0">
           <p className="truncate text-[13px] font-bold text-foreground">{detail.badge}</p>
           <p className="mt-0.5 truncate text-[11px] text-muted-foreground-subtle">
-            {detail.label} — {detail.description}
+            {[detail.label, detail.description].filter(Boolean).join(' — ')}
           </p>
         </div>
         <Button asChild variant="olive" size="sm" className="shrink-0">
@@ -127,6 +128,40 @@ function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']>
           </Link>
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** Every lesson in an open unit, folded, so finished ones can be gone back to. */
+function UnitLessons({ unit }: { unit: JourneyUnit }) {
+  const count = unit.lessons.length
+  return (
+    <div className={cn(ROW_GRID, 'pb-2')}>
+      <div aria-hidden="true" />
+      <Disclosure
+        label={`${count} ${count === 1 ? 'lesson' : 'lessons'}`}
+        about={`in ${unit.title}`}
+      >
+        <ol className="flex flex-col gap-2.5">
+          {unit.lessons.map((lesson) => (
+            <li key={lesson.id} className="flex items-center gap-2.5 text-sm">
+              <Icon
+                name={lesson.completed ? 'check-c' : LESSON_KIND_ICON[lesson.kind]}
+                size={16}
+                className="text-primary-strong"
+                aria-hidden
+              />
+              <Link
+                href={lesson.href}
+                className="min-w-0 font-semibold underline-offset-2 hover:underline"
+              >
+                {lesson.title}
+                {lesson.completed && <span className="sr-only">, completed</span>}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </Disclosure>
     </div>
   )
 }
@@ -219,7 +254,8 @@ export function CourseJourney({
                 )}
               </span>
             </div>
-            {unit.state === 'current' && unit.detail && <UnitDetailCard detail={unit.detail} />}
+            {unit.detail && <UnitDetailCard detail={unit.detail} />}
+            {unit.lessons.length > 0 && <UnitLessons unit={unit} />}
           </li>
         ))}
       </ul>

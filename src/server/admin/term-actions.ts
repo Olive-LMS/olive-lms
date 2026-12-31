@@ -6,7 +6,7 @@ import { getDb } from '@/db/client'
 import { terms } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
 import { requireRole } from '@/server/auth/current-user'
-import { day, field, refuse, requiredText, saved } from '@/server/teaching/form'
+import { day, field, refuse, requiredText, saved } from '@/server/form'
 
 const term = z
   .object({

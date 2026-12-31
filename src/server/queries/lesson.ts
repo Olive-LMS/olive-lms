@@ -1,11 +1,11 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { courses, lessons, notes, transcriptCues, units } from '@/db/schema'
-import type { LessonKind } from '@/fixtures/types'
+import { courses, lessonBlocks, lessons, notes, transcriptCues, units } from '@/db/schema'
+import type { LessonBlockContent, LessonKind } from '@/fixtures/types'
 import { remainingSeconds } from '@/server/derive/lesson-progress'
 import { courseStanding, isEnrolled } from './enrollment'
 import { formatCueTime } from '@/lib/format'
-import { courseHref } from '@/lib/routes'
+import { courseHref, lessonHref } from '@/lib/routes'
 
 export type StepperStep = {
   id: string
@@ -15,7 +15,14 @@ export type StepperStep = {
 }
 
 export type CueView = { id: string; atSeconds: number; timeLabel: string; text: string }
-export type NoteView = { id: string; atSeconds: number; timeLabel: string; body: string }
+export type NoteView = {
+  id: string
+  /** Null, with its label, on a note about the lesson as a whole. */
+  atSeconds: number | null
+  timeLabel: string | null
+  body: string
+}
+export type BlockView = { id: string } & LessonBlockContent
 
 export type LessonView = {
   id: string
@@ -32,14 +39,18 @@ export type LessonView = {
   positionSeconds: number
   remainingSeconds: number
   completed: boolean
+  /** The lesson after this one in the unit, if there is one. */
+  nextHref: string | null
+  /** What the lesson is made of. Has one video at most. */
+  blocks: BlockView[]
   steps: StepperStep[]
   transcript: CueView[]
   notes: NoteView[]
 }
 
 /**
- * One lesson's player screen: the course and unit it lives under, the
- * unit's stepper, its transcript, and the learner's own notes.
+ * One lesson's screen: the course and unit it lives under, the unit's
+ * stepper, its material and transcript, and the learner's own notes.
  *
  * Takes every segment of the route — course, unit, and lesson id — rather
  * than the lesson id alone. A lesson id is unique by itself, so a signature
@@ -107,7 +118,8 @@ export async function getLesson(
   // not cover this: two learners in the same course both pass it and then read
   // the same lesson, so the owner check is the only thing keeping one
   // learner's private notes off the other's screen.
-  const [cueRows, noteRows] = await Promise.all([
+  const [blocks, cueRows, noteRows] = await Promise.all([
+    getBlocks(lesson.id),
     db
       .select()
       .from(transcriptCues)
@@ -129,9 +141,11 @@ export async function getLesson(
   const myNotes: NoteView[] = noteRows.map((note) => ({
     id: note.id,
     atSeconds: note.atSeconds,
-    timeLabel: formatCueTime(note.atSeconds),
+    timeLabel: note.atSeconds === null ? null : formatCueTime(note.atSeconds),
     body: note.body,
   }))
+
+  const next = unitLessons[unitLessons.findIndex((l) => l.id === lesson.id) + 1]
 
   return {
     id: lesson.id,
@@ -153,8 +167,24 @@ export async function getLesson(
     // so handing it the whole unit produces exactly that figure.
     remainingSeconds: remainingSeconds(unitLessons, myProgress),
     completed: progress?.completedAt != null,
+    nextHref: next ? lessonHref(course.id, unit.id, next.id) : null,
+    blocks,
     steps,
     transcript,
     notes: myNotes,
   }
+}
+
+/** A lesson's material, in order. Not gated: the caller has decided who is reading. */
+export async function getBlocks(lessonId: string): Promise<(BlockView & { version: number })[]> {
+  const rows = await getDb()
+    .select()
+    .from(lessonBlocks)
+    .where(eq(lessonBlocks.lessonId, lessonId))
+    .orderBy(asc(lessonBlocks.ordinal), asc(lessonBlocks.id))
+  return rows.map(
+    ({ id, kind, data, version }) =>
+      // `kind` and `data` are written together, from one checked value.
+      ({ id, kind, data, version }) as BlockView & { version: number },
+  )
 }

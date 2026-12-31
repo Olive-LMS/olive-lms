@@ -84,12 +84,14 @@ test.describe('the course journey screens', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_2')
     const slider = page.getByRole('slider', { name: 'Video progress' })
-    await expect(slider).toHaveAttribute('aria-valuenow', '1638')
+    // From wherever it is: the place is saved, so an earlier run may have moved it.
+    const before = Number(await slider.getAttribute('aria-valuenow'))
+    expect(before).toBeGreaterThanOrEqual(1638)
     await slider.focus()
     await page.keyboard.press('ArrowRight')
-    await expect(slider).toHaveAttribute('aria-valuenow', '1643')
+    await expect(slider).toHaveAttribute('aria-valuenow', String(before + 5))
     // The announced text is the clock reading, not the raw second count.
-    await expect(slider).toHaveAttribute('aria-valuetext', '27:23 of 1:18:00')
+    await expect(slider).toHaveAttribute('aria-valuetext', /^\d+:\d\d of 1:18:00$/)
   })
 
   test('expanding a course row reveals its units', async ({ page }) => {

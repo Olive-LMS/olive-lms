@@ -23,7 +23,7 @@ describe('TranscriptPanel', () => {
   it('orders the list by atSeconds', () => {
     render(<TranscriptPanel cues={cues} />)
     const rendered = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(rendered).toEqual(cues.map((cue) => `${cue.timeLabel}${cue.text}`))
+    expect(rendered).toEqual(cues.map((cue) => `Play from ${cue.timeLabel}${cue.text}`))
   })
 
   it('headings the panel with an <h2>', () => {

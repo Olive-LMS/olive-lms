@@ -6,9 +6,9 @@ test.describe('design system', () => {
     await page.goto('/design-system')
   })
 
-  test('renders every icon in the handoff set', async ({ page }) => {
+  test('renders every icon', async ({ page }) => {
     const icons = page.getByTestId('icon-gallery').locator('svg')
-    await expect(icons).toHaveCount(50)
+    await expect(icons).toHaveCount(62)
   })
 
   test('renders both milestone illustrations', async ({ page }) => {

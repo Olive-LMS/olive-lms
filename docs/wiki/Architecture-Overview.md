@@ -251,7 +251,7 @@ dark against `--card`, both short of WCAG 1.4.11's 3:1 non-text floor, and
 a form or button      src/components/olive/form/
       │
       ▼
-a server action       src/server/teaching/, src/server/admin/
+a server action       src/server/learning/, teaching/, admin/
       │   1. who is asking, and is this theirs?
       │   2. is what they typed valid?
       │   3. write, inside a transaction when order or counts matter
@@ -259,14 +259,18 @@ a server action       src/server/teaching/, src/server/admin/
 FormState             { error } beside the button, or { done } as a toast
 ```
 
-The teaching screens change a course's details, outline, roster, grade setup
-and marks. The administrator's Catalog screen keeps the terms courses belong to.
+A student marks lessons complete, keeps notes, and has their place in a video
+saved as they watch. The teaching screens change a course's details, outline,
+lesson material, roster, grade setup and marks. The administrator's Catalog
+screen keeps the terms courses belong to.
 
 **Every action opens with its own check.** One about a course starts with
 `requireTaughtCourse(courseId)`, which gives an administrator any course in
 the institution and anyone else only the courses they are an instructor of. A
-course that is not theirs answers as one that does not exist. An action that is
-not about a course yet starts with `requireRole(…)`.
+course that is not theirs answers as one that does not exist. One a student takes in a lesson
+starts with `requireOpenLesson(lessonId)`, which lets through exactly the
+lessons `getLesson` would show them. An action that is not about a course yet
+starts with `requireRole(…)`.
 `src/server/action-access.test.ts` reads the source of every action outside
 sign-in and fails on one that begins any other way.
 
@@ -291,7 +295,24 @@ run, because a place in the order and a release rule both depend on every
 sibling. A rule that would leave units waiting for each other is refused, since
 `deriveUnitStates` throws on a loop and would take the course down for everyone
 in it. The mark sheet sends each mark beside the one it was showing, and
-refuses to save over a mark that has changed in the meantime.
+refuses to save over a mark that has changed in the meantime. Lesson material
+does the same with a version number on each block.
+
+## What a lesson is made of
+
+A lesson is an ordered list of blocks: formatted text, one video at most, and
+pages embedded from other sites. `docs/adr/0006-lesson-material-as-blocks.md` in
+the repository says why.
+
+**No HTML is stored.** Formatted text is a document, checked against one schema
+in `src/lib/rich-text.ts` when it is saved and turned into React elements when it
+is read. What one person writes therefore cannot run as script for everyone who
+reads it.
+
+**One video per lesson.** Transcript lines, notes and a student's place are all
+seconds into that video. A link to a file plays under Olive's own controls, with
+captions made from the transcript; YouTube and Vimeo play under theirs. The place is saved every fifteen seconds of playback, on pause
+and on leaving.
 
 ## The database
 
@@ -304,7 +325,7 @@ migrations under `src/db/migrations/`. Change the schema, run
 | `organizations` | The institution                                                         |
 | `identity`      | `users`, and the sessions, accounts and sign-in attempts behind sign-in |
 | `catalog`       | `terms`, `courses`, `enrollments`                                       |
-| `content`       | `units`, `lessons`, `transcript_cues`                                   |
+| `content`       | `units`, `lessons`, `lesson_blocks`, `transcript_cues`                  |
 | `progress`      | `lesson_progress`, `notes`                                              |
 | `assessment`    | `grading_schemes`, `grade_categories`, `grade_items`, `grades`          |
 | `activity`      | `calendar_events`, `activity_events`, `notifications`                   |
@@ -522,6 +543,7 @@ drops there and stays reachable from the header's account menu.
 | `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing  |
 | `src/server/queries/`                                 | The seven view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
 | `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check on who may run them                                                         |
+| `src/server/learning/`                                | What a student changes in a lesson — completion, place, notes — and the check that the lesson is open to them                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
 | `src/server/adapters/`                                | External service interfaces; email is the one with real implementations                                                                     |
 | `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
@@ -530,12 +552,12 @@ drops there and stays reachable from the header's account menu.
 
 Two of those are worth calling out for a new contributor.
 
-`src/lib/routes.ts` is five functions, and exists so a URL is written once
+`src/lib/routes.ts` is six functions, and exists so a URL is written once
 rather than assembled by hand at each call site. Every course, lesson,
 gradebook, planner and course-editing link in the app goes through `courseHref`,
-`lessonHref`, `gradesHref`, `plannerHref` or `teachingHref`; a hand-written template string
-at even one call site could drift without any test noticing until a link
-broke in a browser. The three that carry a query string are the ones with most
+`lessonHref`, `gradesHref`, `plannerHref`, `teachingHref` or `materialHref`; a
+hand-written template string at even one call site could drift without any test noticing until a link
+broke in a browser. The four that carry a query string are the ones with most
 to get wrong: `plannerHref` always writes `view`, `date` and `kind` together,
 so a link that changes one cannot silently drop the other two.
 

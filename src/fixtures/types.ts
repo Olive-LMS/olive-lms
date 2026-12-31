@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core'
 import type { Role } from '@/lib/roles'
 
 export type User = {
@@ -61,6 +62,17 @@ export type Lesson = {
   required: boolean
 }
 
+/** Formatted text, as the editor's own document tree. Never HTML. */
+export type RichText = JSONContent
+
+/** One piece of a lesson, by kind. */
+export type LessonBlockContent =
+  | { kind: 'text'; data: { doc: RichText } }
+  | { kind: 'video'; data: { url: string } }
+  | { kind: 'embed'; data: { url: string; title: string } }
+
+export type LessonBlock = { id: string; lessonId: string; ordinal: number } & LessonBlockContent
+
 export type TranscriptCue = { id: string; lessonId: string; atSeconds: number; text: string }
 
 export type LessonProgress = {
@@ -75,7 +87,8 @@ export type Note = {
   id: string
   userId: string
   lessonId: string
-  atSeconds: number
+  /** Null on a note about the lesson as a whole. */
+  atSeconds: number | null
   body: string
   createdAt: string
 }

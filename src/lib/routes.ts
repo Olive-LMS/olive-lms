@@ -30,6 +30,10 @@ export const gradesHref = (courseId: string): string => `/grades?course=${course
 export const plannerHref = (params: { view: 'day' | 'week'; date: string; kind: string }): string =>
   `/planner?view=${params.view}&date=${params.date}&kind=${params.kind}`
 
+/** Where one lesson's material is written. */
+export const materialHref = (courseId: string, lessonId: string): string =>
+  `/teaching/content/${lessonId}?course=${courseId}`
+
 /** One course on one of the teaching screens, which all name it the same way. */
 export const teachingHref = (
   screen: 'content' | 'grading' | 'roster',

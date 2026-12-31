@@ -13,17 +13,40 @@ const units: readonly JourneyUnit[] = [
     title: 'The History and Methods of Psychology',
     state: 'done',
     detail: null,
+    lessons: [],
   },
-  { id: 'unit_psy101_2', ordinal: 2, title: 'Neuroscience', state: 'done', detail: null },
+  {
+    id: 'unit_psy101_2',
+    ordinal: 2,
+    title: 'Neuroscience',
+    state: 'done',
+    detail: null,
+    lessons: [],
+  },
   {
     id: 'unit_psy101_3',
     ordinal: 3,
     title: 'Sensation and Perception',
     state: 'done',
     detail: null,
+    lessons: [],
   },
-  { id: 'unit_psy101_4', ordinal: 4, title: 'Learning and Memory', state: 'done', detail: null },
-  { id: 'unit_psy101_5', ordinal: 5, title: 'Development', state: 'done', detail: null },
+  {
+    id: 'unit_psy101_4',
+    ordinal: 4,
+    title: 'Learning and Memory',
+    state: 'done',
+    detail: null,
+    lessons: [],
+  },
+  {
+    id: 'unit_psy101_5',
+    ordinal: 5,
+    title: 'Development',
+    state: 'done',
+    detail: null,
+    lessons: [],
+  },
   {
     id: 'unit_psy101_6',
     ordinal: 6,
@@ -35,6 +58,22 @@ const units: readonly JourneyUnit[] = [
       badge: 'Practice',
       href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_2',
     },
+    lessons: [
+      {
+        id: 'lsn_psy101_6_1',
+        title: 'Foundations of Early Intervention',
+        kind: 'reading',
+        href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_1',
+        completed: true,
+      },
+      {
+        id: 'lsn_psy101_6_2',
+        title: 'Introduction to Psychology',
+        kind: 'practice',
+        href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_2',
+        completed: false,
+      },
+    ],
   },
   {
     id: 'unit_psy101_7',
@@ -42,8 +81,16 @@ const units: readonly JourneyUnit[] = [
     title: 'Therapeutic Approaches and Outcomes',
     state: 'available',
     detail: null,
+    lessons: [],
   },
-  { id: 'unit_psy101_8', ordinal: 8, title: 'Final Exam', state: 'locked', detail: null },
+  {
+    id: 'unit_psy101_8',
+    ordinal: 8,
+    title: 'Final Exam',
+    state: 'locked',
+    detail: null,
+    lessons: [],
+  },
 ]
 
 /**
@@ -151,5 +198,14 @@ describe('CourseJourney', () => {
     render(<CourseJourney units={units} courseId="crs_psy101" />)
     const fills = [5, 6, 7, 8].map((ordinal) => nodeFor(ordinal).getAttribute('class'))
     expect(new Set(fills).size).toBe(4)
+  })
+
+  it('links every lesson of an open unit, finished ones too', () => {
+    render(<CourseJourney units={units} courseId="crs_psy101" />)
+    const row = screen.getByRole('listitem', { name: /^Unit 6,/ })
+    expect(within(row).getByText('2 lessons')).toBeInTheDocument()
+    const done = within(row).getByText('Foundations of Early Intervention', { exact: false })
+    expect(done).toHaveAttribute('href', expect.stringMatching(/lsn_psy101_6_1$/))
+    expect(done).toHaveTextContent('completed')
   })
 })

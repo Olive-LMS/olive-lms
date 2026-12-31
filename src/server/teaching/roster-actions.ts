@@ -6,7 +6,7 @@ import { getDb } from '@/db/client'
 import { enrollments, users } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
 import { requireTaughtCourse } from './access'
-import { field, refuse, saved } from './form'
+import { field, refuse, saved } from '../form'
 
 const MAX_AT_ONCE = 500
 

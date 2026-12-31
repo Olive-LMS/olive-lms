@@ -10,7 +10,8 @@ const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
   .filter((f) => /^'use server'/m.test(readFileSync(`src/${f}`, 'utf8')))
   .filter((f) => f !== 'server/auth/actions.ts') // signing in, which nobody has done yet
 
-const GUARD = /^\s*const (user|\{ (user, )?course \}) = await (requireTaughtCourse|requireRole)\(/
+const GUARD =
+  /^\s*const (user|\{ (user, )?(course|lesson) \}) = await (requireTaughtCourse|requireRole|requireOpenLesson)\(/
 
 describe('who may call a server action', () => {
   it('finds the action files', () => {

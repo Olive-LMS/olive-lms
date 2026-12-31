@@ -1,9 +1,12 @@
+import { Fragment } from 'react'
 import { notFound } from 'next/navigation'
 import { Breadcrumbs } from '@/components/olive/breadcrumbs'
-import { LessonPlayer } from '@/components/olive/lesson/lesson-player'
+import { LessonActions } from '@/components/olive/lesson/lesson-actions'
+import { LessonBlock } from '@/components/olive/lesson/lesson-block'
 import { LessonProgressStepper } from '@/components/olive/lesson/lesson-progress-stepper'
 import { NotesPanel } from '@/components/olive/lesson/notes-panel'
 import { TranscriptPanel } from '@/components/olive/lesson/transcript-panel'
+import { LessonVideoProvider } from '@/components/olive/lesson/video-context'
 import { Badge } from '@/components/ui/badge'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
@@ -26,6 +29,7 @@ export default async function LessonPage({
   const { course, unit, lesson } = await params
   const view = await getLesson(user.id, course, unit, lesson, requestNow())
   if (!view) notFound()
+  const hasVideo = view.blocks.some((block) => block.kind === 'video')
 
   return (
     <>
@@ -57,20 +61,42 @@ export default async function LessonPage({
 
       <LessonProgressStepper steps={view.steps} remainingSeconds={view.remainingSeconds} />
 
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-        <div>
-          <LessonPlayer
-            title={view.title}
-            courseHref={view.courseHref}
-            durationSeconds={view.durationSeconds}
-            positionSeconds={view.positionSeconds}
-            completed={view.completed}
-          />
-          <TranscriptPanel cues={view.transcript} />
-        </div>
+      <LessonVideoProvider>
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {view.blocks.length === 0 && (
+              <p className="rounded-lg bg-card px-6 py-10 text-center text-sm text-muted-foreground shadow-card-lg">
+                There’s nothing in this lesson yet.
+              </p>
+            )}
+            {view.blocks.map((block) => (
+              <Fragment key={block.id}>
+                <LessonBlock
+                  block={block}
+                  video={{
+                    lessonId: view.id,
+                    title: view.title,
+                    durationSeconds: view.durationSeconds,
+                    startAt: view.positionSeconds,
+                    cues: view.transcript,
+                  }}
+                />
+                {block.kind === 'video' && view.transcript.length > 0 && (
+                  <TranscriptPanel cues={view.transcript} />
+                )}
+              </Fragment>
+            ))}
+            <LessonActions
+              lessonId={view.id}
+              courseHref={view.courseHref}
+              nextHref={view.nextHref}
+              completed={view.completed}
+            />
+          </div>
 
-        <NotesPanel notes={view.notes} />
-      </div>
+          <NotesPanel lessonId={view.id} hasVideo={hasVideo} notes={view.notes} />
+        </div>
+      </LessonVideoProvider>
     </>
   )
 }
