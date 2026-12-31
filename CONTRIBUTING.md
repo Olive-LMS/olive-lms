@@ -22,6 +22,9 @@ pnpm typecheck && pnpm lint && pnpm test
 - TypeScript strict. No `any` in committed code.
 - Brand values live only in `src/app/theme.css`. Never hard-code a hex
   value in a component — add or use a token.
+- `DESIGN.md` is how a screen should look and read. Follow it, and hand it to
+  any tool or agent that builds one. A token added to `theme.css` goes there
+  too; a test compares them.
 - Icons come from `lucide-react` via `src/components/olive/icon.tsx`.
   Do not add bespoke SVG icons; the only hand-authored SVGs are the two
   brand illustrations in `src/components/olive/illustrations/`.
