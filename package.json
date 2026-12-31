@@ -19,7 +19,7 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=20.19 <21"
+    "node": ">=24.15 <25"
   },
   "scripts": {
     "dev": "next dev",
@@ -82,7 +82,7 @@
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.3",
-    "@types/node": "^20.19.43",
+    "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
@@ -91,7 +91,7 @@
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.22",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "postcss": "^8.5.26",
     "prettier": "^3.9.6",
     "tailwindcss": "^4.3.3",

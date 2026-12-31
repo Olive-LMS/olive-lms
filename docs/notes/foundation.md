@@ -20,20 +20,19 @@ import { cn } from '@/lib/utils'
 
 **Gotchas:** `.gitignore` deliberately guards `.claude/`, `*.plan.md`,
 `scratchpad/`, and `.superpowers/` — local planning artifacts must never be
-committed. `package.json` declares `"engines": { "node": ">=20.19 <21" }`;
-Node 20 is what CI runs and what the pinned `@types/node` targets, and the
-range now says so in the one place tooling reads. Five dependencies are
+committed. `package.json` declares `"engines": { "node": ">=24.15 <25" }`;
+Node 24 is what CI runs and what the pinned `@types/node` targets, and 24.15
+is the lowest Node 24 release `jsdom` accepts. Four dependencies are
 held below the version `pnpm add` would install as latest, because latest
 breaks this stack — this list is the record of why, since a manifest is
 not the place for it:
 
-| Package              | Held at | Why                                                                                                                                        |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `jsdom`              | 26.x    | jsdom 30's transitive `undici` calls `worker_threads.markAsUncloneable`, added in Node 21; it crashes on `require('jsdom')` under Node 20. |
-| `typescript`         | 5.9.x   | TypeScript 7 removes the `ts.sys` API that Next 15's `next.config.ts` transpilation calls, breaking `next lint`/`next build`.              |
-| `eslint`             | 9.x     | ESLint 10 exceeds the `^9` peer range of `eslint-plugin-import`/`-react`/`-jsx-a11y`, which `eslint-config-next` depends on.               |
-| `eslint-config-next` | 15.5.22 | Pinned to the installed Next release. The 16.x line targets Next 16 and its peer chain does not match Next 15.                             |
-| `@types/node`        | 20.x    | Matches the Node 20 runtime this project targets. Newer majors typecheck against API surface that does not exist at runtime.               |
+| Package              | Held at | Why                                                                                                                           |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `typescript`         | 5.9.x   | TypeScript 7 removes the `ts.sys` API that Next 15's `next.config.ts` transpilation calls, breaking `next lint`/`next build`. |
+| `eslint`             | 9.x     | ESLint 10 exceeds the `^9` peer range of `eslint-plugin-import`/`-react`/`-jsx-a11y`, which `eslint-config-next` depends on.  |
+| `eslint-config-next` | 15.5.22 | Pinned to the installed Next release. The 16.x line targets Next 16 and its peer chain does not match Next 15.                |
+| `@types/node`        | 24.x    | Matches the Node 24 runtime this project targets. Newer majors typecheck against API surface that does not exist at runtime.  |
 
 Do not bump these blind: verify
 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` still pass after
@@ -742,7 +741,7 @@ both themes, and asserts 4.5:1 for text pairs and 3:1 for the focus
 indicator and `--input-border`. Adding a token pair without adding it
 there leaves it unchecked by anything. The GitHub Actions workflow in `.github/workflows/ci.yml` runs
 `typecheck`, `lint`, `format`, the unit suite, a database migration against
-a Postgres service container, and this same Playwright suite, on Node 20 and
+a Postgres service container, and this same Playwright suite, on Node 24 and
 pnpm 10 to match local development exactly. `format` is `prettier --check`,
 not `--write`: CI reports a formatting drift rather than silently repairing
 one, so the fix lands in the branch it came from.
@@ -798,7 +797,7 @@ the moment it was written. Testing against a production build rather than
 the dev server is deliberate for the same reason: the dev server's fast
 refresh and unminified output can behave differently from what a
 self-hoster actually deploys, so a check that passes against `pnpm dev`
-but not `pnpm build` would be a false signal. Node 20 and pnpm 10 are
+but not `pnpm build` would be a false signal. Node 24 and pnpm 10 are
 pinned in CI to match local development exactly, rather than floating to
 whatever is newest, so a failure is reproducible on a contributor's own
 machine instead of being an artifact of version skew between the two

@@ -17,7 +17,9 @@ const notes: readonly NoteView[] = [
 describe('NotesPanel', () => {
   it('shows each note, with its time where it has one', () => {
     render(<NotesPanel lessonId="lsn_1" hasVideo notes={notes} />)
-    expect(screen.getByRole('button', { name: 'Play from 01:15' })).toBeInTheDocument()
+    // With no stylesheet the hidden "Play from " is inline, and the name is read
+    // without the space that ends it.
+    expect(screen.getByRole('button', { name: /^Play from ?01:15$/ })).toBeInTheDocument()
     expect(screen.getAllByText('Ask about the essay.')[0]).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })

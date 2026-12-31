@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- **Node.js 20** — CI runs Node 20, and the pinned `@types/node` targets
-  that major version specifically.
+- **Node.js 24** (24.15 or later) — CI runs Node 24, and the pinned
+  `@types/node` targets that major version specifically.
 - **pnpm 10** — pinned via `packageManager` in `package.json`
   (`pnpm@10.30.3`).
 - **Docker**, for Postgres, object storage, and a local mail catcher.
