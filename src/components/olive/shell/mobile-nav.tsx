@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/olive/icon'
+import { ThemeToggle } from '@/components/olive/theme-toggle'
 import { activeNavId, mobileNav, type NavItem } from './nav-config'
 
 /**
@@ -54,6 +55,7 @@ export function MobileNav({ nav }: { nav: readonly NavItem[] }) {
           </Link>
         )
       })}
+      <ThemeToggle placement="bar" />
     </nav>
   )
 }
