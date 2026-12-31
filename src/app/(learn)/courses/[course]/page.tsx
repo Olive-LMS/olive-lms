@@ -5,8 +5,8 @@ import { ActivityFeed } from '@/components/olive/activity-feed'
 import { CourseJourney } from '@/components/olive/course/course-journey'
 import { RightRailCard } from '@/components/olive/course/right-rail-card'
 import { Badge } from '@/components/ui/badge'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { getCourseDetail } from '@/server/queries/course-detail'
 
 /**
@@ -36,8 +36,9 @@ export default async function CourseDetailPage({
 }: {
   params: Promise<{ course: string }>
 }) {
+  const user = await requireUser()
   const { course } = await params
-  const view = await getCourseDetail(CURRENT_USER_ID, course, REFERENCE_NOW)
+  const view = await getCourseDetail(user.id, course, requestNow())
   if (!view) notFound()
 
   return (

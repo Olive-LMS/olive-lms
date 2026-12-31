@@ -10,6 +10,7 @@ next-env.d.ts
 coverage/
 playwright-report/
 test-results/
+e2e/.auth/
 .DS_Store
 
 # Local planning artifacts must never be committed

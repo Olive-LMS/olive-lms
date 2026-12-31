@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { CURRENT_USER_ID } from '@/fixtures/users'
 import { formatCueTime } from '@/lib/format'
 import { getLesson } from './lesson'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('getLesson', () => {
   it('returns null when the lesson belongs to a different unit', async () => {

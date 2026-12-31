@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import type { Notification } from '@/fixtures/types'
 
@@ -53,7 +53,18 @@ vi.mock('@/fixtures/notifications', async (importOriginal) => {
   return { ...actual, notifications: [...actual.notifications, ...OUT_OF_ORDER_NOTIFICATIONS] }
 })
 
+// The rows above need their owner: a notification cannot belong to nobody.
+vi.mock('@/fixtures/users', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/fixtures/users')>()
+  const owner = { ...actual.users[0]!, id: 'usr_sortprobe', email: 'sort.probe@olivelx.edu' }
+  return { ...actual, users: [...actual.users, owner] }
+})
+
 import { getNotifications } from './notifications'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('getNotifications', () => {
   it('returns only the named learner’s rows', async () => {

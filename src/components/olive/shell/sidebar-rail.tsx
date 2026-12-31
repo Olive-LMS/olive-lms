@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/olive/icon'
+import { signOut } from '@/server/auth/actions'
 import { activeNavId, type NavItem } from './nav-config'
 
 /**
@@ -35,7 +36,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
   return (
     <aside className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5">
       <Link
-        href="/dashboard"
+        href="/"
         aria-label="Olive home"
         className="mb-4.5 grid h-9 place-items-center rounded-xs"
       >
@@ -101,13 +102,15 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
         })}
       </nav>
 
-      <button
-        type="button"
-        aria-label="Sign out"
-        className="grid size-9 place-items-center rounded-xs text-muted-foreground-subtle hover:bg-muted hover:text-foreground"
-      >
-        <Icon name="logout" size={18} aria-hidden />
-      </button>
+      <form action={signOut}>
+        <button
+          type="submit"
+          aria-label="Sign out"
+          className="grid size-9 place-items-center rounded-xs text-muted-foreground-subtle hover:bg-muted hover:text-foreground"
+        >
+          <Icon name="logout" size={18} aria-hidden />
+        </button>
+      </form>
     </aside>
   )
 }

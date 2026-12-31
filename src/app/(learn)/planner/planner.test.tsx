@@ -1,6 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { loadDemoDatabase } from '@/test/db'
 import PlannerPage from './page'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
+vi.mock('@/server/auth/current-user', () => ({ requireUser: async () => ({ id: 'usr_donna' }) }))
+beforeAll(loadDemoDatabase)
 
 const renderPage = async (params: { view?: string; date?: string; kind?: string } = {}) =>
   render(await PlannerPage({ searchParams: Promise.resolve(params) }))

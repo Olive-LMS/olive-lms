@@ -1,5 +1,6 @@
 'use client'
 
+import { startTransition } from 'react'
 import Link from 'next/link'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -13,12 +14,23 @@ import {
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Icon } from '@/components/olive/icon'
+import type { Workspace } from '@/lib/roles'
+import { signOut } from '@/server/auth/actions'
 
 /**
  * The 64px application header: a centred search field, a cluster of
  * notification icons, and an account menu.
  */
-export function AppHeader() {
+export function AppHeader({
+  initials,
+  workspaces,
+  unread,
+}: {
+  initials: string
+  /** The areas this person can open. Offered in the menu when there is a choice. */
+  workspaces: readonly Workspace[]
+  unread: number
+}) {
   return (
     <header
       role="banner"
@@ -65,27 +77,26 @@ export function AppHeader() {
           </SheetContent>
         </Sheet>
 
-        <Button variant="ghost" size="icon" aria-label="Messages, 25 unread" className="relative">
-          <Icon name="mail" size={20} aria-hidden />
-          <span
-            aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground"
-          >
-            25
-          </span>
+        <Button asChild variant="ghost" size="icon">
+          <Link href="/messages" aria-label="Messages">
+            <Icon name="mail" size={20} aria-hidden />
+          </Link>
         </Button>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Notifications, unread items"
-          className="relative"
-        >
-          <Icon name="bell" size={20} aria-hidden />
-          <span
-            aria-hidden="true"
-            className="absolute right-1 top-1 size-2 rounded-full bg-destructive"
-          />
+        <Button asChild variant="ghost" size="icon" className="relative">
+          <Link
+            href="/notifications"
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          >
+            <Icon name="bell" size={20} aria-hidden />
+            {unread > 0 && (
+              <span
+                aria-hidden="true"
+                data-unread
+                className="absolute right-1 top-1 size-2 rounded-full bg-destructive"
+              />
+            )}
+          </Link>
         </Button>
 
         <Button variant="ghost" size="icon" aria-label="Chat">
@@ -96,11 +107,21 @@ export function AppHeader() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Account">
               <Avatar size="sm">
-                <AvatarFallback>DL</AvatarFallback>
+                <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {workspaces.length > 1 && (
+              <>
+                {workspaces.map((workspace) => (
+                  <DropdownMenuItem key={workspace.href} asChild>
+                    <Link href={workspace.href}>{workspace.label}</Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem asChild>
               <Link href="/profile">Profile</Link>
             </DropdownMenuItem>
@@ -108,10 +129,7 @@ export function AppHeader() {
               <Link href="/settings">Settings</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            {/* No auth in this codebase yet — there is nothing to sign out
-                of. SidebarRail's own sign-out button is the same kind of
-                placeholder; a fake handler here would be worse than none. */}
-            <DropdownMenuItem>Sign out</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => startTransition(signOut)}>Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -11,25 +11,19 @@ today, identity, storage, video and search as they are built — is reached
 through an adapter interface in `src/server/adapters/`, never a vendor SDK
 imported directly into application code.
 
-The database is wired up — schema, migrations, a client, a Postgres service
-in CI — but only the `organizations` table exists so far. Everything the
-learner screens display comes from a fixture set instead, read through the
-same query layer a database will be read through. The rest of this page is
-mostly about that layer, because it is the part of the codebase a
-contributor has to understand before changing anything a screen shows.
+Most of this page is about how a screen gets its data, because that is the
+part of the codebase a contributor has to understand before changing
+anything a screen shows.
 
 ## The read path
 
 ```
-src/fixtures/         facts — courses, units, lessons, progress, grades,
-      │               activity, and the reference instant they are dated from
-      ▼
-src/server/derive/    unit state, course progress, lesson progress
-src/server/grading/   the course percentage and its letter
-      │
+Postgres              facts: people, courses, units, lessons, progress, grades,
+      │               activity
       ▼
 src/server/queries/   seven view-model builders, one per screen
-      │
+      │   ├─ src/server/derive/    unit state, course progress, lesson progress
+      │   └─ src/server/grading/   the course percentage and its letter
       ▼
 src/app/(learn)/…     React Server Components — render, and nothing else
 ```
@@ -37,25 +31,21 @@ src/app/(learn)/…     React Server Components — render, and nothing else
 Everything flows one way. A screen calls exactly one query and renders what
 comes back.
 
-**No screen imports fixture data and no screen calls a derivation
-function.** Each of the seven learner screens imports precisely two constants
-from `src/fixtures/` — `CURRENT_USER_ID` and `REFERENCE_NOW` — hands them to
-its query, and everything else on the page arrives in that one return value.
-Presentation components go one step further: their props are _types_ from the
-query modules (`DashboardLesson`, `JourneyUnit`, `CueView`, `NoteView`), and
-no component reads fixture data. The two fixture imports anywhere under
-`src/components/` are both types, each keying a map by a union —
-`lesson-kind-icon.ts` takes `LessonKind` and `notifications/notification-row.tsx`
-takes `NotificationKind`, both from `@/fixtures/types`. Neither carries rows;
-both disappear at compile time.
+**No screen reads a table and no screen calls a derivation function.** Each
+of the seven learner screens asks who is signed in (`requireUser()`) and what
+time it is (`requestNow()`), hands both to its query, and everything else on
+the page arrives in that one return value. Presentation components go one step
+further: their props are _types_ from the query modules (`DashboardLesson`,
+`JourneyUnit`, `CueView`, `NoteView`).
 
-Two things follow from that, and both are the reason for the rule:
+The reason for the rule is that a computed value is then computed once. If a
+screen could reach past the query layer, the same percentage would end up
+derived in two places, and the two would eventually disagree without anything
+failing.
 
-- **There is one seam to replace.** When a database arrives, seven function
-  bodies change. Nothing above them does — see below.
-- **A computed value is computed once.** If a screen could reach past the
-  query layer, the same percentage would end up derived in two places, and
-  the two would eventually disagree without anything failing.
+`src/fixtures/` holds the demo institution: the rows `pnpm db:seed` loads, and
+the rows query tests run against. The application itself imports only row
+types from it.
 
 Queries return view models, not rows. `DashboardLesson` keeps four fields of
 a `Lesson` (`id`, `ordinal`, `title`, `kind`), adds the five a lesson card
@@ -122,12 +112,18 @@ now has to break a test to land.
 
 ## The reference clock
 
-Nothing in the application code reads the system clock. There is no
-`Date.now()` and no zero-argument `new Date()` anywhere in `src/`.
+No query and no derivation reads the system clock. Every function that needs
+to know "when" takes the instant as a parameter named `now`, threaded from the
+screen down. Screens get it from `requestNow()` in `src/server/clock.ts`,
+which reads the clock once per request, so a page and its layout cannot
+straddle midnight and disagree about the day. Setting `OLIVE_NOW` holds it
+still, which is how the browser tests see fixed dates.
 
-Every function that needs to know "when" takes the instant as a parameter,
-named `now`, threaded from the screen down. The screens pass `REFERENCE_NOW`
-from `src/fixtures/now.ts`:
+Sign-in is the exception, and reads the real time directly: a session or a
+throttle window measured against a clock that is being held still would never
+expire.
+
+Tests pass `REFERENCE_NOW` from `src/fixtures/now.ts`:
 
 ```ts
 export const REFERENCE_NOW = '2026-05-20T10:00:00.000Z'
@@ -135,7 +131,8 @@ export const REFERENCE_NOW = '2026-05-20T10:00:00.000Z'
 
 That is a Wednesday inside the spring term's seventh week — which is why the
 dashboard header reads `Week 7 · May 18–24`. The whole fixture set is dated
-around it.
+around it, and `pnpm db:seed` moves those dates by whole weeks so the demo's
+Wednesday falls in the current week.
 
 Two problems this avoids:
 
@@ -173,8 +170,8 @@ current-week arithmetic in `dashboard.ts`, `deriveNowLine`
 (`day-layout.ts`), and the week-grid labelling in `planner.ts` all read
 exclusively through the matching `getUTC*` accessor instead.
 
-When real data arrives, `now` comes from the request instead of a constant.
-No signature changes.
+The cost is that every time on screen is UTC. An event at 10:00 reads 10:00
+to everyone, wherever they are; there is no per-institution time zone.
 
 ## The seven queries
 
@@ -188,16 +185,15 @@ No signature changes.
 | `/grades`                                         | `getGradebook(userId, courseId, now)`                | `GradebookView \| null`    |
 | `/notifications`                                  | `getNotifications(userId, now)`                      | `NotificationsView`        |
 
-Five properties worth knowing, though not all seven share every one of them:
+Six properties worth knowing, though not all seven share every one of them:
 
-- **Each is `async`**, even though every fixture read inside is synchronous.
-  A caller already writing `await getCourseList(…)` does not change when the
-  body starts doing I/O.
-- **Each filters per-learner data by the requesting user** rather than
-  assuming a fixture is already scoped to one. The fixtures are
-  catalog-wide, and they deliberately carry rows belonging to other learners
-  so that a query which forgot to filter would have something real to
-  wrongly return.
+- **Each filters per-learner data by the requesting user**, in its `where`
+  clause. The demo rows deliberately include some belonging to other learners,
+  so that a query which forgot to filter would have something real to wrongly
+  return.
+- **Each names an order for every list it returns**, down to a unique column.
+  Postgres promises none otherwise, and two rows that tie would swap places
+  between one request and the next.
 - **Six of the seven gate on an enrollment row** — `getNotifications` is the
   exception, since a notification belongs to a user regardless of which
   courses they are enrolled in, and filters by `userId` alone. For the other
@@ -212,22 +208,22 @@ Five properties worth knowing, though not all seven share every one of them:
   nothing at all. A gate on the course screen alone would not be one: the
   lesson URL underneath it is guessable from ids the course screen never has
   to show, and the lesson view carries every lesson title in its unit.
-  `enrolledCourseIds`, `isEnrolled`, and `unitStatesFor` in
+  `enrolledCourses`, `isEnrolled`, and `courseStanding` in
   `src/server/queries/enrollment.ts` hold this gate and the unit-state
   resolution it depends on once, in one place, rather than each of the
   seven queries carrying its own copy — a short preamble repeated across
   that many call sites is exactly the shape of duplication that drifts out
   of sync one query at a time.
-- **Each takes `now` explicitly** rather than reading a clock.
+- **Each that depends on the time takes `now`** rather than reading a clock.
 - **Three return `null` for an id that fails to resolve** rather than a
   partial view, and their routes call `notFound()`: `getCourseDetail` and
   `getLesson` for a dynamic path segment, `getGradebook` for the
   query-string parameter above.
 
 `getLesson` is the one to read if you are adding a route with more than one
-segment. It takes the course, unit and lesson ids and checks each against
-the one above it — the unit against the course, then the lesson against the
-unit — because a lesson id is unique on its own, so a signature accepting
+segment. It takes the course, unit and lesson ids and finds the lesson
+by joining it to its unit and that unit to its course, requiring all three to
+match, because a lesson id is unique on its own, so a signature accepting
 only the lesson id would happily render a real lesson underneath whatever
 course and unit a stale or hand-edited URL named. That page looks internally
 consistent and is entirely wrong. It also refuses a unit whose release has
@@ -249,28 +245,75 @@ not the design's 40%: at 40% the ring measures 1.72:1 light and 2.50:1
 dark against `--card`, both short of WCAG 1.4.11's 3:1 non-text floor, and
 75 is the lowest whole percent that clears it in both themes.
 
-## Where a real database lands
+## The database
 
-In seven function bodies, and nowhere else.
+Drizzle's schema in `src/db/schema/`, one file per area, is the source of the
+migrations under `src/db/migrations/`. Change the schema, run
+`pnpm db:generate`, and commit both.
 
-The layer above them is already shaped for it: the signatures return
-promises, the return types are view models rather than rows, and the screens
-already `await`. The layer below is already shaped for it too — every
-derivation function takes plain arrays of rows and returns a number, a map,
-or `null`, so it does not care whether those rows came from a fixture module
-or a `SELECT`.
+| File            | Tables                                                                  |
+| --------------- | ----------------------------------------------------------------------- |
+| `organizations` | The institution                                                         |
+| `identity`      | `users`, and the sessions, accounts and sign-in attempts behind sign-in |
+| `catalog`       | `terms`, `courses`, `enrollments`                                       |
+| `content`       | `units`, `lessons`, `transcript_cues`                                   |
+| `progress`      | `lesson_progress`, `notes`                                              |
+| `assessment`    | `grading_schemes`, `grade_categories`, `grade_items`, `grades`          |
+| `activity`      | `calendar_events`, `activity_events`, `notifications`                   |
 
-What changes at the same time:
+The rule that a derived value stays derived applies here first. A database is
+a reason to store _facts_ durably, not a reason to add a `progress` column.
 
-- `userId` comes from a session rather than `CURRENT_USER_ID`.
-- `now` comes from the request rather than `REFERENCE_NOW`.
-- Reading a fixture array becomes a query with a `where` clause; the
-  in-memory `Map` lookups those bodies build become joins.
+Instants are `timestamptz` columns that read back as the ISO string
+`Date.prototype.toISOString` writes (`instant` in `src/db/columns.ts`), so a
+query cannot pick up a different day from the zone a connection is set to.
+Primary keys are text with a prefix naming the kind of row, such as `crs_…`.
 
-What does not change: the rule that a derived value stays derived. A
-database is a reason to store _facts_ durably, not a reason to add a
-`progress` column. The scanner in `src/fixtures/fixtures.test.ts` guards the
-fixture set; the same judgement applies to a schema.
+`getDb()` in `src/db/client.ts` connects on first use, so importing a module
+that queries needs no environment.
+
+**Tests run against real Postgres, in process.** `src/test/db.ts` starts
+[PGlite](https://pglite.dev), applies the committed migrations, and loads the
+demo rows. A query test therefore meets the same constraints and SQL a
+deployment does, without a container.
+
+## Who is asking
+
+Accounts belong to the institution: there is no self-registration.
+[Better Auth](https://better-auth.com) holds passwords and sessions, configured
+in `src/server/auth/auth.ts`; `docs/adr/0005-better-auth-for-sign-in.md` in the
+repository says why. Its HTTP routes are not mounted, so the server actions in
+`src/server/auth/actions.ts` are the only way in, and the throttle in front of
+them cannot be gone around.
+
+- **Sessions** last 14 days, or one day and until the browser closes when
+  "Keep me signed in" is off. They are rows, so deleting one signs that
+  browser out at once.
+- **Sign-in is throttled** per email address: ten attempts in fifteen minutes,
+  known address or not. That means somebody can lock an address out for a
+  while by guessing at it, which is the price of stopping the guessing.
+- **The first administrator** is created at `/setup`, which works only while
+  nobody has an account. In production it also asks for `SETUP_TOKEN`.
+
+A person has one role, which decides the areas they can open:
+
+| Role       | Learning | Teaching | Administration |
+| ---------- | -------- | -------- | -------------- |
+| `learner`  | yes      |          |                |
+| `educator` | yes      | yes      |                |
+| `admin`    | yes      | yes      | yes            |
+
+What someone is in one particular course is separate, on their enrollment.
+
+**Every page checks for itself.** Each one starts with `requireUser()` or
+`requireRole(…)`, although its layout has already done the same, because
+moving between two pages that share a layout renders the page alone. A check
+only in the layout would be skipped. `src/app/access.test.ts` fails on a page
+that leaves it out. Someone signed out is sent to `/sign-in`; someone without
+the role gets the page an unknown address gets.
+
+Server actions are reachable by anyone who can send a request, whatever page
+they appear on, so an action needs the same first line.
 
 ## The derivations
 
@@ -369,28 +412,32 @@ lands on a diverging ratio, so the safer order is used unconditionally.
 
 ## Routes: three persona groups, one shell
 
-`src/app/` has three route groups — `(learn)`, `(teach)`, `(admin)` — and
-each one's `layout.tsx` does nothing but hand the shell its navigation:
+`src/app/` has three route groups for signed-in people — `(learn)`, `(teach)`,
+`(admin)` — and each one's `layout.tsx` checks who is asking and hands the
+shell its navigation:
 
 ```tsx
-export default function LearnLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell nav={NAV_BY_PERSONA.learn}>{children}</AppShell>
+export default async function LearnLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser()
+  return (
+    <AppShell nav={NAV_BY_PERSONA.learn} user={user} unread={await countUnread(user.id)}>
+      {children}
+    </AppShell>
+  )
 }
 ```
 
 Route groups rather than a dynamic `/[persona]/…` segment, so each persona's
 URLs stay plain — `/teaching`, not `/teach/teaching` — while all three share
-one `AppShell`. `src/app/page.tsx` redirects to `/dashboard`.
+one `AppShell`. A fourth group, `(auth)`, holds `/sign-in` and `/setup`, which
+have no shell. `src/app/page.tsx` redirects to the area for the person's role.
 
-`AppShell` is a **server** component and takes its navigation as a prop, so
-it holds no notion of who is signed in. Both halves of that are the same
-decision: there is no authentication in this codebase yet, and a session
-lookup or role check living in the shell would work today and then have to
-be found and removed once real authentication exists. A prop that three
-static layouts each supply once has nothing to remove. Keeping it a server
-component is also what keeps `children` server-rendered — the rail, header,
-compact bottom bar, quick-add button and toaster are the client components
-it composes, and it is not one of them.
+`AppShell` is a **server** component that takes its navigation, the person and
+their unread count as props. It looks nothing up and refuses nobody; access is
+the layout's and the page's business. Keeping it a server component is also
+what keeps `children` server-rendered — the rail, header, compact bottom bar,
+quick-add button and toaster are the client components it composes, and it is
+not one of them.
 
 Navigation itself is plain TypeScript in
 `src/components/olive/shell/nav-config.ts`, with no dependency on React,
@@ -415,18 +462,20 @@ drops there and stays reachable from the header's account menu.
 
 ## Where things live
 
-| Path                                        | Holds                                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/app/(learn)/`, `(teach)/`, `(admin)/`  | Routes, one group per persona, each with its own layout                                                                                    |
-| `src/app/theme.css`, `globals.css`          | The token layer and the base stylesheet — see [Design System](Design-System)                                                               |
-| `src/components/ui/`                        | shadcn/ui primitives, Olive-themed — fifteen families                                                                                      |
-| `src/components/olive/`                     | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                    |
-| `src/fixtures/`                             | Facts, plus `REFERENCE_NOW` and `CURRENT_USER_ID`. No derived values, no presentation state                                                |
-| `src/server/derive/`, `src/server/grading/` | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing |
-| `src/server/queries/`                       | The seven view-model builders, plus `enrollment.ts`'s shared gate. The seam a database replaces                                            |
-| `src/server/adapters/`                      | External service interfaces; email is the one with real implementations                                                                    |
-| `src/db/schema/`                            | Drizzle schema, one file per bounded area — `organizations` today                                                                          |
-| `src/lib/`                                  | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                  |
+| Path                                                  | Holds                                                                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/app/(learn)/`, `(teach)/`, `(admin)/`, `(auth)/` | Routes, one group per persona and one for signing in, each with its own layout                                                             |
+| `src/app/theme.css`, `globals.css`                    | The token layer and the base stylesheet — see [Design System](Design-System)                                                               |
+| `src/components/ui/`                                  | shadcn/ui primitives, Olive-themed — fifteen families                                                                                      |
+| `src/components/olive/`                               | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                    |
+| `src/fixtures/`                                       | The demo institution, also what query tests run against. No derived values, no presentation state                                          |
+| `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing |
+| `src/server/queries/`                                 | The seven view-model builders, plus the enrollment gate, term and assessment lookups they share                                            |
+| `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                |
+| `src/server/adapters/`                                | External service interfaces; email is the one with real implementations                                                                    |
+| `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                        |
+| `src/test/`                                           | The in-process database for tests                                                                                                          |
+| `src/lib/`                                            | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                  |
 
 Two of those are worth calling out for a new contributor.
 
@@ -449,23 +498,23 @@ of stacked timestamps makes the ragged edge read as a defect.
 
 Olive ships single-institution: one deployment serves one organization.
 `organizations` is the tenant root; a normal deployment holds exactly one
-row in it (there is no seed script yet, so creating that row is a manual
-step today). Every tenant-scoped table added from here on carries an
-`org_id` column referencing it, from that table's first migration rather
-than retrofitted later. See
+row in it, created at `/setup`. Every table an institution owns carries an
+`org_id` column referencing it. The authentication library's own tables do
+not, and reach it through their user. Queries do not filter on `org_id`: they
+filter by user and enrollment, which already belong to one institution. See
 `docs/adr/0004-org-id-from-first-migration.md` in the repository for why.
 
 ## Continuous integration
 
 Every push and pull request runs `typecheck`, `lint`, `format`, the unit
 suite, a migration against a real Postgres service container, and a
-Playwright suite that makes a production build and drives it. That suite scans with
+Playwright suite that loads the demo data, makes a production build and drives it. That suite scans with
 `@axe-core/playwright`: the design-system page in both themes, the three
 persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and
 the planner, gradebook, and notifications screens at 1280px in both themes
 (twelve more: three planner views, two gradebook states, and the
-notifications list). It also covers behaviour a scan cannot see — the root redirect, the rail /
+notifications list), and the sign-in page in both themes. It also covers behaviour a scan cannot see — signing in and out, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
 link by keyboard alone, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii

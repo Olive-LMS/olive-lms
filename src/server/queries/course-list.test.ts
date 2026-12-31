@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { CURRENT_USER_ID } from '@/fixtures/users'
 import { getCourseList } from './course-list'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 const EXPECTED = [
   {

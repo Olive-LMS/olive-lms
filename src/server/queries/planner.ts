@@ -1,10 +1,11 @@
-import { calendarEvents } from '@/fixtures/activity'
-import { courses } from '@/fixtures/catalog'
+import { asc, inArray } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import { calendarEvents } from '@/db/schema'
 import type { CalendarEvent, CalendarEventKind } from '@/fixtures/types'
 import { formatEventTime } from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
 import { deriveNowLine, layoutDayEvents, type DayWindow } from '@/server/derive/day-layout'
-import { enrolledCourseIds } from './enrollment'
+import { enrolledCourses } from './enrollment'
 
 const DAY_MS = 86_400_000
 
@@ -160,9 +161,12 @@ export async function getPlanner(
   // `dateKey` produces ten by construction.
   const dateIso = options.date && isCalendarDate(options.date) ? options.date : dateKey(now)
 
-  const enrolled = enrolledCourseIds(userId)
-  const codeByCourse = new Map(courses.map((c) => [c.id, c.code]))
-  const mine = calendarEvents.filter((e) => enrolled.has(e.courseId))
+  const codeByCourse = new Map((await enrolledCourses(userId)).map((c) => [c.id, c.code]))
+  const mine = await getDb()
+    .select()
+    .from(calendarEvents)
+    .where(inArray(calendarEvents.courseId, [...codeByCourse.keys()]))
+    .orderBy(asc(calendarEvents.startsAt), asc(calendarEvents.id))
   const filtered = kind === 'all' ? mine : mine.filter((e) => e.kind === kind)
 
   const toPlannerEvents = (events: readonly CalendarEvent[], forDate: string): PlannerEvent[] => {

@@ -1,4 +1,7 @@
-export default function PeoplePage() {
+import { requireRole } from '@/server/auth/current-user'
+
+export default async function PeoplePage() {
+  await requireRole('admin')
   return (
     <>
       <h1 className="text-[22px] font-extrabold tracking-tight">People</h1>

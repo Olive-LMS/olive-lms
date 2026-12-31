@@ -17,14 +17,17 @@ pnpm install
 cp .env.example .env
 docker compose up -d --wait
 pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
-Open http://localhost:3000. The design system lives at `/design-system`.
+Open http://localhost:3000 and sign in as `donna.l@olivelx.edu` with the password
+`olive-demo-password`. The [Getting Started](docs/wiki/Getting-Started.md) page
+lists the other demo accounts, and how to start an institution of your own.
 
 ## Stack
 
-Next.js 15, TypeScript, Tailwind CSS v4, shadcn/ui, PostgreSQL, Drizzle ORM.
+Next.js 15, TypeScript, Tailwind CSS v4, shadcn/ui, PostgreSQL, Drizzle ORM, Better Auth.
 
 ## Contributing
 

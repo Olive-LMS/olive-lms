@@ -1,4 +1,7 @@
-export default function RosterPage() {
+import { requireRole } from '@/server/auth/current-user'
+
+export default async function RosterPage() {
+  await requireRole('educator', 'admin')
   return (
     <>
       <h1 className="text-[22px] font-extrabold tracking-tight">Roster</h1>

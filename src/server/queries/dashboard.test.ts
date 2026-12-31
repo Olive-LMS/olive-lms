@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { CURRENT_USER_ID } from '@/fixtures/users'
 import { lessonHref } from '@/lib/routes'
 import { getDashboard } from './dashboard'
+import { getDb, loadDemoDatabase } from '@/test/db'
+import { enrollments, lessonProgress } from '@/db/schema'
+import { and, eq } from 'drizzle-orm'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('getDashboard', () => {
   it('labels the current week', async () => {
@@ -72,5 +78,49 @@ describe('getDashboard', () => {
     expect(lesson).not.toHaveProperty('unitId')
     expect(lesson).not.toHaveProperty('durationSeconds')
     expect(lesson.href).toMatch(/^\/courses\/.+\/units\/.+\/lessons\/.+$/)
+  })
+})
+
+// These write to the database, so they come last and undo nothing.
+describe('getDashboard as progress changes', () => {
+  const row = (userId: string, lessonId: string, updatedAt: string) => ({
+    userId,
+    lessonId,
+    positionSeconds: 60,
+    completedAt: null,
+    updatedAt,
+  })
+
+  async function orgId() {
+    const [any] = await getDb().select().from(enrollments).limit(1)
+    return any!.orgId
+  }
+
+  it('shows nobody else’s progress on the week’s lessons', async () => {
+    // Carl shares PSY101 with Donna and has touched none of this week's lessons.
+    const view = await getDashboard('usr_carl', REFERENCE_NOW)
+    const lesson = view.columns.flatMap((c) => c.lessons).find((l) => l.id === 'lsn_psy101_6_2')
+    expect(lesson).toMatchObject({ status: 'available', progress: 0 })
+    expect(view.continueLesson).toBeNull()
+  })
+
+  it('continues whichever unfinished lesson was opened last', async () => {
+    const org = await orgId()
+    await getDb()
+      .insert(lessonProgress)
+      .values([
+        { orgId: org, ...row('usr_carl', 'lsn_psy101_6_2', '2026-05-18T09:00:00.000Z') },
+        { orgId: org, ...row('usr_carl', 'lsn_psy101_6_1', '2026-05-19T09:00:00.000Z') },
+      ])
+    const view = await getDashboard('usr_carl', REFERENCE_NOW)
+    expect(view.continueLesson?.href).toContain('lsn_psy101_6_1')
+  })
+
+  it('offers nothing to continue in a course the learner has left', async () => {
+    await getDb()
+      .delete(enrollments)
+      .where(and(eq(enrollments.userId, 'usr_carl'), eq(enrollments.courseId, 'crs_psy101')))
+    const view = await getDashboard('usr_carl', REFERENCE_NOW)
+    expect(view.continueLesson).toBeNull()
   })
 })

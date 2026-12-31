@@ -118,13 +118,18 @@ export function formatWeekLabel(termStartsOn: string, now: string): string {
   const weekStartMs = startDayMs + weekIndex * 7 * DAY_MS
   const weekEndMs = weekStartMs + 6 * DAY_MS
 
-  const weekStart = new Date(weekStartMs)
-  const weekEnd = new Date(weekEndMs)
+  return `Week ${weekIndex + 1} · ${formatDateSpan(weekStartMs, weekEndMs)}`
+}
+
+/** `May 18–24`, or `May 25–Jun 1` across a month boundary. Both ends are days in UTC. */
+export function formatDateSpan(startMs: number, endMs: number): string {
+  const weekStart = new Date(startMs)
+  const weekEnd = new Date(endMs)
   const startLabel = `${MONTH_ABBREVIATIONS[weekStart.getUTCMonth()]} ${weekStart.getUTCDate()}`
   const endLabel =
     weekStart.getUTCMonth() === weekEnd.getUTCMonth()
       ? `${weekEnd.getUTCDate()}`
       : `${MONTH_ABBREVIATIONS[weekEnd.getUTCMonth()]} ${weekEnd.getUTCDate()}`
 
-  return `Week ${weekIndex + 1} · ${startLabel}–${endLabel}`
+  return `${startLabel}–${endLabel}`
 }
