@@ -23,7 +23,8 @@ export default defineConfig({
     // Query tests start Postgres in process before their first test. That takes
     // about a second, and many times that when every core is starting one.
     hookTimeout: 60_000,
-    exclude: ['**/node_modules/**', '**/e2e/**'],
+    // `.claude/` can hold other checkouts of this repository.
+    exclude: ['**/node_modules/**', '**/e2e/**', '.claude/**'],
     env: { TZ: 'America/Los_Angeles' },
   },
   // `import.meta.dirname` (not `__dirname`) so Vite's native ESM config loader
