@@ -1,5 +1,6 @@
 - [Home](Home)
 - [Getting Started](Getting-Started)
 - [Architecture Overview](Architecture-Overview)
+- [Architecture Map](Architecture-Map)
 - [Design System](Design-System)
 - [Adapters](Adapters)

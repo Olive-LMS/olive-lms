@@ -1,0 +1,355 @@
+model {
+  student = person 'Student' {
+    description 'Learns, hands work in, and sees where they stand'
+  }
+  educator = person 'Educator' {
+    description 'Builds courses, fills lessons, marks work'
+  }
+  administrator = person 'Administrator' {
+    description 'Runs the institution: terms, and any course in it'
+  }
+
+  olive = system 'Olive' {
+    description 'One Next.js application, run by the institution itself'
+    link ../adr/0001-single-nextjs-application.md 'Why it is one application'
+
+    screens = layer 'Pages and routes' {
+      description 'What a web address leads to. Every one starts by asking who is there.'
+
+      front = screens 'Front door' {
+        description 'Sends each person to their own area, and shows errors'
+        metadata { path 'src/app' }
+      }
+      signIn = screens 'Sign-in and setup' {
+        description 'Signing in, and the first administrator of a new installation'
+        metadata { path 'src/app/(auth)' }
+      }
+      learn = screens 'Learning' {
+        description 'Dashboard, courses, lessons, assignments, planner, grades'
+        metadata { path 'src/app/(learn)' }
+      }
+      teach = screens 'Teaching' {
+        description 'Content, material, roster, grading'
+        metadata { path 'src/app/(teach)' }
+      }
+      admin = screens 'Administration' {
+        description 'Terms. People, identity and operations are still empty pages.'
+        metadata { path 'src/app/(admin)' }
+      }
+      filesApi = screens 'File routes' {
+        description 'Takes an upload, and hands a file to someone who may read it'
+        metadata { path 'src/app/api/files' }
+      }
+      reference = screens 'Design system' {
+        description 'Every token and component on one page, for contributors'
+        metadata { path 'src/app/design-system' }
+      }
+    }
+
+    parts = layer 'Interface components' {
+      description 'What the pages are made of'
+
+      shell = parts 'Shell' {
+        description 'Header, navigation, sign out'
+        metadata { path 'src/components/olive/shell' }
+      }
+      signInForms = parts 'Sign-in forms' {
+        description 'Signing in, and first-time setup'
+        metadata { path 'src/components/olive/auth' }
+      }
+      dashboard = parts 'Dashboard' {
+        description 'Where to carry on, and cards for lessons'
+        metadata { path 'src/components/olive/dashboard' }
+      }
+      course = parts 'Course' {
+        description 'The course journey and the course list'
+        metadata { path 'src/components/olive/course' }
+      }
+      lesson = parts 'Lesson' {
+        description 'Material, video, transcript, notes'
+        metadata { path 'src/components/olive/lesson' }
+      }
+      assignment = parts 'Assignment' {
+        description 'The hand-in form and past attempts'
+        metadata { path 'src/components/olive/assignment' }
+      }
+      planner = parts 'Planner' {
+        description 'Day and week calendars, and their filters'
+        metadata { path 'src/components/olive/planner' }
+      }
+      grades = parts 'Gradebook' {
+        description 'Grades week by week, and the score ring'
+        metadata { path 'src/components/olive/grades' }
+      }
+      notifications = parts 'Notifications' {
+        description 'One notification, and what shows when there are none'
+        metadata { path 'src/components/olive/notifications' }
+      }
+      teaching = parts 'Teaching tools' {
+        description 'Outline, material editor, mark sheet, assignment settings'
+        metadata { path 'src/components/olive/teaching' }
+      }
+      forms = parts 'Forms' {
+        description 'Fields, the text editor, uploads, and saving with an answer'
+        metadata { path 'src/components/olive/form' }
+      }
+      common = parts 'Common pieces' {
+        #shared
+        description 'Icons, breadcrumbs, illustrations'
+        metadata { path ['src/components/olive', 'src/components/olive/illustrations'] }
+      }
+      ui = parts 'shadcn/ui' {
+        #shared
+        description 'Buttons, cards, tables, unmodified apart from tokens'
+        metadata { path 'src/components/ui' }
+      }
+    }
+
+    server = layer 'Server' {
+      description 'Runs only on the server. Nothing here is sent to a browser.'
+
+      auth = gate 'Identity and roles' {
+        description 'Sessions, roles, the sign-in throttle, first-time setup'
+        link ../adr/0005-better-auth-for-sign-in.md 'Why Better Auth'
+        metadata { path 'src/server/auth' }
+      }
+      queries = reads 'Queries' {
+        description 'One view model for each screen, already limited to what this person may see'
+        metadata { path 'src/server/queries' }
+      }
+      learning = writes 'Learning actions' {
+        description 'Completion, notes, place in a video, handing in. Opens with a check that the lesson or assignment is open to this student.'
+        metadata { path 'src/server/learning' }
+      }
+      teaching = writes 'Teaching actions' {
+        description 'Everything that changes a course. Opens with a check that this person teaches it.'
+        metadata { path 'src/server/teaching' }
+      }
+      admin = writes 'Admin actions' {
+        description 'Terms'
+        metadata { path 'src/server/admin' }
+      }
+      files = writes 'Files' {
+        description 'Keeps an upload, decides who may read it, clears up what nothing uses'
+        link ../adr/0007-files-pass-through-the-application.md 'Why files pass through here'
+        metadata { path 'src/server/files' }
+      }
+      derive = rules 'Progress and deadlines' {
+        description 'Percentages, locked units, late and missing. Worked out each time, never stored.'
+        metadata { path 'src/server/derive' }
+      }
+      grading = rules 'Grading' {
+        description 'Weighted course grades and letters'
+        metadata { path 'src/server/grading' }
+      }
+      request = code 'Request helpers' {
+        #shared
+        description 'The time a request is answered at, and reading a form'
+        metadata { path ['src/server/clock.ts', 'src/server/form.ts'] }
+      }
+      db = code 'Database access' {
+        description 'The schema, its migrations, and the one connection'
+        metadata { path 'src/db' }
+      }
+
+      adapters = layer 'Adapters' {
+        description 'The only code that may know which vendor is behind a service'
+        link ../adr/0003-adapter-boundaries.md 'Why adapters'
+        metadata { path 'src/server/adapters' }
+
+        storage = adapter 'File storage' {
+          description 'A folder or an S3 bucket'
+          metadata { path 'src/server/adapters/storage' }
+        }
+        email = adapter 'Email' {
+          #unused
+          description 'SMTP, Resend or SendGrid. Built and tested; nothing sends mail yet.'
+          metadata { path 'src/server/adapters/email' }
+        }
+        singleSignOn = adapter 'Single sign-on' {
+          #declared
+          metadata { interface 'IdentityProvider' }
+        }
+        videoHost = adapter 'Video hosting' {
+          #declared
+          metadata { interface 'VideoHost' }
+        }
+        search = adapter 'Search' {
+          #declared
+          metadata { interface 'SearchIndex' }
+        }
+      }
+    }
+
+    lib = code 'Shared library' {
+      #shared
+      description 'Settings, formatting, addresses, formatted text'
+      metadata { path 'src/lib' }
+    }
+    demo = code 'Demo data and row types' {
+      #shared
+      description 'The demo institution, and the types the whole application shares'
+      metadata { path 'src/fixtures' }
+    }
+  }
+
+  postgres = store 'PostgreSQL' {
+    description 'Everything except the contents of files. Almost every table names the institution that owns it.'
+    metadata { package 'postgres' }
+
+    institution = tables 'Institution' {
+      description 'organizations'
+      metadata { schema 'src/db/schema/organizations.ts' }
+    }
+    identity = tables 'People and sessions' {
+      description 'users, sessions, accounts, verifications, sign_in_attempts'
+      metadata { schema 'src/db/schema/identity.ts' }
+    }
+    catalog = tables 'Catalog' {
+      description 'terms, courses, enrollments'
+      metadata { schema 'src/db/schema/catalog.ts' }
+    }
+    content = tables 'Content' {
+      description 'units, lessons, lesson_blocks, transcript_cues'
+      metadata { schema 'src/db/schema/content.ts' }
+    }
+    progress = tables 'Progress' {
+      description 'lesson_progress, notes'
+      metadata { schema 'src/db/schema/progress.ts' }
+    }
+    assessment = tables 'Assessment' {
+      description 'grading_schemes, grade_categories, grade_items, grades, assignments, submissions, submission_files'
+      metadata { schema 'src/db/schema/assessment.ts' }
+    }
+    files = tables 'Files' {
+      description 'files'
+      metadata { schema 'src/db/schema/files.ts' }
+    }
+    activity = tables 'Activity' {
+      description 'calendar_events, activity_events, notifications'
+      metadata { schema 'src/db/schema/activity.ts' }
+    }
+  }
+
+  fileStore = store 'File contents' {
+    description 'A folder on the server, or any S3-compatible bucket'
+    style { shape bucket }
+    metadata { package '@aws-sdk/client-s3' }
+  }
+
+  mail = system 'Email service' {
+    #unused
+    description 'SMTP relay, Resend or SendGrid'
+    metadata { package ['nodemailer', 'resend', '@sendgrid/mail'] }
+  }
+  videoSites = system 'YouTube and Vimeo' {
+    description 'Play under their own controls, straight to the browser'
+    metadata { package ['youtube-video-element', 'vimeo-video-element'] }
+  }
+
+  // ---- People ----
+  student -> olive.screens.learn 'learns'
+  student -> olive.screens.signIn 'signs in'
+  educator -> olive.screens.teach 'teaches'
+  educator -> olive.screens.signIn 'signs in'
+  administrator -> olive.screens.admin 'runs the institution'
+  administrator -> olive.screens.signIn 'signs in'
+
+  // ---- Pages ----
+  olive.screens.front -[uses]-> olive.server.auth 'asks whose home to open'
+  olive.screens.signIn -[uses]-> olive.server.auth 'asks if setup is needed'
+  olive.screens.signIn -[uses]-> olive.parts.signInForms
+
+  olive.screens.learn -[uses]-> olive.server.auth 'who is this?'
+  olive.screens.learn -[uses]-> olive.server.queries 'reads its view model'
+  olive.screens.learn -[uses]-> olive.parts.shell
+  olive.screens.learn -[uses]-> olive.parts.dashboard
+  olive.screens.learn -[uses]-> olive.parts.course
+  olive.screens.learn -[uses]-> olive.parts.lesson
+  olive.screens.learn -[uses]-> olive.parts.assignment
+  olive.screens.learn -[uses]-> olive.parts.planner
+  olive.screens.learn -[uses]-> olive.parts.grades
+  olive.screens.learn -[uses]-> olive.parts.notifications
+
+  olive.screens.teach -[uses]-> olive.server.auth 'an educator?'
+  olive.screens.teach -[uses]-> olive.server.queries 'reads its view model'
+  olive.screens.teach -[uses]-> olive.server.teaching 'which courses?'
+  olive.screens.teach -[uses]-> olive.parts.shell
+  olive.screens.teach -[uses]-> olive.parts.teaching
+  olive.screens.teach -[uses]-> olive.parts.forms
+  olive.screens.teach -[uses]-> olive.parts.assignment
+
+  olive.screens.admin -[uses]-> olive.server.auth 'an administrator?'
+  olive.screens.admin -[uses]-> olive.server.queries 'reads terms'
+  olive.screens.admin -[uses]-> olive.server.admin 'saves terms'
+  olive.screens.admin -[uses]-> olive.parts.shell
+  olive.screens.admin -[uses]-> olive.parts.forms
+
+  olive.screens.filesApi -[uses]-> olive.server.auth 'who is this?'
+  olive.screens.filesApi -[uses]-> olive.server.files 'may they?'
+  olive.screens.filesApi -[uses]-> olive.server.adapters.storage 'streams the bytes'
+
+  // ---- Interface components ----
+  olive.parts.shell -[uses]-> olive.server.auth 'signs out'
+  olive.parts.signInForms -[uses]-> olive.server.auth 'signs in, sets up'
+  olive.parts.signInForms -[uses]-> olive.parts.forms
+  olive.parts.course -[uses]-> olive.parts.forms
+  olive.parts.lesson -[uses]-> olive.server.learning 'completes, saves notes'
+  olive.parts.lesson -[uses]-> olive.parts.forms
+  olive.parts.lesson -[uses]-> videoSites 'plays'
+  olive.parts.assignment -[uses]-> olive.server.learning 'hands in'
+  olive.parts.assignment -[uses]-> olive.parts.forms
+  olive.parts.assignment -[uses]-> olive.parts.lesson
+  olive.parts.teaching -[uses]-> olive.server.teaching 'saves changes'
+  olive.parts.teaching -[uses]-> olive.parts.forms
+  olive.parts.teaching -[uses]-> olive.parts.lesson
+  olive.parts.forms -> olive.screens.filesApi 'uploads'
+
+  // ---- Server ----
+  olive.server.auth -[uses]-> olive.server.db
+  olive.server.auth -[uses]-> olive.server.grading 'gives a new institution its scheme'
+
+  olive.server.queries -[uses]-> olive.server.db 'reads rows'
+  olive.server.queries -[uses]-> olive.server.derive 'works out progress'
+  olive.server.queries -[uses]-> olive.server.grading 'works out grades'
+
+  olive.server.learning -[uses]-> olive.server.auth
+  olive.server.learning -[uses]-> olive.server.queries 'is this open to them?'
+  olive.server.learning -[uses]-> olive.server.derive 'is it still open?'
+  olive.server.learning -[uses]-> olive.server.files 'claims uploads'
+  olive.server.learning -[uses]-> olive.server.db 'writes'
+
+  olive.server.teaching -[uses]-> olive.server.auth
+  olive.server.teaching -[uses]-> olive.server.files 'claims uploads'
+  olive.server.teaching -[uses]-> olive.server.db 'writes'
+
+  olive.server.admin -[uses]-> olive.server.auth
+  olive.server.admin -[uses]-> olive.server.db 'writes'
+
+  olive.server.files -[uses]-> olive.server.db 'records'
+  olive.server.files -[uses]-> olive.server.adapters.storage 'keeps, deletes'
+  olive.server.files -[uses]-> olive.server.queries 'enrolled?'
+  olive.server.files -[uses]-> olive.server.learning 'lesson open?'
+  olive.server.files -[uses]-> olive.server.teaching 'teaches it?'
+
+  olive.server.db -[uses]-> postgres 'SQL'
+  olive.server.adapters.storage -[uses]-> fileStore 'puts, gets, deletes'
+  olive.server.adapters.email -[uses]-> mail 'would send'
+  olive.lib -[uses]-> olive.server.adapters.email 'knows which settings each provider needs'
+  olive.demo -[uses]-> olive.server.grading 'grades the demo on the standard scheme'
+
+  // ---- Tables ----
+  postgres.catalog -[references]-> postgres.identity 'enrolls'
+  postgres.content -[references]-> postgres.catalog 'belongs to a course'
+  postgres.content -[references]-> postgres.files 'shows'
+  postgres.progress -[references]-> postgres.identity
+  postgres.progress -[references]-> postgres.content 'about a lesson'
+  postgres.assessment -[references]-> postgres.catalog 'belongs to a course'
+  postgres.assessment -[references]-> postgres.identity 'a student’s'
+  postgres.assessment -[references]-> postgres.files 'handed in'
+  postgres.files -[references]-> postgres.catalog 'uploaded to a course'
+  postgres.files -[references]-> postgres.identity 'uploaded by'
+  postgres.activity -[references]-> postgres.catalog
+  postgres.activity -[references]-> postgres.content
+  postgres.activity -[references]-> postgres.identity
+}

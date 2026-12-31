@@ -1,0 +1,164 @@
+views 'The whole system' {
+  view index {
+    title 'Olive at a glance'
+    description '''
+      Who uses it, the layers inside it, and what it talks to.
+
+      Two things are left out so the rest can be read. Every page and every
+      change asks Identity and roles who is there before anything else, and the
+      parts of the server check with each other: see The server.
+    '''
+    include *, olive.screens.*, olive.server.*
+    include olive.parts, olive.server.adapters.storage, olive.server.adapters.email
+    exclude * where tag is #shared
+    exclude olive.screens.front, olive.screens.reference
+    exclude olive.screens.* -> olive.server.auth
+    exclude olive.parts -> olive.server.auth
+    exclude olive.server.* -> olive.server.*
+    include
+      olive.server.queries -> olive.server.derive,
+      olive.server.queries -> olive.server.grading,
+      olive.server.* -> olive.server.db,
+      olive.server.files -> olive.server.adapters.storage,
+      olive.screens.signIn -> olive.server.auth
+    exclude olive.screens.teach -> olive.server.teaching
+    exclude olive.screens.filesApi -> olive.server.adapters.storage
+    style element.tag = #unused {
+      opacity 40%
+      border dashed
+    }
+    autoLayout TopBottom 110 70
+  }
+}
+
+views 'Inside the application' {
+  view learning {
+    title 'Learning'
+    description 'Everything behind a student’s screens.'
+    include student, olive.screens.learn, olive.parts.*, olive.server.queries, olive.server.learning, olive.server.auth, videoSites
+    exclude element.tag = #shared
+    exclude olive.parts.teaching, olive.parts.signInForms
+    autoLayout LeftRight
+  }
+
+  view teaching {
+    title 'Teaching and administration'
+    description 'Everything behind the screens of people who run courses.'
+    include educator, administrator
+    include olive.screens.teach, olive.screens.admin
+    include olive.parts.teaching, olive.parts.forms, olive.parts.lesson, olive.parts.assignment
+    include olive.server.queries, olive.server.teaching, olive.server.admin, olive.server.auth
+    autoLayout LeftRight
+  }
+
+  view server {
+    title 'The server'
+    description 'Which part calls which. A new arrow here is a design decision. Dashed parts are not in use yet: email is built, and the others are only an interface.'
+    include olive.server.*, olive.server.adapters.*, postgres, fileStore, mail
+    exclude element.tag = #shared
+    style element.tag = #declared, element.tag = #unused { opacity 40%; border dashed }
+    autoLayout TopBottom
+  }
+}
+
+views 'Data' {
+  view data {
+    title 'The database'
+    description 'Tables by area, and which area points at which.'
+    include postgres.*
+    autoLayout BottomTop
+  }
+}
+
+views 'What happens when' {
+  dynamic view readingAScreen {
+    title 'Someone opens a screen'
+    variant sequence
+    student -> olive.screens.learn 'opens a course'
+    olive.screens.learn -> olive.server.auth 'who is this?' { technology 'requireUser' }
+    olive.screens.learn -> olive.server.queries 'asks for the course' { technology 'getCourseDetail' }
+    olive.server.queries -> olive.server.db 'reads the rows this person may see' { technology 'getDb' }
+    olive.server.db -> postgres 'SQL'
+    olive.server.queries -> olive.server.derive 'works out what is locked and done' { technology 'deriveUnitStates' }
+    olive.server.queries -> olive.server.grading 'works out the grade' { technology 'computeCourseGrade' }
+    olive.screens.learn <- olive.server.queries 'one view model'
+    student <- olive.screens.learn 'a finished page'
+  }
+
+  dynamic view handingInWork {
+    title 'A student hands in a file'
+    variant sequence
+    student -> olive.parts.assignment 'chooses a file'
+    olive.parts.assignment -> olive.parts.forms 'gives it to the file field'
+    olive.parts.forms -> olive.screens.filesApi 'sends it straight away' { technology 'POST' }
+    olive.screens.filesApi -> olive.server.auth 'who is this?' { technology 'getCurrentUser' }
+    olive.screens.filesApi -> olive.server.files 'may they upload here?' { technology 'mayUpload' }
+    olive.server.files -> olive.server.db 'records it, belonging to nothing yet' { technology 'files' }
+    olive.server.files -> olive.server.adapters.storage 'streams the bytes' { technology 'getStorage' }
+    olive.server.adapters.storage -> fileStore 'keeps them'
+    student -> olive.parts.assignment 'presses Hand in'
+    olive.parts.assignment -> olive.server.learning 'sends the file’s id' { technology 'handIn' }
+    olive.server.learning -> olive.server.derive 'is there still time, and an attempt left?' { technology 'handInWindow' }
+    olive.server.learning -> olive.server.files 'claims the file, once' { technology 'claimFiles' }
+    olive.server.learning -> olive.server.db 'adds an attempt, never changes one' { technology 'submissions' }
+    student <- olive.parts.assignment 'a receipt'
+  }
+
+  dynamic view readingAFile {
+    title 'Someone opens a file'
+    variant sequence
+    student -> olive.screens.filesApi 'follows the link' { technology 'GET' }
+    olive.screens.filesApi -> olive.server.auth 'who is this?' { technology 'getCurrentUser' }
+    olive.screens.filesApi -> olive.server.files 'may they read it?' { technology 'readableFile' }
+    olive.server.files -> olive.server.teaching 'do they run the course?' { technology 'taughtCourses' }
+    olive.server.files -> olive.server.learning 'or can they open its lesson now?' { technology 'openLesson' }
+    alt {
+      when 'yes' {
+        olive.screens.filesApi -> olive.server.adapters.storage 'streams the bytes' { technology 'getStorage' }
+        student <- olive.screens.filesApi 'a picture to see, or a file to save'
+      }
+      else 'no' {
+        student <- olive.screens.filesApi 'there is no such file'
+      }
+    }
+  }
+
+  dynamic view changingACourse {
+    title 'An educator saves marks'
+    variant sequence
+    educator -> olive.parts.teaching 'fills in the mark sheet'
+    olive.parts.teaching -> olive.server.teaching 'sends each mark with the one it replaces' { technology 'saveMarks' }
+    olive.server.teaching -> olive.server.auth 'an educator or administrator?' { technology 'requireRole' }
+    olive.server.teaching -> olive.server.db 'locks the item, compares, writes all or none' { technology 'grades' }
+    alt {
+      when 'nobody else changed them' {
+        educator <- olive.parts.teaching 'Saved'
+      }
+      else 'somebody did' {
+        educator <- olive.parts.teaching 'why it was refused, with nothing lost'
+      }
+    }
+  }
+}
+
+deployment {
+  machine selfHosted 'The institution’s server' {
+    process app 'pnpm start' {
+      instanceOf olive
+    }
+    process database 'PostgreSQL 16' {
+      instanceOf postgres
+    }
+    process storage 'STORAGE_DIR, or a bucket elsewhere' {
+      instanceOf fileStore
+    }
+  }
+}
+
+views 'Where it runs' {
+  deployment view running {
+    title 'One installation'
+    description 'One application, one database, and a place for files.'
+    include selfHosted.**
+  }
+}

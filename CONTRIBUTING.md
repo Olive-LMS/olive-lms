@@ -32,6 +32,14 @@ pnpm test:e2e     # the same browser tests the pull request runs
 - External services sit behind an adapter in `src/server/adapters/`.
   Application code must not import a vendor SDK directly.
 
+## The architecture map
+
+`docs/architecture/model.c4` names every part of the code and every arrow
+between them. Read it before a change that crosses parts, and run `pnpm map` to
+see it drawn. If a change adds an import between two parts that had none, a test
+fails until the arrow is on the map. Draw it only if the two parts should know
+about each other, then run `pnpm map:wiki` and commit both.
+
 ## Pull requests
 
 Every change lands on `main` through a pull request with green CI and one

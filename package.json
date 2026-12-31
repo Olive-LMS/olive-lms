@@ -37,6 +37,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
+    "map": "pnpm dlx likec4@1.62.0 start docs/architecture",
+    "map:wiki": "tsx docs/architecture/write-wiki.ts",
     "e2e:serve": "tsx e2e/prepare-database.ts && pnpm db:migrate && pnpm db:seed && pnpm start"
   },
   "packageManager": "pnpm@10.30.3",
@@ -73,6 +75,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@eslint/eslintrc": "^3.3.6",
     "@google/design.md": "^0.5.0",
+    "@likec4/language-services": "1.62.0",
     "@playwright/test": "^1.62.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.0",
