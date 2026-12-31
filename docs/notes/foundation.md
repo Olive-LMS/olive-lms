@@ -208,9 +208,11 @@ and a shadcn component copied in later cannot render tighter than a Card.
 (wiring) means re-theming is a token swap in one file, not a rewrite —
 unmodified shadcn/ui components read the same semantic names regardless
 of which brand's values are loaded underneath them. The font is
-self-hosted via `next/font/google` at build time rather than linked from
-Google's CDN, so a self-hosted deployment never makes an outbound request
-to a third party just to render text.
+served by the application from the `@fontsource-variable/plus-jakarta-sans`
+package rather than linked from Google's CDN, so a self-hosted deployment
+never makes an outbound request to a third party just to render text.
+`next/font/local` reads it, not `next/font/google`, which downloads the font
+during every build and fails the build when Google does not answer.
 **Wiki page this feeds:** Design-System.md
 
 ## DESIGN.md
