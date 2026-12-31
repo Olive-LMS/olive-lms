@@ -4,6 +4,6 @@
 
 ## How to verify
 
-- [ ] `pnpm typecheck && pnpm lint && pnpm test` passes
+- [ ] `pnpm check` passes
 - [ ] Verified in the browser where UI changed
 - [ ] Screenshots attached for visual changes (light and dark)
