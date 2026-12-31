@@ -92,6 +92,22 @@ has actually finished initializing, and a migration run immediately
 afterward can hit a connection error on a slow first boot. `--wait` blocks
 until every service's own healthcheck reports healthy.
 
+## Request logs
+
+The server writes one line of JSON to stdout for each request:
+
+```text
+{"requestId":"…","userId":"…","orgId":"…","method":"GET","path":"/courses","status":200,"durationMs":31}
+```
+
+`userId` and `orgId` are null when nobody is signed in, or when answering the
+request never needed to ask, as with a static file. `status` is null when the
+client left before there was an answer. Cookies, headers, query strings and
+request bodies are not written. A request that arrives while the server is still
+starting has no line. There is nothing to configure; keep or ship the output
+with whatever runs the server. Next prints its own messages to the same stream,
+so expect some lines that are not JSON.
+
 ## What Docker gives you
 
 | Service  | Port        | Purpose                              |
