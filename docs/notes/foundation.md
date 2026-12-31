@@ -283,8 +283,8 @@ layer and these pill pairs are contrast-checked for that. Three `Button`
 states carry a dedicated hover token rather than reusing another token or
 falling back to opacity: `mint`'s hover is `--secondary-hover`, not
 `--primary` — the same solid green `olive` sits on at rest — underneath
-`mint`'s own dark text; `ghost`'s hover is `--primary-hover`, keeping its
-green text legible against a lighter background; `destructive`'s hover is
+`mint`'s own dark text; `ghost`'s hover is `--primary-hover`, over a rest
+state of `--primary-strong`, so its green text is legible on any surface; `destructive`'s hover is
 `--destructive-hover` rather than a plain opacity fade, which would
 silently drop contrast since no colour value appears in the class string
 to signal that a check is needed. Each of the three tokens is checked

@@ -32,6 +32,8 @@ export const courses = pgTable(
     tagline: text('tagline').notNull().default(''),
     /** Position in the catalog. Courses sharing one fall back to their code. */
     catalogOrder: integer('catalog_order').notNull().default(0),
+    /** Null while a course is a draft, which only the people teaching it can see. */
+    publishedAt: instant('published_at'),
     createdAt: createdAt(),
   },
   (t) => [

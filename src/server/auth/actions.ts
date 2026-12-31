@@ -5,13 +5,11 @@ import { redirect } from 'next/navigation'
 import { APIError } from 'better-auth/api'
 import { z } from 'zod'
 import { getEnv } from '@/lib/env'
+import type { FormState } from '@/lib/form-state'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/lib/password'
 import { getAuth } from './auth'
 import { createInstitution, needsSetup, setupGate, tokenMatches } from './setup'
 import { allowAttempt, clearAttempts, WINDOW_MINUTES } from './throttle'
-
-/** What a form shows after a refused submission: why, and what was typed, minus secrets. */
-export type FormState = { error?: string; values?: Record<string, string> }
 
 const credentials = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),

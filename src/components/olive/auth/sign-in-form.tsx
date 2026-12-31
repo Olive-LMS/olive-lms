@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { signIn } from '@/server/auth/actions'
-import { Field, FormError } from './field'
+import { CheckField, Field, FormError } from '@/components/olive/form/field'
 
 export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, {})
@@ -18,10 +18,7 @@ export function SignInForm() {
         defaultValue={state.values?.email}
       />
       <Field label="Password" name="password" type="password" autoComplete="current-password" />
-      <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
-        <input type="checkbox" name="remember" defaultChecked className="size-4 accent-primary" />
-        Keep me signed in
-      </label>
+      <CheckField label="Keep me signed in" name="remember" defaultChecked />
       <FormError>{state.error}</FormError>
       <Button type="submit" variant="olive" size="lg" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}

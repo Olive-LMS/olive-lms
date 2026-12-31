@@ -24,7 +24,9 @@ const buttonVariants = cva(
         default: 'border border-input-border bg-card text-foreground shadow-pop hover:bg-muted',
         olive: 'bg-primary text-primary-foreground hover:bg-primary-hover shadow-pop',
         mint: 'bg-secondary text-secondary-foreground hover:bg-secondary-hover',
-        ghost: 'bg-transparent text-primary hover:bg-muted hover:text-primary-hover',
+        // Transparent, so it can be on any surface, and --primary is under AA as
+        // text on --muted.
+        ghost: 'bg-transparent text-primary-strong hover:bg-muted hover:text-primary-hover',
         outline: 'border border-input-border bg-transparent hover:bg-muted',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
       },

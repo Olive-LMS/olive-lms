@@ -11,7 +11,7 @@ import {
 } from '@/db/schema'
 import type { ActivityKind, LessonKind, LessonProgress } from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
-import { enrolledCourses } from './enrollment'
+import { enrolledCourses, isOpen } from './enrollment'
 import { currentTerm, isWithin } from './terms'
 import {
   formatDateSpan,
@@ -105,6 +105,7 @@ async function findContinueLesson(userId: string): Promise<ContinueView | null> 
         eq(lessonProgress.userId, userId),
         isNull(lessonProgress.completedAt),
         gt(lessonProgress.positionSeconds, 0),
+        isOpen,
       ),
     )
     .orderBy(desc(lessonProgress.updatedAt), asc(lessonProgress.id))

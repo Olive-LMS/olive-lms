@@ -245,6 +245,54 @@ not the design's 40%: at 40% the ring measures 1.72:1 light and 2.50:1
 dark against `--card`, both short of WCAG 1.4.11's 3:1 non-text floor, and
 75 is the lowest whole percent that clears it in both themes.
 
+## The write path
+
+```
+a form or button      src/components/olive/form/
+      │
+      ▼
+a server action       src/server/teaching/, src/server/admin/
+      │   1. who is asking, and is this theirs?
+      │   2. is what they typed valid?
+      │   3. write, inside a transaction when order or counts matter
+      ▼
+FormState             { error } beside the button, or { done } as a toast
+```
+
+The teaching screens change a course's details, outline, roster, grade setup
+and marks. The administrator's Catalog screen keeps the terms courses belong to.
+
+**Every action opens with its own check.** One about a course starts with
+`requireTaughtCourse(courseId)`, which gives an administrator any course in
+the institution and anyone else only the courses they are an instructor of. A
+course that is not theirs answers as one that does not exist. An action that is
+not about a course yet starts with `requireRole(…)`.
+`src/server/action-access.test.ts` reads the source of every action outside
+sign-in and fails on one that begins any other way.
+
+Passing that check says nothing about the _other_ ids in the form. A unit,
+lesson, category or item is looked up together with the course it has to be in,
+so naming your own course and somebody else's lesson changes nothing.
+
+**A course is a draft until `published_at` is set.** A draft is on none of
+its students' lists and opens for none of them, although they can already be
+enrolled in it. Its instructors
+can, on the learner screens too. `isOpen` in `src/server/queries/enrollment.ts`
+is that rule, and every learner query that reads through an enrollment applies
+it. Returning a course to draft hides it again and deletes nothing.
+
+**Nothing a student did is deleted by editing a course.** A lesson with
+progress or notes in it, and a grade item with marks, refuse to be deleted.
+Removing someone from the roster deletes only their enrollment; their marks and
+progress are there if they come back.
+
+**Two people can edit at once.** Outline edits hold the course's row while they
+run, because a place in the order and a release rule both depend on every
+sibling. A rule that would leave units waiting for each other is refused, since
+`deriveUnitStates` throws on a loop and would take the course down for everyone
+in it. The mark sheet sends each mark beside the one it was showing, and
+refuses to save over a mark that has changed in the meantime.
+
 ## The database
 
 Drizzle's schema in `src/db/schema/`, one file per area, is the source of the
@@ -313,7 +361,8 @@ that leaves it out. Someone signed out is sent to `/sign-in`; someone without
 the role gets the page an unknown address gets.
 
 Server actions are reachable by anyone who can send a request, whatever page
-they appear on, so an action needs the same first line.
+they appear on, so an action needs the same first line. See
+[the write path](#the-write-path).
 
 ## The derivations
 
@@ -462,29 +511,31 @@ drops there and stays reachable from the header's account menu.
 
 ## Where things live
 
-| Path                                                  | Holds                                                                                                                                      |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/app/(learn)/`, `(teach)/`, `(admin)/`, `(auth)/` | Routes, one group per persona and one for signing in, each with its own layout                                                             |
-| `src/app/theme.css`, `globals.css`                    | The token layer and the base stylesheet — see [Design System](Design-System)                                                               |
-| `src/components/ui/`                                  | shadcn/ui primitives, Olive-themed — fifteen families                                                                                      |
-| `src/components/olive/`                               | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                    |
-| `src/fixtures/`                                       | The demo institution, also what query tests run against. No derived values, no presentation state                                          |
-| `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing |
-| `src/server/queries/`                                 | The seven view-model builders, plus the enrollment gate, term and assessment lookups they share                                            |
-| `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                |
-| `src/server/adapters/`                                | External service interfaces; email is the one with real implementations                                                                    |
-| `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                        |
-| `src/test/`                                           | The in-process database for tests                                                                                                          |
-| `src/lib/`                                            | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                  |
+| Path                                                  | Holds                                                                                                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/(learn)/`, `(teach)/`, `(admin)/`, `(auth)/` | Routes, one group per persona and one for signing in, each with its own layout                                                              |
+| `src/app/theme.css`, `globals.css`                    | The token layer and the base stylesheet — see [Design System](Design-System)                                                                |
+| `src/components/ui/`                                  | shadcn/ui primitives, Olive-themed — fifteen families                                                                                       |
+| `src/components/olive/form/`                          | Labelled fields, and the form and button that run a server action and announce its answer                                                   |
+| `src/components/olive/`                               | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                     |
+| `src/fixtures/`                                       | The demo institution, also what query tests run against. No derived values, no presentation state                                           |
+| `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing  |
+| `src/server/queries/`                                 | The seven view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
+| `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check on who may run them                                                         |
+| `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
+| `src/server/adapters/`                                | External service interfaces; email is the one with real implementations                                                                     |
+| `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
+| `src/test/`                                           | The in-process database for tests                                                                                                           |
+| `src/lib/`                                            | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                   |
 
 Two of those are worth calling out for a new contributor.
 
-`src/lib/routes.ts` is four functions, and exists so a URL is written once
+`src/lib/routes.ts` is five functions, and exists so a URL is written once
 rather than assembled by hand at each call site. Every course, lesson,
-gradebook and planner link in the app goes through `courseHref`,
-`lessonHref`, `gradesHref` or `plannerHref`; a hand-written template string
+gradebook, planner and course-editing link in the app goes through `courseHref`,
+`lessonHref`, `gradesHref`, `plannerHref` or `teachingHref`; a hand-written template string
 at even one call site could drift without any test noticing until a link
-broke in a browser. The two that carry a query string are the ones with most
+broke in a browser. The three that carry a query string are the ones with most
 to get wrong: `plannerHref` always writes `view`, `date` and `kind` together,
 so a link that changes one cannot silently drop the other two.
 
@@ -514,7 +565,8 @@ persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and
 the planner, gradebook, and notifications screens at 1280px in both themes
 (twelve more: three planner views, two gradebook states, and the
-notifications list), and the sign-in page in both themes. It also covers behaviour a scan cannot see — signing in and out, which role can open which area, the root redirect, the rail /
+notifications list), the sign-in page in both themes, and six teaching and catalog screens at both
+widths and themes with every folded form open (twenty-four more). It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
 link by keyboard alone, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii

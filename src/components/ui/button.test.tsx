@@ -37,6 +37,14 @@ describe('Button', () => {
     }
   })
 
+  it('keeps the transparent variant legible on every surface', () => {
+    // --primary is 4.31:1 as text on --muted, and this variant has no fill
+    // of its own to keep it off one.
+    render(<Button variant="ghost">Delete</Button>)
+    expect(screen.getByRole('button')).toHaveClass('text-primary-strong')
+    expect(screen.getByRole('button')).not.toHaveClass('text-primary')
+  })
+
   it('applies the small size', () => {
     render(<Button size="sm">Go</Button>)
     expect(screen.getByRole('button')).toHaveClass('text-[11px]')
