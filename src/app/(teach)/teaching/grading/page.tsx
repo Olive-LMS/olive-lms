@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { AssignmentSettings } from '@/components/olive/teaching/assignment-settings'
 import { CourseHeader, NothingToTeach } from '@/components/olive/teaching/course-header'
 import { GradeSetup } from '@/components/olive/teaching/grade-setup'
 import { MarkSheet } from '@/components/olive/teaching/mark-sheet'
@@ -13,7 +14,7 @@ import {
 } from '@/components/ui/table'
 import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
-import { getMarkbook } from '@/server/queries/teaching'
+import { getCollection, getMarkbook } from '@/server/queries/teaching'
 import { chosenCourse, taughtCourses } from '@/server/teaching/access'
 
 /** The whole class's marks, or with `?item=`, one item's marks to fill in. */
@@ -30,6 +31,7 @@ export default async function GradingPage({
   const { categories, items, students } = await getMarkbook(course)
   const item = items.find((i) => i.id === params.item)
   if (params.item && !item) notFound()
+  const collection = item && (await getCollection(item))
 
   return (
     <>
@@ -52,6 +54,7 @@ export default async function GradingPage({
               courseId={course.id}
               item={item}
               students={students}
+              handedIn={collection?.assignment ? collection.latest : undefined}
             />
           </>
         ) : (
@@ -107,6 +110,14 @@ export default async function GradingPage({
           </>
         )}
       </section>
+      {item && collection && (
+        <AssignmentSettings
+          key={item.id}
+          courseId={course.id}
+          item={item}
+          assignment={collection.assignment}
+        />
+      )}
       {!item && <GradeSetup courseId={course.id} categories={categories} items={items} />}
     </>
   )

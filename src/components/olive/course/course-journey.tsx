@@ -21,7 +21,7 @@ const STATE_LABEL: Record<JourneyUnit['state'], string> = {
  * with an 18px gap between them, so the node's centre lands at a fixed 21px
  * from the row's left edge — the line the dashed track is drawn along below.
  */
-const ROW_GRID = 'grid grid-cols-[44px_1fr] items-center gap-[18px]'
+const ROW_GRID = 'grid grid-cols-[44px_minmax(0,1fr)] items-center gap-[18px]'
 
 /**
  * Node fill per state. `done` and `available` both deviate from the source

@@ -40,3 +40,11 @@ export const teachingHref = (
   courseId: string,
   itemId?: string,
 ): string => `/teaching/${screen}?course=${courseId}${itemId ? `&item=${itemId}` : ''}`
+
+/** Where a student hands in one assignment. */
+export const assignmentHref = (courseId: string, itemId: string): string =>
+  `/courses/${courseId}/assignments/${itemId}`
+
+/** One student's work for one assignment, as whoever marks it reads it. */
+export const studentWorkHref = (courseId: string, itemId: string, userId: string): string =>
+  `/teaching/grading/${itemId}/${userId}?course=${courseId}`

@@ -117,7 +117,7 @@ export default async function GradesPage({
         className="flex flex-col gap-2.5"
       >
         {view.weeks.map((week) => (
-          <GradeWeek key={week.weekNumber} week={week} />
+          <GradeWeek key={week.weekNumber} week={week} handInHrefs={view.handInHrefs} />
         ))}
       </Accordion>
     </>

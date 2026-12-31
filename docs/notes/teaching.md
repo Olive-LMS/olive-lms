@@ -85,6 +85,9 @@ the first one changed. Comparing against what was shown catches that without
 locking anyone out while the page is open. Course grades are worked out by the
 same `computeCourseGrade` the student's gradebook uses, so the two agree.
 
+An item that students hand work in for shows the state of each student's work
+beside their mark. `docs/notes/assignments.md` covers it.
+
 **Wiki page this feeds:** Architecture-Overview.md
 
 ## Forms that save
@@ -102,7 +105,10 @@ folds away the `Disclosure` it is in. `ActionButton` is for an action with
 nothing to type, and `confirm` asks first.
 
 **Gotchas:** React empties a form whose `action` it ran, even when the action
-refused. `ActionForm` submits by hand so a refusal costs nobody their typing.
+refused. `ActionForm` submits by hand so a refusal costs nobody their typing. A
+save can replace the form that made it: the mark sheet is rebuilt from the new
+marks. The toast is raised as the answer arrives, not in an effect of the form,
+which would be gone by then.
 
 **Why it is this way:** `Disclosure` is the browser's own `<details>`, which
 brings its keyboard behaviour and its announced state with it, so a page with

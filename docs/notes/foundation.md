@@ -468,15 +468,16 @@ from `src/server/adapters/email/index.ts`.
 **What a reader must understand:** Every external service Olive talks to
 — email, identity, object storage, video hosting, search — is reached
 through an interface declared once in `src/server/adapters/types.ts`.
-Application code depends on the interface, never on a vendor SDK. Email
-is the one fully wired up so far: `createEmailTransport(env)` reads
+Application code depends on the interface, never on a vendor SDK. For email,
+`createEmailTransport(env)` reads
 `EMAIL_PROVIDER` (`resend`, `sendgrid`, or `smtp`) from the validated
 `Env` and returns an `EmailTransport` backed by the matching
 implementation in `src/server/adapters/email/` — `resend.ts`,
-`sendgrid.ts`, or `smtp.ts`. `IdentityProvider`, `ObjectStorage`,
-`VideoHost`, and `SearchIndex` are declared in the same file with no
+`sendgrid.ts`, or `smtp.ts`. `ObjectStorage` is covered in
+`docs/notes/assignments.md`. `IdentityProvider`, `VideoHost`, and
+`SearchIndex` are declared in the same file with no
 implementation yet; that is intentional, not an oversight — it means
-nothing can be written against a specific identity, storage, video, or
+nothing can be written against a specific identity, video, or
 search vendor until the corresponding adapter exists.
 **How to use it:** Pick `EMAIL_PROVIDER` in your environment and set the
 one variable it requires: `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY`
@@ -557,7 +558,7 @@ in shape. If a provider's mock is missing or fails to intercept its SDK's
 import, an unmocked SDK call reaches the real API and fails on the fake
 test credentials rather than silently passing, which is what makes the
 mocked run trustworthy as evidence no test sends real mail.
-`ObjectStorage`, `IdentityProvider`, `VideoHost`, and `SearchIndex` have
+`IdentityProvider`, `VideoHost`, and `SearchIndex` have
 no backing implementation and must not be given one just to look
 complete — a stub implementation would let feature code compile against
 a vendor that was never actually chosen or configured.
@@ -565,8 +566,7 @@ a vendor that was never actually chosen or configured.
 Olive at whatever SMTP relay, identity provider, or storage bucket the
 institution already runs, without editing application code — that is
 what makes "open source" also mean "actually deployable elsewhere."
-Declaring all five interfaces up front, before any of the last four has
-a consumer, is what stops a future feature from importing a vendor SDK
+Declaring every interface up front, before it has a consumer, is what stops a future feature from importing a vendor SDK
 directly out of convenience: the interface exists first, so there is
 never a moment where the only way to reach that service is through one
 vendor's client. The email contract test is written once, against the
@@ -586,7 +586,7 @@ from `src/db/schema/index.ts`); the migration SQL under
 scripts in `package.json`.
 **What a reader must understand:** `docker-compose.yml` defines the three
 services a local deployment runs alongside the application: `postgres`
-(the database), `minio` (S3-compatible object storage), and `mailpit` (an
+(the database), `s3` (S3-compatible object storage), and `mailpit` (an
 SMTP server that catches outbound mail locally instead of sending it,
 with a web UI to inspect it). Drizzle ORM is the only path to the
 database — `src/db/client.ts` exports `getDb()`, which connects to
@@ -616,13 +616,12 @@ under `src/db/migrations/`; a self-hoster runs this, they do not need
 `docker compose exec postgres psql -U olive -d olive -c '\d organizations'`,
 which prints the table's four columns and its primary-key and
 unique-constraint indexes. Bringing up the rest of the stack —
-`docker compose up -d --wait` with no service name — also starts `minio`
-(console at `localhost:9001`, healthcheck against
-`/minio/health/live`) and `mailpit` (web UI at `localhost:8025`,
-healthcheck against `/readyz`), neither of which has application code
-wired to it yet; `--wait` here blocks until all three report healthy, so
-opening either UI right after the command returns finds it already
-serving rather than mid-startup. When the schema changes, run
+`docker compose up -d --wait` with no service name — also starts `s3`
+(at `localhost:9000`, healthcheck against `/health`) and `mailpit` (web UI
+at `localhost:8025`, healthcheck against `/readyz`). Olive keeps uploads in
+a folder unless `STORAGE_PROVIDER` is `s3`, and sends no mail yet, so
+neither is needed to run it. `--wait` here blocks until all three report
+healthy. When the schema changes, run
 `pnpm db:generate` to produce a new migration file under
 `src/db/migrations/`, review it, commit it alongside the schema change,
 then `pnpm db:migrate` to apply it. `pnpm db:studio` opens Drizzle's own
@@ -640,12 +639,12 @@ resolving and validating the environment happens the first time `getDb()` is
 called, not merely imported, so nothing that imports this module
 transitively (a test, a build step, a tool that never queries the
 database) is forced to have a full, valid environment just to load. The
-Postgres, MinIO, and Mailpit credentials in `docker-compose.yml`
+Postgres, S3, and Mailpit credentials in `docker-compose.yml`
 (`olive`/`olive`, `olive`/`olive-secret`) are local-development-only
 defaults matching `.env.example`'s `DATABASE_URL` — they are never meant
 to protect anything and must never be reused for a real deployment. All
 three images are pinned to an explicit tag (`postgres:16-alpine`,
-`minio/minio:RELEASE.2025-09-07T16-13-09Z`,
+`versity/versitygw:v1.12.0`,
 `axllent/mailpit:v1.30.6`), not `latest` — two self-hosters standing up
 the stack months apart get the identical image either way, so a bug
 report names a version that means the same thing to both of them.

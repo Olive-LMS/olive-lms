@@ -1,10 +1,13 @@
 import { ActionForm } from '@/components/olive/form/action-form'
 import { Disclosure } from '@/components/olive/form/disclosure'
 import { Field, TextAreaField } from '@/components/olive/form/field'
+import { FileField } from '@/components/olive/form/file-field'
 import { RichTextField } from '@/components/olive/form/rich-text-field'
 import { LessonBlock } from '@/components/olive/lesson/lesson-block'
 import type { LessonBlockContent } from '@/fixtures/types'
+import { IMAGE_TYPES } from '@/lib/files'
 import { parseTranscript } from '@/lib/transcript'
+import type { BlockView } from '@/server/queries/lesson'
 import type { Material } from '@/server/queries/teaching'
 import {
   addBlock,
@@ -17,9 +20,24 @@ import { RowActions } from './row-actions'
 
 type Kind = LessonBlockContent['kind']
 
-const KIND_LABEL: Record<Kind, string> = { text: 'text', video: 'video', embed: 'web page' }
+const KIND_LABEL: Record<Kind, string> = {
+  text: 'text',
+  video: 'video',
+  image: 'picture',
+  file: 'file',
+  embed: 'web page',
+}
 
-function BlockFields({ kind, block }: { kind: Kind; block?: LessonBlockContent }) {
+function BlockFields({
+  kind,
+  block,
+  upload,
+}: {
+  kind: Kind
+  block?: BlockView
+  /** What a field that uploads needs to know. */
+  upload: { courseId: string; maxMb: number }
+}) {
   switch (kind) {
     case 'text':
       return (
@@ -56,26 +74,74 @@ function BlockFields({ kind, block }: { kind: Kind; block?: LessonBlockContent }
           />
         </div>
       )
+    case 'image':
+      return (
+        <>
+          <FileField
+            label="Picture"
+            accept={IMAGE_TYPES.join(',')}
+            hint={`PNG, JPEG, GIF, WebP or AVIF, at most ${upload.maxMb} MB.`}
+            required
+            defaultValue={block?.kind === 'image' ? block.file : undefined}
+            {...upload}
+          />
+          <Field
+            label="Description"
+            name="alt"
+            maxLength={500}
+            defaultValue={block?.kind === 'image' ? block.data.alt : undefined}
+            hint="What the picture shows, for someone who can’t see it."
+          />
+        </>
+      )
+    case 'file':
+      return (
+        <>
+          <FileField
+            label="File"
+            hint={`At most ${upload.maxMb} MB.`}
+            required
+            defaultValue={block?.kind === 'file' ? block.file : undefined}
+            {...upload}
+          />
+          <Field
+            label="What it is"
+            name="title"
+            maxLength={200}
+            defaultValue={block?.kind === 'file' ? block.data.title : undefined}
+          />
+        </>
+      )
   }
 }
 
 /** A lesson's material: every block as a student sees it, and what can be done to it. */
-export function MaterialEditor({ courseId, material }: { courseId: string; material: Material }) {
+export function MaterialEditor({
+  courseId,
+  material,
+  maxMb,
+}: {
+  courseId: string
+  material: Material
+  /** The largest file this server takes. */
+  maxMb: number
+}) {
   const { lessonId, blocks, transcript } = material
   const values = { courseId, lessonId }
+  const upload = { courseId, maxMb }
   const video = {
     title: material.title,
     durationSeconds: material.durationSeconds,
     cues: parseTranscript(transcript) ?? [],
   }
-  const addable = (['text', 'video', 'embed'] as const).filter(
+  const addable = (['text', 'video', 'image', 'file', 'embed'] as const).filter(
     (kind) => kind !== 'video' || !blocks.some((b) => b.kind === 'video'),
   )
   return (
     <>
       {blocks.length === 0 ? (
         <p className="mb-4 rounded-lg bg-card px-6 py-10 text-center text-sm text-muted-foreground shadow-card-lg">
-          Nothing in this lesson yet. Add text, a video or a web page below.
+          Nothing in this lesson yet. Add text, a video, a picture, a file or a web page below.
         </p>
       ) : (
         <ol className="mb-4 flex flex-col gap-6">
@@ -93,7 +159,7 @@ export function MaterialEditor({ courseId, material }: { courseId: string; mater
                         hidden={{ ...target, kind: block.kind, version: String(block.version) }}
                         submitLabel="Save"
                       >
-                        <BlockFields kind={block.kind} block={block} />
+                        <BlockFields kind={block.kind} block={block} upload={upload} />
                       </ActionForm>
                     </Disclosure>
                     {block.kind === 'video' && (
@@ -136,7 +202,7 @@ export function MaterialEditor({ courseId, material }: { courseId: string; mater
         {addable.map((kind) => (
           <Disclosure key={kind} label={`Add ${kind === 'text' ? '' : 'a '}${KIND_LABEL[kind]}`}>
             <ActionForm action={addBlock} hidden={{ ...values, kind }} submitLabel="Add" adds>
-              <BlockFields kind={kind} />
+              <BlockFields kind={kind} upload={upload} />
             </ActionForm>
           </Disclosure>
         ))}

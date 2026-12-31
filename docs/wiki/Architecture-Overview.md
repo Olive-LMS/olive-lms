@@ -7,13 +7,14 @@ self-hosting is one container plus a database. See
 
 Reads happen in React Server Components, mutations through Server Actions,
 both reaching Postgres through Drizzle ORM. Every external service — email
-today, identity, storage, video and search as they are built — is reached
+and file storage today, identity, video and search as they are built — is reached
 through an adapter interface in `src/server/adapters/`, never a vendor SDK
 imported directly into application code.
 
 Most of this page is about how a screen gets its data, because that is the
 part of the codebase a contributor has to understand before changing
-anything a screen shows.
+anything a screen shows. Uploaded files are the one thing that goes through a
+route handler instead: see [Files](#files).
 
 ## The read path
 
@@ -259,8 +260,8 @@ a server action       src/server/learning/, teaching/, admin/
 FormState             { error } beside the button, or { done } as a toast
 ```
 
-A student marks lessons complete, keeps notes, and has their place in a video
-saved as they watch. The teaching screens change a course's details, outline,
+A student marks lessons complete, keeps notes, has their place in a video
+saved as they watch, and hands in assignments. The teaching screens change a course's details, outline,
 lesson material, roster, grade setup and marks. The administrator's Catalog
 screen keeps the terms courses belong to.
 
@@ -269,7 +270,8 @@ screen keeps the terms courses belong to.
 the institution and anyone else only the courses they are an instructor of. A
 course that is not theirs answers as one that does not exist. One a student takes in a lesson
 starts with `requireOpenLesson(lessonId)`, which lets through exactly the
-lessons `getLesson` would show them. An action that is not about a course yet
+lessons `getLesson` would show them, and handing work in starts with
+`requireOpenAssignment(itemId)`. An action that is not about a course yet
 starts with `requireRole(…)`.
 `src/server/action-access.test.ts` reads the source of every action outside
 sign-in and fails on one that begins any other way.
@@ -286,7 +288,8 @@ is that rule, and every learner query that reads through an enrollment applies
 it. Returning a course to draft hides it again and deletes nothing.
 
 **Nothing a student did is deleted by editing a course.** A lesson with
-progress or notes in it, and a grade item with marks, refuse to be deleted.
+progress or notes in it, and a grade item with marks or handed-in work, refuse
+to be deleted.
 Removing someone from the roster deletes only their enrollment; their marks and
 progress are there if they come back.
 
@@ -300,8 +303,8 @@ does the same with a version number on each block.
 
 ## What a lesson is made of
 
-A lesson is an ordered list of blocks: formatted text, one video at most, and
-pages embedded from other sites. `docs/adr/0006-lesson-material-as-blocks.md` in
+A lesson is an ordered list of blocks: formatted text, one video at most,
+pictures, files to download, and pages embedded from other sites. `docs/adr/0006-lesson-material-as-blocks.md` in
 the repository says why.
 
 **No HTML is stored.** Formatted text is a document, checked against one schema
@@ -314,21 +317,50 @@ seconds into that video. A link to a file plays under Olive's own controls, with
 captions made from the transcript; YouTube and Vimeo play under theirs. The place is saved every fifteen seconds of playback, on pause
 and on leaving.
 
+## Assignments
+
+An assignment is a row beside a grade item, saying that students hand something
+in for it: writing, a link, files, or any mix of them. The due date, the points
+and the mark stay on the grade item, so there is one place where a course's
+marks are decided.
+
+**Every hand-in is kept.** Each is a new attempt and none is changed afterwards.
+Late, missing and closed are worked out from the times in
+`src/server/derive/hand-in.ts`, so moving a due date moves all three.
+
+## Files
+
+`POST /api/files` takes one file as the body of the request and writes it to
+storage as it arrives. A file is sent as soon as it is chosen, and belongs to
+nothing until the form it was chosen in is saved. One that nothing has claimed
+after a day is removed.
+
+`GET /api/files/<id>` checks who is asking every time. A file can be read by the
+person who uploaded it, by whoever runs its course, and, when it is in a lesson,
+by anyone who could open that lesson now. A handler in `src/app/api/` starts by
+asking who is signed in, and `src/app/access.test.ts` fails on one that does not.
+
+Only pictures are ever shown from Olive's address. Everything else is
+downloaded, because whoever uploaded a file chose what is in it.
+`docs/adr/0007-files-pass-through-the-application.md` in the repository says why
+files go through the application at all.
+
 ## The database
 
 Drizzle's schema in `src/db/schema/`, one file per area, is the source of the
 migrations under `src/db/migrations/`. Change the schema, run
 `pnpm db:generate`, and commit both.
 
-| File            | Tables                                                                  |
-| --------------- | ----------------------------------------------------------------------- |
-| `organizations` | The institution                                                         |
-| `identity`      | `users`, and the sessions, accounts and sign-in attempts behind sign-in |
-| `catalog`       | `terms`, `courses`, `enrollments`                                       |
-| `content`       | `units`, `lessons`, `lesson_blocks`, `transcript_cues`                  |
-| `progress`      | `lesson_progress`, `notes`                                              |
-| `assessment`    | `grading_schemes`, `grade_categories`, `grade_items`, `grades`          |
-| `activity`      | `calendar_events`, `activity_events`, `notifications`                   |
+| File            | Tables                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `organizations` | The institution                                                                                                  |
+| `identity`      | `users`, and the sessions, accounts and sign-in attempts behind sign-in                                          |
+| `catalog`       | `terms`, `courses`, `enrollments`                                                                                |
+| `content`       | `units`, `lessons`, `lesson_blocks`, `transcript_cues`                                                           |
+| `progress`      | `lesson_progress`, `notes`                                                                                       |
+| `assessment`    | `grading_schemes`, `grade_categories`, `grade_items`, `grades`, `assignments`, `submissions`, `submission_files` |
+| `files`         | `files`, whose bytes are in storage                                                                              |
+| `activity`      | `calendar_events`, `activity_events`, `notifications`                                                            |
 
 The rule that a derived value stays derived applies here first. A database is
 a reason to store _facts_ durably, not a reason to add a `progress` column.
@@ -541,23 +573,25 @@ drops there and stays reachable from the header's account menu.
 | `src/components/olive/`                               | Composites with no shadcn equivalent: the shell, the screens' own components, the icon wrapper, the brand illustrations                     |
 | `src/fixtures/`                                       | The demo institution, also what query tests run against. No derived values, no presentation state                                           |
 | `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing  |
-| `src/server/queries/`                                 | The seven view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
+| `src/server/queries/`                                 | The eight view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
 | `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check on who may run them                                                         |
-| `src/server/learning/`                                | What a student changes in a lesson — completion, place, notes — and the check that the lesson is open to them                               |
+| `src/server/learning/`                                | What a student changes — completion, place, notes, handed-in work — and the checks that it is open to them                                  |
+| `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
-| `src/server/adapters/`                                | External service interfaces; email is the one with real implementations                                                                     |
+| `src/server/adapters/`                                | External service interfaces; email and file storage have implementations                                                                    |
 | `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
 | `src/test/`                                           | The in-process database for tests                                                                                                           |
 | `src/lib/`                                            | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                   |
 
 Two of those are worth calling out for a new contributor.
 
-`src/lib/routes.ts` is six functions, and exists so a URL is written once
+`src/lib/routes.ts` is eight functions, and exists so a URL is written once
 rather than assembled by hand at each call site. Every course, lesson,
 gradebook, planner and course-editing link in the app goes through `courseHref`,
-`lessonHref`, `gradesHref`, `plannerHref`, `teachingHref` or `materialHref`; a
-hand-written template string at even one call site could drift without any test noticing until a link
-broke in a browser. The four that carry a query string are the ones with most
+`lessonHref`, `assignmentHref`, `gradesHref`, `plannerHref`, `teachingHref`,
+`studentWorkHref` or `materialHref`; a hand-written template string at even one
+call site could drift without any test noticing until a link broke in a browser.
+The ones that carry a query string are the ones with most
 to get wrong: `plannerHref` always writes `view`, `date` and `kind` together,
 so a link that changes one cannot silently drop the other two.
 
@@ -580,15 +614,16 @@ filter by user and enrollment, which already belong to one institution. See
 ## Continuous integration
 
 Every push and pull request runs `typecheck`, `lint`, `format`, the unit
-suite, a migration against a real Postgres service container, and a
-Playwright suite that loads the demo data, makes a production build and drives it. That suite scans with
+suite with file storage tested against a real S3 service, a migration against a real
+Postgres service container, and a Playwright suite that loads the demo data, makes a production build and drives it. That suite scans with
 `@axe-core/playwright`: the design-system page in both themes, the three
 persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and
 the planner, gradebook, and notifications screens at 1280px in both themes
 (twelve more: three planner views, two gradebook states, and the
 notifications list), the sign-in page in both themes, and six teaching and catalog screens at both
-widths and themes with every folded form open (twenty-four more). It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
+widths and themes with every folded form open (twenty-four more), and the
+assignment, hand-in and marking screens. It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
 link by keyboard alone, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii

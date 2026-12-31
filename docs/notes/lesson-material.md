@@ -13,8 +13,9 @@ is edited.
 `src/components/olive/lesson/lesson-block.tsx`.
 
 **What a reader must understand:** A block has a `kind` and the `data` that
-kind needs: `text` holds a document, `video` a link, `embed` a link and a title.
-The database checks the kind and nothing inside `data`; `readBlock` is the only
+kind needs: `text` holds a document, `video` a link, `embed` a link and a title,
+`image` a description, and `file` a label. The file behind the last two is the
+block's `file_id`. The database checks the kind and nothing inside `data`; `readBlock` is the only
 thing that does, so every write goes through it. A new kind is a member of
 `LessonBlockContent`, a case in `readBlock`, a case in `LessonBlock`, a form in
 the editor, and the two lists of kinds in the schema.
