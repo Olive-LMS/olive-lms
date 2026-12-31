@@ -77,6 +77,10 @@ describe('Olive design tokens', () => {
     expect(token('.dark {', '--primary')).not.toBe(token(':root {', '--primary'))
   })
 
+  it('tells the browser which theme to draw its own controls in', () => {
+    expect(globals).toMatch(/\.dark \{\s*color-scheme: dark;/)
+  })
+
   it('keeps the raw brand green available for non-text surfaces', () => {
     expect(token(':root {', '--olive')).toBe('#51b688')
     expect(token(':root {', '--primary')).not.toBe(token(':root {', '--olive'))

@@ -21,6 +21,9 @@ export const DEMO_ORG_SLUG = 'demo:olive'
 /** Shared by every demo account. Public, which is why `seed.ts` guards where it may run. */
 export const DEMO_PASSWORD = 'olive-demo-password'
 
+/** The demo term's first morning. */
+const COURSES_OPENED_AT = '2026-04-06T09:00:00.000Z'
+
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
@@ -82,9 +85,13 @@ export async function loadDemo(
         endsOn: shift.day(t.endsOn),
       })),
     )
-    await tx
-      .insert(schema.courses)
-      .values(owned(courses).map((c, catalogOrder) => ({ ...c, catalogOrder })))
+    await tx.insert(schema.courses).values(
+      owned(courses).map((c, catalogOrder) => ({
+        ...c,
+        catalogOrder,
+        publishedAt: shift.instant(COURSES_OPENED_AT),
+      })),
+    )
     await tx
       .insert(schema.enrollments)
       .values(owned(enrollments).map((e) => ({ ...e, enrolledAt: shift.instant(e.enrolledAt) })))

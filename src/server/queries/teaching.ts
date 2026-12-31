@@ -1,0 +1,191 @@
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import { enrollments, lessons, terms, units, users } from '@/db/schema'
+import type { GradeCategory, GradeItem, LessonKind, Term } from '@/fixtures/types'
+import { formatClock } from '@/lib/format'
+import { computeCourseGrade } from '@/server/grading/compute'
+import type { TaughtCourse } from '@/server/teaching/access'
+import { classAssessment } from './assessment'
+
+export type TeachingCourse = {
+  id: string
+  code: string
+  name: string
+  termName: string
+  isPublished: boolean
+  students: number
+  units: number
+}
+
+/** The courses someone runs, with enough about each to tell which needs work. */
+export async function getTeachingOverview(
+  taught: readonly TaughtCourse[],
+): Promise<TeachingCourse[]> {
+  if (taught.length === 0) return []
+  const db = getDb()
+  const ids = taught.map((c) => c.id)
+  const [termRows, studentRows, unitRows] = await Promise.all([
+    db
+      .select()
+      .from(terms)
+      .where(inArray(terms.id, [...new Set(taught.map((c) => c.termId))])),
+    db
+      .select({ id: enrollments.courseId, n: count() })
+      .from(enrollments)
+      .where(and(inArray(enrollments.courseId, ids), eq(enrollments.role, 'student')))
+      .groupBy(enrollments.courseId),
+    db
+      .select({ id: units.courseId, n: count() })
+      .from(units)
+      .where(inArray(units.courseId, ids))
+      .groupBy(units.courseId),
+  ])
+  const counted = (rows: { id: string; n: number }[], id: string) =>
+    rows.find((r) => r.id === id)?.n ?? 0
+  return taught.map((course) => ({
+    id: course.id,
+    code: course.code,
+    name: course.name,
+    termName: termRows.find((t) => t.id === course.termId)!.name,
+    isPublished: course.publishedAt !== null,
+    students: counted(studentRows, course.id),
+    units: counted(unitRows, course.id),
+  }))
+}
+
+/** An institution's terms, the latest first. */
+export function getTerms(orgId: string): Promise<Term[]> {
+  return getDb()
+    .select()
+    .from(terms)
+    .where(eq(terms.orgId, orgId))
+    .orderBy(desc(terms.startsOn), asc(terms.id))
+}
+
+export type OutlineLesson = {
+  id: string
+  ordinal: number
+  title: string
+  subtitle: string
+  kind: LessonKind
+  /** As `parseLength` reads it back. */
+  length: string
+  required: boolean
+}
+
+export type OutlineUnit = {
+  id: string
+  ordinal: number
+  title: string
+  /** The value of the form's release choice. */
+  release: string
+  releaseOn: string
+  releaseLabel: string
+  lessons: OutlineLesson[]
+}
+
+/** A course's units and lessons as they are edited: rules and facts, and nobody's progress. */
+export async function getOutline(courseId: string): Promise<OutlineUnit[]> {
+  const db = getDb()
+  const [unitRows, lessonRows] = await Promise.all([
+    db
+      .select()
+      .from(units)
+      .where(eq(units.courseId, courseId))
+      .orderBy(asc(units.ordinal), asc(units.id)),
+    db
+      .select({ lesson: lessons })
+      .from(lessons)
+      .innerJoin(units, eq(units.id, lessons.unitId))
+      .where(eq(units.courseId, courseId))
+      .orderBy(asc(lessons.ordinal), asc(lessons.id)),
+  ])
+
+  return unitRows.map((unit) => {
+    const after = unitRows.find((u) => u.id === unit.releaseAfterUnitId)
+    return {
+      id: unit.id,
+      ordinal: unit.ordinal,
+      title: unit.title,
+      release: after ? `after:${after.id}` : unit.releaseKind,
+      releaseOn: unit.releaseAt?.slice(0, 10) ?? '',
+      releaseLabel: after
+        ? `Opens after unit ${after.ordinal}`
+        : unit.releaseAt
+          ? `Opens ${unit.releaseAt.slice(0, 10)}`
+          : 'Open from the start',
+      lessons: lessonRows
+        .filter(({ lesson }) => lesson.unitId === unit.id)
+        .map(({ lesson }) => ({
+          id: lesson.id,
+          ordinal: lesson.ordinal,
+          title: lesson.title,
+          subtitle: lesson.subtitle,
+          kind: lesson.kind,
+          length: formatClock(lesson.durationSeconds),
+          required: lesson.required,
+        })),
+    }
+  })
+}
+
+export type RosterPerson = {
+  userId: string
+  name: string
+  email: string
+  role: 'student' | 'ta' | 'instructor'
+}
+
+const ROLE_ORDER = { instructor: 0, ta: 1, student: 2 } as const
+
+/** Everyone in a course, the people teaching it first. */
+export async function getRoster(courseId: string): Promise<RosterPerson[]> {
+  const rows = await getDb()
+    .select({ userId: users.id, name: users.name, email: users.email, role: enrollments.role })
+    .from(enrollments)
+    .innerJoin(users, eq(users.id, enrollments.userId))
+    .where(eq(enrollments.courseId, courseId))
+    .orderBy(asc(users.name), asc(users.id))
+  return rows.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role])
+}
+
+export type MarkbookStudent = {
+  userId: string
+  name: string
+  /** `B+ · 88%`, or an em dash before anything is marked. */
+  grade: string
+  /** By item id. Absent where there is no mark. */
+  marks: Record<string, { points: number; feedback: string }>
+}
+
+export type Markbook = {
+  categories: GradeCategory[]
+  items: GradeItem[]
+  students: MarkbookStudent[]
+}
+
+/** Every student's marks in one course, with the course grade each one is shown. */
+export async function getMarkbook(course: TaughtCourse): Promise<Markbook> {
+  const [{ categories, items, grades, scheme }, people] = await Promise.all([
+    classAssessment(course),
+    getRoster(course.id),
+  ])
+  return {
+    categories,
+    items,
+    students: people
+      .filter((p) => p.role === 'student')
+      .map(({ userId, name }) => {
+        const mine = grades.filter((g) => g.userId === userId)
+        const grade = computeCourseGrade(categories, items, mine, scheme)
+        return {
+          userId,
+          name,
+          grade: grade ? `${grade.letter} · ${Math.round(grade.percent)}%` : '—',
+          marks: Object.fromEntries(
+            mine.map((g) => [g.gradeItemId, { points: g.points, feedback: g.feedback }]),
+          ),
+        }
+      }),
+  }
+}

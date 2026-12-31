@@ -105,6 +105,11 @@
   * {
     border-color: var(--border);
   }
+  /* For the parts of a control the browser draws itself, such as the button
+     inside a date field, which is otherwise black on a dark card. */
+  .dark {
+    color-scheme: dark;
+  }
   body {
     background-color: var(--background);
     color: var(--foreground);

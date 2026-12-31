@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, type SQL } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/db/schema'
 import type { Course, Grade, GradeCategory, GradeItem, GradingScheme } from '@/fixtures/types'
@@ -14,10 +14,22 @@ export type CourseAssessment = {
  * Everything one learner's grade in one course is computed from: the course's
  * categories and items, that learner's own marks, and the letter scale.
  */
-export async function assessmentFor(
+export function assessmentFor(
   course: Pick<Course, 'id' | 'orgId'>,
   userId: string,
 ): Promise<CourseAssessment> {
+  return load(course, eq(grades.userId, userId))
+}
+
+/**
+ * The same for everyone in the course, so `grades` mixes learners. Only for
+ * the people teaching it.
+ */
+export function classAssessment(course: Pick<Course, 'id' | 'orgId'>): Promise<CourseAssessment> {
+  return load(course)
+}
+
+async function load(course: Pick<Course, 'id' | 'orgId'>, whose?: SQL): Promise<CourseAssessment> {
   const db = getDb()
   const courseItemIds = db
     .select({ id: gradeItems.id })
@@ -38,7 +50,7 @@ export async function assessmentFor(
     db
       .select()
       .from(grades)
-      .where(and(eq(grades.userId, userId), inArray(grades.gradeItemId, courseItemIds))),
+      .where(and(whose, inArray(grades.gradeItemId, courseItemIds))),
     db
       .select()
       .from(gradingSchemes)
