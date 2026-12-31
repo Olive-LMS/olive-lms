@@ -7,7 +7,7 @@ import { enrollments, gradeCategories, gradeItems, grades, users } from '@/db/sc
 import type { FormState } from '@/lib/form-state'
 import { requestNow } from '@/server/clock'
 import { requireTaughtCourse } from './access'
-import { day, field, refuse, requiredText, saved } from './form'
+import { day, field, refuse, requiredText, saved } from '../form'
 
 const GONE = 'That is no longer in this course. Reload the page.'
 

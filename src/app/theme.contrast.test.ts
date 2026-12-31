@@ -352,7 +352,7 @@ function focusIndicatorToken(): string {
  * (`--video-scrim`) and is responsible for its own focus ring on top of it,
  * the same way `focusIndicatorToken()` above binds the page-level check to
  * whatever `globals.css` actually declares — so if this component's
- * override colour changes, drifts between its two controls, or is removed
+ * override colour changes, drifts between its controls, or is removed
  * entirely, this fails instead of continuing to assert a scenario the
  * component has moved past.
  */

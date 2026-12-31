@@ -7,7 +7,7 @@ change.
 
 **Public surface:** `requireTaughtCourse`, `taughtCourses` and `chosenCourse`
 from `src/server/teaching/access.ts`; `field`, `requiredText`, `day`, `refuse`
-and `saved` from `src/server/teaching/form.ts`; the actions in
+and `saved` from `src/server/form.ts`; the actions in
 `src/server/teaching/*-actions.ts` and `src/server/admin/term-actions.ts`.
 
 **What a reader must understand:** The first line of an action is

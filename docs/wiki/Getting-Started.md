@@ -57,6 +57,8 @@ then closes for good.
 As that administrator, add a term under **Catalog**, then create a course under
 **Teaching**. A course starts as a draft: add its units and lessons under
 **Content**, enroll people under **Roster**, and publish it when it is ready.
+**Material** beside a lesson is where its text, video and embedded pages go. A
+video is a link for now, to YouTube, Vimeo or a file on the web.
 Only people who already have an account can be enrolled, and there is no screen
 for creating accounts yet.
 

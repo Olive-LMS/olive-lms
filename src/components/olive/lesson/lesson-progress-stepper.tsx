@@ -48,6 +48,9 @@ const STEP_TONE: Record<StepperStep['status'], string> = {
  * `current` / `upcoming`) — not a friendlier synonym — so the name a screen
  * reader announces can never drift from the value the query actually
  * computed.
+ *
+ * A unit holds as many lessons as its educator gives it, so the track wraps
+ * onto another line where they do not all fit.
  */
 export function LessonProgressStepper({
   steps,
@@ -57,20 +60,20 @@ export function LessonProgressStepper({
   remainingSeconds: number
 }) {
   return (
-    <div className="mt-4 flex items-center gap-3.5 rounded-full bg-card px-[18px] py-2.5 shadow-card-lg">
-      <div className="flex shrink-0 items-center gap-2.5 border-r border-border pr-3.5">
+    <div className="mt-4 flex flex-col gap-3 rounded-lg bg-card px-[18px] py-3 shadow-card-lg sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:py-2.5">
+      <div className="flex shrink-0 items-center gap-2.5 border-border sm:border-r sm:pr-3.5">
         <Icon name="clock" size={20} aria-hidden />
         <p className="text-xs font-bold leading-snug text-foreground">
           {formatDurationLabel(remainingSeconds)} left until the end
         </p>
       </div>
 
-      <ul role="list" className="flex flex-1 items-center gap-3.5">
+      <ul role="list" className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-3.5">
         {steps.map((step) => (
           <Fragment key={step.id}>
             <li
               aria-hidden="true"
-              className={cn('h-1 flex-1 rounded-full', RAIL_FILL[step.status])}
+              className={cn('h-1 min-w-3 flex-1 rounded-full', RAIL_FILL[step.status])}
             />
             <li
               aria-current={step.status === 'current' ? 'step' : undefined}

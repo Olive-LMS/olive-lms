@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ne } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { activityEvents, courses, users } from '@/db/schema'
-import type { Lesson, LessonProgress } from '@/fixtures/types'
+import type { Lesson, LessonKind, LessonProgress } from '@/fixtures/types'
 import { deriveCourseProgress } from '@/server/derive/course-progress'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
@@ -17,6 +17,7 @@ export type JourneyUnit = {
   title: string
   state: UnitState
   detail: { label: string; description: string; badge: string; href: string } | null
+  lessons: { id: string; title: string; kind: LessonKind; href: string; completed: boolean }[]
 }
 
 export type TeamworkView = { id: string; body: string; agoLabel: string; actorName: string }
@@ -52,7 +53,7 @@ function firstIncompleteLesson(
 
 /**
  * One course's journey screen: progress, grade, the unit stepper — with an
- * inline detail card for whichever unit the learner is currently in — team
+ * inline detail card for the unit the learner should open next — team
  * activity, and course updates.
  */
 export async function getCourseDetail(
@@ -74,15 +75,18 @@ export async function getCourseDetail(
   const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
 
   // `detail` drives the inline card the design inserts beneath the unit the
-  // learner is currently working through, so it is non-null only for the
-  // `current` unit — never `done`, `available`, or `locked` — and its href
-  // points at that unit's first incomplete lesson, not its first lesson.
+  // learner is currently working through. With none under way, in a course
+  // just begun or between units, it is on the first one they could start.
+  // Its href points at that unit's first incomplete lesson, not its first.
+  const firstAvailable = Object.values(states).includes('current')
+    ? undefined
+    : courseUnits.find((unit) => states[unit.id] === 'available')
   const journeyUnits: JourneyUnit[] = courseUnits.map((unit) => {
     const state = states[unit.id]!
     let detail: JourneyUnit['detail'] = null
+    const unitLessons = courseLessons.filter((l) => l.unitId === unit.id)
 
-    if (state === 'current') {
-      const unitLessons = courseLessons.filter((l) => l.unitId === unit.id)
+    if (state === 'current' || unit === firstAvailable) {
       const next = firstIncompleteLesson(unitLessons, progressByLesson)
       if (next) {
         detail = {
@@ -94,7 +98,24 @@ export async function getCourseDetail(
       }
     }
 
-    return { id: unit.id, ordinal: unit.ordinal, title: unit.title, state, detail }
+    return {
+      id: unit.id,
+      ordinal: unit.ordinal,
+      title: unit.title,
+      state,
+      detail,
+      // A locked unit's lessons stay unnamed: `getLesson` would refuse them.
+      lessons:
+        state === 'locked'
+          ? []
+          : unitLessons.map((l) => ({
+              id: l.id,
+              title: l.title,
+              kind: l.kind,
+              href: lessonHref(course.id, unit.id, l.id),
+              completed: progressByLesson.get(l.id)?.completedAt != null,
+            })),
+    }
   })
 
   const { categories, items, grades, scheme } = await assessmentFor(course, userId)

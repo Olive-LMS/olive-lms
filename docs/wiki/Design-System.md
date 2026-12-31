@@ -33,7 +33,7 @@ Browse it live at `/design-system`: eight colours from the raw brand palette,
 every `Button` and `Badge` variant (six and eight), one working example of
 fourteen of `src/components/ui/`'s fifteen component families — `Calendar`
 is the exception, composed directly into the planner screen rather than
-shown here — all 50 icons, and both brand illustrations, in either theme.
+shown here — every icon, and both brand illustrations, in either theme.
 
 The colour strip there is a sample of the palette, not the token list.
 `theme.css`'s `:root` declares 69 custom properties in total, most of them
@@ -270,12 +270,12 @@ that paints its own opaque surface owns its own ring against that surface,
 because the page-level rule was never measured for it and cannot be.
 `video-stage.tsx` paints a `--video-scrim` transport bar, where `--primary`
 measures only 2.89:1 in the light theme, so it scopes
-`focus-visible:outline-video-scrim-foreground` to exactly its two focusable
+`focus-visible:outline-video-scrim-foreground` to exactly its own focusable
 controls (13.28:1 light, 10.53:1 dark). The Tailwind utility sets only
 `outline-color`; the width, style and offset still come from the base rule,
 so the ring keeps its shape everywhere. The suite reads that override class
 out of the component's own source, so changing its colour, dropping it, or
-letting the two controls drift apart fails the build.
+letting two controls drift apart fails the build.
 
 ## The radius ladder
 

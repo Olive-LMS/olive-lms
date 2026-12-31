@@ -4,6 +4,7 @@ import { activityEvents, calendarEvents } from '@/fixtures/activity'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/fixtures/assessment'
 import { courses, enrollments, terms } from '@/fixtures/catalog'
 import { lessons, transcriptCues, units } from '@/fixtures/content'
+import { lessonBlocks } from '@/fixtures/material'
 import { notifications } from '@/fixtures/notifications'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { lessonProgress, notes } from '@/fixtures/progress'
@@ -105,6 +106,7 @@ export async function loadDemo(
       })),
     )
     await tx.insert(schema.lessons).values(owned(lessons))
+    await tx.insert(schema.lessonBlocks).values(owned(lessonBlocks))
     await tx.insert(schema.transcriptCues).values(owned(transcriptCues))
 
     await tx.insert(schema.lessonProgress).values(

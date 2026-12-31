@@ -1,8 +1,9 @@
 'use client'
 
-import type { KeyboardEvent, MouseEvent } from 'react'
+import { useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { Icon } from '@/components/olive/icon'
 import { formatClock } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 export type VideoStageProps = {
   title: string
@@ -12,32 +13,34 @@ export type VideoStageProps = {
   onPlay(): void
   onPause(): void
   onSeek(seconds: number): void
-  /**
-   * The row of controls that belongs to this video but sits outside its
-   * frame — back, mark complete, whatever a caller puts there. It renders
-   * inside this component's own card because that is where the design puts
-   * it: the surface wraps the frame *and* its actions, and buttons left
-   * outside would float on the page canvas instead of the card they act on.
-   * A slot rather than a prop list, because none of it is player state:
-   * nothing here reads `currentTime`, `duration` or `playing`, so the seam a
-   * real playback engine plugs into is unchanged by it.
-   */
-  actions?: React.ReactNode
+  /** The element that plays, filling the frame. */
+  children?: React.ReactNode
+  /** Off for a provider that brings its own controls, whose terms forbid covering them. */
+  hasControls?: boolean
+  muted?: boolean
+  onMute?(muted: boolean): void
+  /** Left out when there is no transcript to make captions from. */
+  captions?: boolean
+  onCaptions?(shown: boolean): void
+  speed?: number
+  onSpeed?(speed: number): void
 }
 
 const SMALL_STEP_SECONDS = 5
 const LARGE_STEP_SECONDS = 60
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75]
+
+const CONTROL_CLASS =
+  'grid size-6 shrink-0 place-items-center rounded-full bg-transparent p-0 text-inherit focus-visible:outline-video-scrim-foreground'
 
 /**
  * The chrome around a lesson video: a dark frame, a centre play control, and
- * a keyboard-operable seek rail. This owns no media element, no playback
- * engine, and no asset of its own — `currentTime`, `duration`, and `playing`
- * are read entirely from props, and every control calls back to the caller
- * (`onPlay`, `onPause`, `onSeek`) rather than mutating anything itself. This
- * is the seam a real player plugs in behind: it would own the actual
- * `<video>` element, drive `currentTime` from its own timeupdate event, and
- * call `onSeek` when a caller (or this component) asks it to move — nothing
- * above that seam has to change when the engine behind it does.
+ * a keyboard-operable seek rail. What plays is the caller's, passed as
+ * `children`: `currentTime`, `duration` and `playing` are read entirely from
+ * props, and every control calls back (`onPlay`, `onPause`, `onSeek`) rather
+ * than moving anything itself. `LessonVideo` is the caller that joins the two.
+ * Full screen is the exception, because it is the frame that fills the screen,
+ * controls and all.
  *
  * The design's own seek rail is `role="slider"` with a `tabIndex` and no key
  * handler at all — a slider a keyboard user cannot move. `handleKeyDown`
@@ -48,8 +51,7 @@ const LARGE_STEP_SECONDS = 60
  * number ("1638") — `aria-valuetext` overrides that with the same clock
  * reading (`27:18 of 1:18:00`) the visible labels show.
  *
- * The transport bar's own controls (the play/pause button and the seek
- * rail) carry `focus-visible:outline-video-scrim-foreground`, a scoped
+ * The transport bar's own controls carry `focus-visible:outline-video-scrim-foreground`, a scoped
  * override of the app's base focus ring. That base rule paints its outline
  * in `--primary`, a colour measured and audited for the app's ordinary
  * light surfaces (`--background`, `--card`, `--muted`) — never for a
@@ -75,8 +77,16 @@ export function VideoStage({
   onPlay,
   onPause,
   onSeek,
-  actions,
+  children,
+  hasControls = true,
+  muted = false,
+  onMute,
+  captions = false,
+  onCaptions,
+  speed = 1,
+  onSpeed,
 }: VideoStageProps) {
+  const frame = useRef<HTMLDivElement>(null)
   const toggle = playing ? onPause : onPlay
 
   const seekClamped = (next: number) => {
@@ -126,70 +136,133 @@ export function VideoStage({
     seekClamped(ratio * duration)
   }
 
+  const toggleFullScreen = () => {
+    if (document.fullscreenElement) return void document.exitFullscreen()
+    if (frame.current?.requestFullscreen) return void frame.current.requestFullscreen()
+    // iPhones let only the video itself fill the screen.
+    const video = frame.current?.querySelector('video') as
+      (HTMLVideoElement & { webkitEnterFullscreen?(): void }) | null | undefined
+    video?.webkitEnterFullscreen?.()
+  }
+
   const percent = duration > 0 ? (Math.min(duration, Math.max(0, currentTime)) / duration) * 100 : 0
 
   return (
-    <div role="region" aria-label={title} className="mt-4 rounded-lg bg-card p-3.5 shadow-card-lg">
-      <div className="relative grid h-[360px] place-items-center overflow-hidden rounded-md bg-video-frame text-white">
+    <div role="region" aria-label={title} className="rounded-lg bg-card p-3.5 shadow-card-lg">
+      <div
+        ref={frame}
+        className="relative grid h-[360px] place-items-center overflow-hidden rounded-md bg-video-frame text-white fullscreen:h-full fullscreen:rounded-none"
+      >
         <div aria-hidden="true" className="absolute inset-0 bg-[image:var(--video-frame-wash)]" />
 
-        {/* The centre play control is a visual duplicate of the transport
+        {children}
+
+        {hasControls && (
+          <>
+            {/* The centre play control is a visual duplicate of the transport
             bar's own play/pause button below — same action, same result.
             Only one of the two may be in the accessibility tree, or a
             screen reader announces "Play" twice for one action with no way
             to tell the pair apart. This one is hidden from it and pulled
             out of tab order; the bar's button is the one keyboard and
             screen-reader users actually reach. */}
-        <button
-          type="button"
-          data-testid="video-stage-centre-play"
-          aria-hidden="true"
-          tabIndex={-1}
-          onClick={toggle}
-          className="relative z-[2] grid size-[72px] place-items-center rounded-full border-2 border-white/40 bg-white/12 text-white transition-transform duration-200 hover:scale-[1.06] hover:bg-white/20"
-        >
-          <Icon name={playing ? 'pause' : 'play'} size={24} aria-hidden />
-        </button>
+            <button
+              type="button"
+              data-testid="video-stage-centre-play"
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={toggle}
+              className="relative z-[2] grid size-[72px] place-items-center rounded-full border-2 border-white/40 bg-white/12 text-white transition-transform duration-200 hover:scale-[1.06] hover:bg-white/20"
+            >
+              <Icon name={playing ? 'pause' : 'play'} size={24} aria-hidden />
+            </button>
 
-        <div className="absolute inset-x-3 bottom-3 z-[2] flex items-center gap-3 rounded-full bg-video-scrim px-3 py-2 text-video-scrim-foreground">
-          <button
-            type="button"
-            aria-label={playing ? 'Pause' : 'Play'}
-            onClick={toggle}
-            className="grid shrink-0 place-items-center bg-transparent p-0 text-inherit focus-visible:outline-video-scrim-foreground"
-          >
-            <Icon name={playing ? 'pause' : 'play'} size={14} aria-hidden />
-          </button>
+            <div className="absolute inset-x-3 bottom-3 z-[2] flex items-center gap-2 rounded-full bg-video-scrim sm:gap-3 px-3 py-2 text-video-scrim-foreground">
+              <button
+                type="button"
+                aria-label={playing ? 'Pause' : 'Play'}
+                onClick={toggle}
+                className={CONTROL_CLASS}
+              >
+                <Icon name={playing ? 'pause' : 'play'} size={14} aria-hidden />
+              </button>
 
-          <span className="min-w-9 shrink-0 text-[11px] font-bold">{formatClock(currentTime)}</span>
+              <span className="min-w-9 shrink-0 text-[11px] font-bold">
+                {formatClock(currentTime)}
+              </span>
 
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="Video progress"
-            aria-valuemin={0}
-            aria-valuemax={duration}
-            aria-valuenow={currentTime}
-            aria-valuetext={`${formatClock(currentTime)} of ${formatClock(duration)}`}
-            onKeyDown={handleKeyDown}
-            onClick={handleRailClick}
-            className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15 focus-visible:outline-video-scrim-foreground"
-          >
-            <div
-              className="absolute inset-y-0 left-0 rounded-[3px] bg-olive"
-              style={{ width: `${percent}%` }}
-            />
-            <div
-              className="absolute top-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent-yellow"
-              style={{ left: `${percent}%` }}
-            />
-          </div>
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label="Video progress"
+                aria-valuemin={0}
+                aria-valuemax={duration}
+                aria-valuenow={currentTime}
+                aria-valuetext={`${formatClock(currentTime)} of ${formatClock(duration)}`}
+                onKeyDown={handleKeyDown}
+                onClick={handleRailClick}
+                className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15 focus-visible:outline-video-scrim-foreground"
+              >
+                <div
+                  className="absolute inset-y-0 left-0 rounded-[3px] bg-olive"
+                  style={{ width: `${percent}%` }}
+                />
+                <div
+                  className="absolute top-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent-yellow"
+                  style={{ left: `${percent}%` }}
+                />
+              </div>
 
-          <span className="shrink-0 text-[11px] font-bold">{formatClock(duration)}</span>
-        </div>
+              <span className="hidden shrink-0 text-[11px] font-bold sm:inline">
+                {formatClock(duration)}
+              </span>
+
+              {onCaptions && (
+                <button
+                  type="button"
+                  aria-label="Captions"
+                  aria-pressed={captions}
+                  onClick={() => onCaptions(!captions)}
+                  className={cn(
+                    CONTROL_CLASS,
+                    captions && 'bg-video-scrim-foreground text-video-scrim',
+                  )}
+                >
+                  <Icon name="captions" size={16} aria-hidden />
+                </button>
+              )}
+              {onSpeed && (
+                <button
+                  type="button"
+                  aria-label={`Speed, ${speed}×`}
+                  onClick={() => onSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
+                  className={cn(CONTROL_CLASS, 'hidden w-9 text-[11px] font-bold sm:grid')}
+                >
+                  {speed}×
+                </button>
+              )}
+              {onMute && (
+                <button
+                  type="button"
+                  aria-label={muted ? 'Unmute' : 'Mute'}
+                  onClick={() => onMute(!muted)}
+                  className={CONTROL_CLASS}
+                >
+                  <Icon name={muted ? 'volume-off' : 'volume'} size={16} aria-hidden />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Full screen"
+                onClick={toggleFullScreen}
+                className={CONTROL_CLASS}
+              >
+                <Icon name="expand" size={14} aria-hidden />
+              </button>
+            </div>
+          </>
+        )}
       </div>
-
-      {actions}
     </div>
   )
 }

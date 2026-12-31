@@ -104,4 +104,20 @@ describe('getCourseDetail', () => {
     expect(view!.teamwork[0]).not.toHaveProperty('userId')
     expect(view!.updates[0]).not.toHaveProperty('courseId')
   })
+
+  it('puts the card on the first open unit when none is under way', async () => {
+    // Carl has not begun PSY101, where every unit but the last is open.
+    const view = await getCourseDetail('usr_carl', 'crs_psy101', REFERENCE_NOW)
+    expect(view!.units.filter((u) => u.detail).map((u) => u.ordinal)).toEqual([1])
+    expect(view!.units[0]!.detail!.href).toMatch(/lsn_psy101_1_1$/)
+  })
+
+  it('names every lesson of an open unit and none of a locked one', async () => {
+    const view = await getCourseDetail(CURRENT_USER_ID, 'crs_psy101', REFERENCE_NOW)
+    const lessons = (ordinal: number) =>
+      view!.units.find((u) => u.ordinal === ordinal)!.lessons.map((l) => l.completed)
+    expect(lessons(6)).toEqual([true, false, false])
+    expect(lessons(7).length).toBeGreaterThan(0)
+    expect(lessons(8)).toEqual([])
+  })
 })
