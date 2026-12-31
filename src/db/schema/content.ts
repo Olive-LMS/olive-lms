@@ -13,6 +13,7 @@ import {
 import type { LessonBlockContent } from '@/fixtures/types'
 import { createdAt, id, instant, orgId } from '../columns'
 import { courses } from './catalog'
+import { files } from './files'
 
 /**
  * A unit's release rule is three columns rather than one JSON value so that
@@ -89,8 +90,12 @@ export const lessonBlocks = pgTable(
       .notNull()
       .references(() => lessons.id, { onDelete: 'cascade' }),
     ordinal: integer('ordinal').notNull(),
-    kind: text('kind', { enum: ['text', 'video', 'embed'] }).notNull(),
+    kind: text('kind', { enum: ['text', 'video', 'embed', 'image', 'file'] }).notNull(),
     data: jsonb('data').$type<LessonBlockContent['data']>().notNull(),
+    /** A column and not part of `data`, so that it is a real reference. */
+    fileId: text('file_id')
+      .unique()
+      .references(() => files.id, { onDelete: 'cascade' }),
     /** Goes up by one on every edit, so an edit to an older copy can be told apart. */
     version: integer('version').notNull().default(1),
     createdAt: createdAt(),
@@ -101,7 +106,14 @@ export const lessonBlocks = pgTable(
     uniqueIndex('lesson_blocks_one_video_unique')
       .on(t.lessonId)
       .where(sql`${t.kind} = 'video'`),
-    check('lesson_blocks_kind_check', sql`${t.kind} in ('text', 'video', 'embed')`),
+    check(
+      'lesson_blocks_kind_check',
+      sql`${t.kind} in ('text', 'video', 'embed', 'image', 'file')`,
+    ),
+    check(
+      'lesson_blocks_file_check',
+      sql`(${t.kind} in ('image', 'file')) = (${t.fileId} is not null)`,
+    ),
   ],
 )
 

@@ -6,6 +6,7 @@ import { deriveCourseProgress } from '@/server/derive/course-progress'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
 import { assessmentFor } from './assessment'
+import { getAssignments, type AssignmentRow } from './assignment'
 import { courseStanding, isEnrolled } from './enrollment'
 import { formatRelative } from '@/lib/format'
 import { lessonHref } from '@/lib/routes'
@@ -31,6 +32,8 @@ export type CourseDetailView = {
   units: JourneyUnit[]
   teamwork: TeamworkView[]
   updates: ActivityRowView[]
+  /** What there is to hand in, soonest due first. */
+  assignments: AssignmentRow[]
 }
 
 /** How many rows each side list shows. */
@@ -175,5 +178,6 @@ export async function getCourseDetail(
     units: journeyUnits,
     teamwork,
     updates,
+    assignments: await getAssignments(userId, course.id, now),
   }
 }

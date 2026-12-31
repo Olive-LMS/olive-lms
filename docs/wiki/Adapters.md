@@ -5,10 +5,9 @@ Olive reaches every external service through an interface declared once in
 SDK directly — that boundary is what lets you run Olive against your own
 infrastructure instead of a fixed set of SaaS providers.
 
-## Email — the working example
+## Email
 
-`EmailTransport` is the one adapter with real implementations today:
-`resend.ts`, `sendgrid.ts`, and `smtp.ts` under
+`EmailTransport` has three implementations: `resend.ts`, `sendgrid.ts`, and `smtp.ts` under
 `src/server/adapters/email/`. `createEmailTransport(getEnv())` reads
 `EMAIL_PROVIDER` from your validated environment and returns the matching
 one.
@@ -49,13 +48,60 @@ A provider is correct when the existing contract test passes against it
 unchanged: no new test file, no provider-specific assertion added to the
 suite. That test is the acceptance bar, not a formality.
 
+## File storage
+
+`ObjectStorage` holds the bytes of every uploaded file: pictures and documents
+in lessons, and the work students hand in. `createStorage(getEnv())` reads
+`STORAGE_PROVIDER` and returns one of two implementations from
+`src/server/adapters/storage/`.
+
+```bash
+STORAGE_PROVIDER=disk        # disk | s3
+STORAGE_DIR=/var/lib/olive/files
+```
+
+`disk` is the default and needs nothing else. Back that folder up along with the
+database: each is no use without the other. If you run Olive on more than one
+server, they all have to see the same folder.
+
+```bash
+STORAGE_PROVIDER=s3
+S3_BUCKET=olive
+S3_REGION=us-east-1
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_ENDPOINT=https://storage.your-institution.edu   # leave out for Amazon S3
+```
+
+`s3` works with Amazon S3 and with services that speak the same protocol. The
+bucket has to exist already, and should be private: nobody's browser talks to
+it. Files go through Olive, which checks who is asking every time. If a proxy
+sits in front of Olive, let it accept bodies as large as `UPLOAD_MAX_MB`, which
+is 100 megabytes unless you change it.
+
+To try it with the `s3` service that `docker compose` starts, make the bucket once and
+use the values in `.env.example`:
+
+```bash
+docker compose exec s3 mkdir /data/olive
+```
+
+That service is [Versity's gateway](https://github.com/versity/versitygw), which
+keeps each bucket as a folder.
+
+### Adding a kind of storage
+
+Implement `ObjectStorage` in its own file, add it to the `switch` in
+`src/server/adapters/storage/index.ts` and to `STORAGE_PROVIDER` in
+`src/lib/env.ts`, then add it to the list in
+`src/server/adapters/storage/storage.test.ts`. That suite runs against the real
+service rather than a mock, and covers uploads that stop halfway.
+
 ## Declared, not yet implemented
 
-`IdentityProvider`, `ObjectStorage`, `VideoHost`, and `SearchIndex` are
+`IdentityProvider`, `VideoHost`, and `SearchIndex` are
 declared in `src/server/adapters/types.ts` alongside `EmailTransport`, with
 no implementation behind any of them yet. That is deliberate: the
 interface exists before any feature that would need it, so nothing gets
 written against a specific vendor's client just because the adapter wasn't
-there yet. `docker-compose.yml` already runs a local MinIO instance
-alongside Postgres for future object storage work, but no application code
-is wired to it yet.
+there yet.

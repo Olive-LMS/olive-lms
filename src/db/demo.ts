@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import { activityEvents, calendarEvents } from '@/fixtures/activity'
 import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/fixtures/assessment'
+import { assignments, submissions } from '@/fixtures/assignments'
 import { courses, enrollments, terms } from '@/fixtures/catalog'
 import { lessons, transcriptCues, units } from '@/fixtures/content'
 import { lessonBlocks } from '@/fixtures/material'
@@ -125,6 +126,15 @@ export async function loadDemo(
     await tx
       .insert(schema.gradeItems)
       .values(owned(gradeItems).map((i) => ({ ...i, dueAt: shift.instant(i.dueAt) })))
+    await tx.insert(schema.assignments).values(
+      owned(assignments).map((a) => ({
+        ...a,
+        lateUntil: a.lateUntil && shift.instant(a.lateUntil),
+      })),
+    )
+    await tx
+      .insert(schema.submissions)
+      .values(owned(submissions).map((s) => ({ ...s, submittedAt: shift.instant(s.submittedAt) })))
     await tx
       .insert(schema.grades)
       .values(owned(grades).map((g) => ({ ...g, gradedAt: shift.instant(g.gradedAt) })))

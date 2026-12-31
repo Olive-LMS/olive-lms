@@ -70,6 +70,8 @@ export type LessonBlockContent =
   | { kind: 'text'; data: { doc: RichText } }
   | { kind: 'video'; data: { url: string } }
   | { kind: 'embed'; data: { url: string; title: string } }
+  | { kind: 'image'; fileId: string; data: { alt: string } }
+  | { kind: 'file'; fileId: string; data: { title: string } }
 
 export type LessonBlock = { id: string; lessonId: string; ordinal: number } & LessonBlockContent
 
@@ -111,6 +113,32 @@ export type Grade = {
   points: number
   feedback: string
   gradedAt: string
+}
+
+/** When work is taken after an item's due date. */
+export type LatePolicy = 'refuse' | 'until' | 'accept'
+
+export type Assignment = {
+  gradeItemId: string
+  instructions: RichText | null
+  acceptsText: boolean
+  acceptsLink: boolean
+  acceptsFiles: boolean
+  latePolicy: LatePolicy
+  /** Set when `latePolicy` is `until`, and only then. */
+  lateUntil: string | null
+  /** Null when there is no limit. */
+  maxAttempts: number | null
+}
+
+export type Submission = {
+  id: string
+  gradeItemId: string
+  userId: string
+  attempt: number
+  body: RichText | null
+  link: string | null
+  submittedAt: string
 }
 
 /**

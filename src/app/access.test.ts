@@ -42,4 +42,22 @@ describe('who may open a page', () => {
     expect(outside).toEqual([...PUBLIC, 'page.tsx'].sort())
     expect(read('page.tsx')).toContain('await requireUser()')
   })
+
+  it('every address that is not a page asks who is there first', () => {
+    const routes = readdirSync('src/app', { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('route.ts'))
+      // Signing in, which nobody has done yet.
+      .filter((f) => f !== 'api/auth/[...all]/route.ts')
+    expect(routes.length).toBeGreaterThanOrEqual(2)
+    for (const file of routes) {
+      const handlers = read(file)
+        .split(/^export async function (?=[A-Z]+\()/m)
+        .slice(1)
+      expect(handlers.length, file).toBeGreaterThan(0)
+      for (const handler of handlers) {
+        const body = handler.slice(handler.indexOf('Promise<Response> {\n') + 20)
+        expect(body.trim().split('\n')[0], file).toBe('const user = await getCurrentUser()')
+      }
+    }
+  })
 })

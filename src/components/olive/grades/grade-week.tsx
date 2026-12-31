@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Icon } from '@/components/olive/icon'
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import {
@@ -134,10 +135,18 @@ function ItemVerdict({ isPassing }: { isPassing: boolean | null }) {
   )
 }
 
-function GradeItemRow({ item }: { item: GradeItemView }) {
+function GradeItemRow({ item, handInHref }: { item: GradeItemView; handInHref?: string }) {
   return (
     <TableRow>
-      <TableCell className={TD_CLASS}>{item.name}</TableCell>
+      <TableCell className={TD_CLASS}>
+        {handInHref ? (
+          <Link href={handInHref} className="font-bold text-primary-strong underline">
+            {item.name}
+          </Link>
+        ) : (
+          item.name
+        )}
+      </TableCell>
       <TableCell className={TD_CLASS}>
         {item.points === null ? 'Not yet graded' : item.points}
       </TableCell>
@@ -194,7 +203,14 @@ function GradeItemRow({ item }: { item: GradeItemView }) {
  * whichever step sits nearest, the same choice `ContinueStrip` and
  * `CourseListRow` already make for their own off-ladder literals.
  */
-export function GradeWeek({ week }: { week: GradeWeekView }) {
+export function GradeWeek({
+  week,
+  handInHrefs = {},
+}: {
+  week: GradeWeekView
+  /** By item id, for the items work is handed in for. */
+  handInHrefs?: Record<string, string>
+}) {
   const value = gradeWeekAccordionValue(week.weekNumber)
 
   return (
@@ -225,7 +241,7 @@ export function GradeWeek({ week }: { week: GradeWeekView }) {
             </TableHeader>
             <TableBody>
               {week.items.map((item) => (
-                <GradeItemRow key={item.id} item={item} />
+                <GradeItemRow key={item.id} item={item} handInHref={handInHrefs[item.id]} />
               ))}
             </TableBody>
           </Table>

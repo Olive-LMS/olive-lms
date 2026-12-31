@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { Breadcrumbs } from '@/components/olive/breadcrumbs'
 import { MaterialEditor } from '@/components/olive/teaching/material-editor'
+import { getEnv } from '@/lib/env'
 import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
 import { getMaterial } from '@/server/queries/teaching'
@@ -31,7 +32,7 @@ export default async function MaterialPage({
         ]}
       />
       <h1 className="mb-5 text-[22px] font-extrabold tracking-tight">{material.title}</h1>
-      <MaterialEditor courseId={course.id} material={material} />
+      <MaterialEditor courseId={course.id} material={material} maxMb={getEnv().UPLOAD_MAX_MB} />
     </>
   )
 }
