@@ -5,10 +5,10 @@
   "description": "Open-source, self-hostable learning management and experience system.",
   "license": "AGPL-3.0-only",
   "author": "Fouad Sader and Krunal Patel",
-  "homepage": "https://github.com/fsader/olive-lms",
+  "homepage": "https://github.com/Olive-LMS/olive-lms",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fsader/olive-lms.git"
+    "url": "git+https://github.com/Olive-LMS/olive-lms.git"
   },
   "keywords": [
     "lms",
