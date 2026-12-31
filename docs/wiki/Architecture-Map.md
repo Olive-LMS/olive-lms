@@ -71,6 +71,7 @@ flowchart TB
   olive_parts --> olive_server_learning
   olive_parts -->|"saves changes"| olive_server_teaching
   olive_server_adapters_storage -->|"puts, gets, deletes"| fileStore
+  olive_screens_admin -->|"configured?"| olive_server_adapters_email
   olive_server_adapters_email -->|"would send"| mail
   olive_server_queries -->|"works out progress"| olive_server_derive
   olive_server_queries -->|"works out grades"| olive_server_grading
@@ -85,7 +86,7 @@ flowchart TB
   olive_server_files -->|"keeps, deletes"| olive_server_adapters_storage
   olive_screens_signIn -->|"asks if setup is needed"| olive_server_auth
   classDef slate fill:#475569,stroke:#475569,color:#fff
-  class student,educator,administrator,olive_server_adapters_storage,videoSites slate
+  class student,educator,administrator,olive_server_adapters_storage,olive_server_adapters_email,videoSites,mail slate
   classDef indigo fill:#4338ca,stroke:#4338ca,color:#fff
   class olive_screens_signIn,olive_screens_learn,olive_screens_teach,olive_screens_admin,olive_screens_filesApi indigo
   classDef muted fill:#475569,stroke:#475569,color:#fff
@@ -102,8 +103,6 @@ flowchart TB
   class olive_server_db gray
   classDef green fill:#166534,stroke:#166534,color:#fff
   class fileStore,postgres green
-  classDef unused fill:transparent,stroke:#64748b,stroke-dasharray:5 4
-  class olive_server_adapters_email,mail unused
   classDef group fill:transparent,stroke:#64748b
   class olive_screens,olive_server_adapters,olive_server,olive group
 ```
@@ -112,7 +111,7 @@ flowchart TB
 
 ### The server
 
-Which part calls which. A new arrow here is a design decision. Dashed parts are not in use yet: email is built, and the others are only an interface.
+Which part calls which. A new arrow here is a design decision. Dashed parts are only an interface so far.
 
 ```mermaid
 flowchart TB
@@ -172,7 +171,7 @@ flowchart TB
   classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
   class olive_server_queries blue
   classDef slate fill:#475569,stroke:#475569,color:#fff
-  class olive_server_adapters_storage slate
+  class olive_server_adapters_storage,olive_server_adapters_email,mail slate
   classDef plum fill:#6b21a8,stroke:#6b21a8,color:#fff
   class olive_server_derive,olive_server_grading plum
   classDef gray fill:#525252,stroke:#525252,color:#fff
@@ -180,7 +179,7 @@ flowchart TB
   classDef green fill:#166534,stroke:#166534,color:#fff
   class postgres,fileStore green
   classDef unused fill:transparent,stroke:#64748b,stroke-dasharray:5 4
-  class olive_server_adapters_email,olive_server_adapters_singleSignOn,olive_server_adapters_videoHost,olive_server_adapters_search,mail unused
+  class olive_server_adapters_singleSignOn,olive_server_adapters_videoHost,olive_server_adapters_search unused
   classDef group fill:transparent,stroke:#64748b
   class olive_server_adapters,olive_server,olive group
 ```
@@ -498,7 +497,7 @@ flowchart TB
 | Pages and routes: Sign-in and setup  | `src/app/(auth)`                                             | Signing in, and the first administrator of a new installation                                                     |
 | Pages and routes: Learning           | `src/app/(learn)`                                            | Dashboard, courses, lessons, assignments, planner, grades                                                         |
 | Pages and routes: Teaching           | `src/app/(teach)`                                            | Content, material, roster, grading                                                                                |
-| Pages and routes: Administration     | `src/app/(admin)`                                            | Terms. People, identity and operations are still empty pages.                                                     |
+| Pages and routes: Administration     | `src/app/(admin)`                                            | Terms, and whether email is configured. People and identity are still empty pages.                                |
 | Pages and routes: File routes        | `src/app/api/files`                                          | Takes an upload, and hands a file to someone who may read it                                                      |
 | Pages and routes: Design system      | `src/app/design-system`                                      | Every token and component on one page, for contributors                                                           |
 | Interface components: Shell          | `src/components/olive/shell`                                 | Header, navigation, sign out                                                                                      |

@@ -90,19 +90,21 @@ than restating; there is no wiki page for it.
 **Public surface:** `parseEnv()` and `getEnv()` from `src/lib/env.ts`; the
 exported `Env` type; `.env.example`
 **What a reader must understand:** All runtime configuration is read
-through one zod schema in `src/lib/env.ts`. `DATABASE_URL`, `APP_URL`,
-`AUTH_SECRET` and `EMAIL_FROM` are always required, and a production process
-refuses the `AUTH_SECRET` printed in `.env.example`. `EMAIL_PROVIDER` selects one of
-`resend`, `sendgrid`, or `smtp`, and the schema then requires the one API
-key or connection string that matches that choice —
-`RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY` for `sendgrid`,
-`SMTP_URL` for `smtp` — while leaving the other two optional. Setting
-`EMAIL_PROVIDER=resend` without `RESEND_API_KEY` fails validation even
-though `RESEND_API_KEY` is an optional field in the type, because a
-`superRefine` step cross-checks the chosen provider against its key.
+through one zod schema in `src/lib/env.ts`. `DATABASE_URL`, `APP_URL` and
+`AUTH_SECRET` are always required, and a production process refuses the
+`AUTH_SECRET` printed in `.env.example`. Email is optional: with
+`EMAIL_PROVIDER`, `EMAIL_FROM`, `SMTP_URL`, `RESEND_API_KEY` and
+`SENDGRID_API_KEY` all unset, validation passes and email is not configured.
+Setting any of them requires `EMAIL_FROM` and the one API key or connection
+string that matches `EMAIL_PROVIDER`, which is `smtp` unless set:
+`SMTP_URL` for `smtp`, `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY`
+for `sendgrid`. Setting `EMAIL_PROVIDER=resend` without `RESEND_API_KEY`
+fails validation even though `RESEND_API_KEY` is an optional field in the
+type, because a `superRefine` step cross-checks the chosen provider against
+its key.
 **How to use it:** Copy `.env.example` to `.env` and fill in real values.
-Pick one `EMAIL_PROVIDER` and set only the matching key — `SMTP_URL` for
-`smtp` (the default, backed by `mailpit` in local development),
+To send email, set `EMAIL_FROM` and the key for your provider: `SMTP_URL`
+for `smtp` (the default, backed by `mailpit` in local development),
 `RESEND_API_KEY` for `resend`, or `SENDGRID_API_KEY` for `sendgrid`. In
 application code, call `getEnv()` to read and validate `process.env` once
 (the result is cached after the first call). Call `parseEnv(source)`
@@ -502,16 +504,17 @@ implementation in `src/server/adapters/email/` — `resend.ts`,
 implementation yet; that is intentional, not an oversight — it means
 nothing can be written against a specific identity, video, or
 search vendor until the corresponding adapter exists.
-**How to use it:** Pick `EMAIL_PROVIDER` in your environment and set the
-one variable it requires: `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY`
-for `sendgrid`, or `SMTP_URL` for `smtp` (a connection string, e.g.
-`smtp://user:pass@host:587`). `EMAIL_FROM` is required for every provider.
-`src/lib/env.ts` rejects a deployment that sets `EMAIL_PROVIDER` without
-its matching key, so a broken configuration is caught at startup rather
-than at the first send. In application code, call `createEmailTransport(
-getEnv())` once and reuse the returned `EmailTransport`; call
+**How to use it:** Set `EMAIL_FROM` and the one variable your provider
+requires: `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY` for `sendgrid`,
+or `SMTP_URL` for `smtp` (a connection string, e.g.
+`smtp://user:pass@host:587`). `EMAIL_PROVIDER` is `smtp` unless set.
+`src/lib/env.ts` rejects a partly configured deployment, so it is caught at
+startup rather than at the first send. In application code, call
+`createEmailTransport(getEnv())`: it returns `null` when email is not
+configured, and an `EmailTransport` otherwise. Call
 `transport.send({ to, subject, html, text? })` to send a message and read
-`result.id` back. Adding a fourth provider is a five-step recipe:
+`result.id` back. `/admin/operations` says whether email is configured.
+Adding a fourth provider is a five-step recipe:
 add its `provider: 'ENV_VAR_NAME'` entry to `PROVIDER_KEYS` in
 `src/server/adapters/email/providers.ts` — that single entry is what
 extends the `EMAIL_PROVIDER` enum, declares the new variable on the
@@ -783,12 +786,11 @@ by a wide margin. `webServer.reuseExistingServer`
 is `!process.env.CI`, so a server left running from a previous local test
 run is reused locally (faster iteration) but CI always builds and boots a
 fresh one, since GitHub Actions sets `CI=true` for every job automatically.
-The workflow's `env` block supplies the variables `src/lib/env.ts`
-requires, apart from the `AUTH_SECRET` that `playwright.config.ts` sets for
-the server it starts — `DATABASE_URL`, `APP_URL`, `EMAIL_FROM`, and, because
-`EMAIL_PROVIDER` is set to `smtp`, `SMTP_URL` — because a missing one
-fails the production build at startup with a validation error naming it,
-not a generic crash.
+The workflow's `env` block supplies `DATABASE_URL` and `APP_URL`, which
+`src/lib/env.ts` requires, `AUTH_SECRET`, which `playwright.config.ts` also
+sets for the server it starts, and a complete SMTP configuration, because a
+missing or partial one fails at startup with a validation error naming the
+variable, not a generic crash.
 **Why it is this way:** Unit tests verify tokens, primitives, icons, and
 illustrations against isolated values, not rendered together in a real
 browser, all at once. A page that composes all of it is what turns "the pieces are each

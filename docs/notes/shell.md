@@ -508,7 +508,8 @@ directly, so a keyboard user's first tab stop bypasses the rail and header
 entirely. Every placeholder page is a single `<h1>` plus one factual
 sentence — no fixtures, no fetched data, no interactivity — because this
 part of the codebase is the frame and the routes, not the screens that will
-eventually fill them.
+eventually fill them. `/admin/operations` also says whether email is
+configured.
 
 **Why it is this way:** `AppShell` is told who is signed in and never asks. A
 session lookup or role check inside it would sit apart from the pages it

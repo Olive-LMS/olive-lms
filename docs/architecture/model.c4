@@ -33,7 +33,7 @@ model {
         metadata { path 'src/app/(teach)' }
       }
       admin = screens 'Administration' {
-        description 'Terms. People, identity and operations are still empty pages.'
+        description 'Terms, and whether email is configured. People and identity are still empty pages.'
         metadata { path 'src/app/(admin)' }
       }
       filesApi = screens 'File routes' {
@@ -172,7 +172,6 @@ model {
           metadata { path 'src/server/adapters/storage' }
         }
         email = adapter 'Email' {
-          #unused
           description 'SMTP, Resend or SendGrid. Built and tested; nothing sends mail yet.'
           metadata { path 'src/server/adapters/email' }
         }
@@ -248,7 +247,6 @@ model {
   }
 
   mail = system 'Email service' {
-    #unused
     description 'SMTP relay, Resend or SendGrid'
     metadata { package ['nodemailer', 'resend', '@sendgrid/mail'] }
   }
@@ -292,6 +290,7 @@ model {
   olive.screens.admin -[uses]-> olive.server.auth 'an administrator?'
   olive.screens.admin -[uses]-> olive.server.queries 'reads terms'
   olive.screens.admin -[uses]-> olive.server.admin 'saves terms'
+  olive.screens.admin -[uses]-> olive.server.adapters.email 'configured?'
   olive.screens.admin -[uses]-> olive.parts.shell
   olive.screens.admin -[uses]-> olive.parts.forms
 

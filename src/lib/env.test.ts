@@ -36,6 +36,27 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...rest, EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_URL/)
   })
 
+  it('starts with no email variables set', () => {
+    const { EMAIL_FROM: _from, EMAIL_PROVIDER: _provider, RESEND_API_KEY: _key, ...rest } = valid
+    const env = parseEnv(rest)
+    expect(env.EMAIL_PROVIDER).toBe('smtp')
+    expect(env.EMAIL_FROM).toBeUndefined()
+  })
+
+  it('sends through smtp when email is configured without naming a provider', () => {
+    const { EMAIL_PROVIDER: _provider, RESEND_API_KEY: _key, ...rest } = valid
+    const env = parseEnv({ ...rest, SMTP_URL: 'smtp://localhost:1025' })
+    expect(env.EMAIL_PROVIDER).toBe('smtp')
+  })
+
+  it('refuses email that is only partly configured', () => {
+    const { EMAIL_FROM: from, EMAIL_PROVIDER: _provider, RESEND_API_KEY: _key, ...rest } = valid
+    expect(() => parseEnv({ ...rest, EMAIL_FROM: from })).toThrow(/SMTP_URL/)
+    expect(() => parseEnv({ ...rest, EMAIL_PROVIDER: 'smtp' })).toThrow(/EMAIL_FROM/)
+    expect(() => parseEnv({ ...rest, SMTP_URL: 'smtp://localhost:1025' })).toThrow(/EMAIL_FROM/)
+    expect(() => parseEnv({ ...rest, SENDGRID_API_KEY: 'SG.x' })).toThrow(/EMAIL_FROM/)
+  })
+
   it('refuses a session secret short enough to guess', () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: 'x'.repeat(31) })).toThrow(/AUTH_SECRET/)
   })

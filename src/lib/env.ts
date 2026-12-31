@@ -21,6 +21,9 @@ const providerKeyFields = Object.fromEntries(
  */
 export const EXAMPLE_AUTH_SECRET = 'development-only-secret-replace-in-production'
 
+/** Setting any one of these asks for email, so the rest of what it needs is required. */
+const EMAIL_VARIABLES = ['EMAIL_PROVIDER', 'EMAIL_FROM', ...Object.values(PROVIDER_KEYS)] as const
+
 const schema = z
   .object({
     NODE_ENV: z.string().optional(),
@@ -32,8 +35,9 @@ const schema = z
     SETUP_TOKEN: z.string().min(16).optional(),
     /** Holds the application's clock still, so a browser test sees fixed dates. */
     OLIVE_NOW: z.iso.datetime().optional(),
-    EMAIL_FROM: z.string().min(1),
-    EMAIL_PROVIDER: z.enum(EMAIL_PROVIDERS),
+    /** Email is optional: none of its variables need be set. */
+    EMAIL_FROM: z.string().min(1).optional(),
+    EMAIL_PROVIDER: z.enum(EMAIL_PROVIDERS).optional(),
     ...providerKeyFields,
     /** Where uploaded files are kept: a folder on this server, or an S3-compatible service. */
     STORAGE_PROVIDER: z.enum(['disk', 's3']).default('disk'),
@@ -55,13 +59,23 @@ const schema = z
         message: 'is the public example value; generate one with: openssl rand -base64 32',
       })
     }
-    const key = PROVIDER_KEYS[env.EMAIL_PROVIDER]
-    if (!env[key]) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [key],
-        message: `${key} is required when EMAIL_PROVIDER is "${env.EMAIL_PROVIDER}"`,
-      })
+    if (EMAIL_VARIABLES.some((name) => env[name])) {
+      const provider = env.EMAIL_PROVIDER ?? 'smtp'
+      const key = PROVIDER_KEYS[provider]
+      if (!env[key]) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} is required when EMAIL_PROVIDER is "${provider}"`,
+        })
+      }
+      if (!env.EMAIL_FROM) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['EMAIL_FROM'],
+          message: 'EMAIL_FROM is required to send email',
+        })
+      }
     }
     if (env.STORAGE_PROVIDER === 's3') {
       for (const name of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
@@ -74,6 +88,7 @@ const schema = z
       }
     }
   })
+  .transform((env) => ({ ...env, EMAIL_PROVIDER: env.EMAIL_PROVIDER ?? ('smtp' as const) }))
 
 export type Env = z.infer<typeof schema>
 
