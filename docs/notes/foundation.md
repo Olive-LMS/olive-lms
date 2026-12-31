@@ -586,7 +586,7 @@ from `src/db/schema/index.ts`); the migration SQL under
 scripts in `package.json`.
 **What a reader must understand:** `docker-compose.yml` defines the three
 services a local deployment runs alongside the application: `postgres`
-(the database), `minio` (S3-compatible object storage), and `mailpit` (an
+(the database), `s3` (S3-compatible object storage), and `mailpit` (an
 SMTP server that catches outbound mail locally instead of sending it,
 with a web UI to inspect it). Drizzle ORM is the only path to the
 database — `src/db/client.ts` exports `getDb()`, which connects to
@@ -616,13 +616,12 @@ under `src/db/migrations/`; a self-hoster runs this, they do not need
 `docker compose exec postgres psql -U olive -d olive -c '\d organizations'`,
 which prints the table's four columns and its primary-key and
 unique-constraint indexes. Bringing up the rest of the stack —
-`docker compose up -d --wait` with no service name — also starts `minio`
-(console at `localhost:9001`, healthcheck against
-`/minio/health/live`) and `mailpit` (web UI at `localhost:8025`,
-healthcheck against `/readyz`), neither of which has application code
-wired to it yet; `--wait` here blocks until all three report healthy, so
-opening either UI right after the command returns finds it already
-serving rather than mid-startup. When the schema changes, run
+`docker compose up -d --wait` with no service name — also starts `s3`
+(at `localhost:9000`, healthcheck against `/health`) and `mailpit` (web UI
+at `localhost:8025`, healthcheck against `/readyz`). Olive keeps uploads in
+a folder unless `STORAGE_PROVIDER` is `s3`, and sends no mail yet, so
+neither is needed to run it. `--wait` here blocks until all three report
+healthy. When the schema changes, run
 `pnpm db:generate` to produce a new migration file under
 `src/db/migrations/`, review it, commit it alongside the schema change,
 then `pnpm db:migrate` to apply it. `pnpm db:studio` opens Drizzle's own
@@ -640,12 +639,12 @@ resolving and validating the environment happens the first time `getDb()` is
 called, not merely imported, so nothing that imports this module
 transitively (a test, a build step, a tool that never queries the
 database) is forced to have a full, valid environment just to load. The
-Postgres, MinIO, and Mailpit credentials in `docker-compose.yml`
+Postgres, S3, and Mailpit credentials in `docker-compose.yml`
 (`olive`/`olive`, `olive`/`olive-secret`) are local-development-only
 defaults matching `.env.example`'s `DATABASE_URL` — they are never meant
 to protect anything and must never be reused for a real deployment. All
 three images are pinned to an explicit tag (`postgres:16-alpine`,
-`minio/minio:RELEASE.2025-09-07T16-13-09Z`,
+`versity/versitygw:v1.12.0`,
 `axllent/mailpit:v1.30.6`), not `latest` — two self-hosters standing up
 the stack months apart get the identical image either way, so a bug
 report names a version that means the same thing to both of them.
