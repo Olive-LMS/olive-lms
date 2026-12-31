@@ -107,7 +107,7 @@ ever leaves your machine.
 ## Checks
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm format && pnpm test   # unit; format is a check, not a rewrite
+pnpm check                                   # types, lint, formatting and unit tests, all at once
 pnpm test:e2e                                # Playwright, against a real production build
 ```
 
@@ -116,7 +116,9 @@ and boots a production build of the application first — that is the point,
 since it is the only suite that exercises the app the way a self-hoster
 would actually run it. It runs on port 3100 against a database of its own,
 `olive_e2e`, which it creates and fills on the same Postgres server, so it
-neither needs nor disturbs your development data.
+neither needs nor disturbs your development data. To run it from two checkouts
+at once, give one of them another port, as in `E2E_PORT=3200 pnpm test:e2e`. It
+gets its own database too.
 
 ## Starting from nothing
 

@@ -17,6 +17,8 @@ export default [
       'node_modules/**',
       'src/db/migrations/**',
       'playwright-report/**',
+      // Can hold other checkouts of this repository.
+      '.claude/**',
       'next-env.d.ts',
     ],
   },
