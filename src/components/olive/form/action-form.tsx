@@ -7,6 +7,32 @@ import type { FormAction, FormState } from '@/lib/form-state'
 import { cn } from '@/lib/utils'
 import { FormError } from './field'
 
+type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+
+/** What each field a person fills in holds. Fields made of more than one control keep their own. */
+function filledIn(form: HTMLFormElement) {
+  const held = new Map<Control, string | boolean>()
+  for (const control of form.elements) {
+    if (control instanceof HTMLInputElement) {
+      if (control.type === 'hidden' || control.type === 'file') continue
+      held.set(control, control.type === 'checkbox' ? control.checked : control.value)
+    } else if (control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement) {
+      held.set(control, control.value)
+    }
+  }
+  return held
+}
+
+/** Empties a form, apart from what has been filled in since it was `sent`. */
+function emptySent(form: HTMLFormElement, sent: Map<Control, string | boolean>) {
+  const since = [...filledIn(form)].filter(([c, held]) => sent.has(c) && sent.get(c) !== held)
+  form.reset()
+  for (const [control, held] of since) {
+    if (typeof held === 'string') control.value = held
+    else (control as HTMLInputElement).checked = held
+  }
+}
+
 /**
  * A form that saves through a server action.
  *
@@ -26,7 +52,10 @@ export function ActionForm({
   /** What the form is about: ids the person filling it in has no reason to see. */
   hidden?: Record<string, string>
   submitLabel: string
-  /** Set on a form that creates something, so it is empty and ready for the next one. */
+  /**
+   * Set on a form that creates something, so it is empty and ready for the next
+   * one. Whatever was typed while it was saving stays.
+   */
   adds?: boolean
   className?: string
   children: React.ReactNode
@@ -39,11 +68,12 @@ export function ActionForm({
     return next
   }, {})
   const form = useRef<HTMLFormElement>(null)
+  const sent = useRef(new Map<Control, string | boolean>())
 
   useEffect(() => {
-    if (!state.done) return
-    if (adds) form.current?.reset()
-    else form.current?.closest('details')?.removeAttribute('open')
+    if (!state.done || !form.current) return
+    if (adds) emptySent(form.current, sent.current)
+    else form.current.closest('details')?.removeAttribute('open')
   }, [state, adds])
 
   return (
@@ -55,6 +85,7 @@ export function ActionForm({
       onSubmit={(event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
+        sent.current = filledIn(event.currentTarget)
         startTransition(() => submit(data))
       }}
       className={cn('flex flex-col gap-4', className)}
