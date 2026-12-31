@@ -13,7 +13,8 @@ pnpm dev
 ## Before opening a pull request
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test
+pnpm check        # types, lint, formatting and unit tests
+pnpm test:e2e     # the same browser tests the pull request runs
 ```
 
 ## Conventions
@@ -22,6 +23,9 @@ pnpm typecheck && pnpm lint && pnpm test
 - TypeScript strict. No `any` in committed code.
 - Brand values live only in `src/app/theme.css`. Never hard-code a hex
   value in a component — add or use a token.
+- `DESIGN.md` is how a screen should look and read. Follow it, and hand it to
+  any tool or agent that builds one. A token added to `theme.css` goes there
+  too; a test compares them.
 - Icons come from `lucide-react` via `src/components/olive/icon.tsx`.
   Do not add bespoke SVG icons; the only hand-authored SVGs are the two
   brand illustrations in `src/components/olive/illustrations/`.
@@ -42,12 +46,10 @@ Every change lands on `main` through a pull request with green CI and one
 approving review from a code owner. That is the workflow this project
 expects; treat it as binding.
 
-It is not yet enforced by the platform. GitHub branch protection is not
-configured on this repository, so nothing currently blocks a direct push
-to `main` or a merge with a red build. Enabling it is a maintainer
-decision that depends on the repository's plan and visibility, and it has
-not been made yet — until it is, the rule above holds by convention, not
-by mechanism.
+It is not yet enforced by the platform. The rules are written down in
+`.github/rulesets/main.json`, and GitHub applies them only to a public
+repository on its free plan. Until they are imported, the rule above holds by
+convention, not by mechanism.
 
 ## Known gaps
 

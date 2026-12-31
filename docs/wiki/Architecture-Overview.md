@@ -616,9 +616,12 @@ filter by user and enrollment, which already belong to one institution. See
 
 ## Continuous integration
 
-Every push and pull request runs `typecheck`, `lint`, `format`, the unit
-suite with file storage tested against a real S3 service, a migration against a real
-Postgres service container, and a Playwright suite that loads the demo data, makes a production build and drives it. That suite scans with
+Every pull request, and every push to `main`, runs the type check, the linter,
+the formatting check, the unit suite with file storage tested against a real
+S3 service, and a Playwright suite that migrates a real
+Postgres, loads the demo data and drives a production build. They run side by
+side, and a job named `ci` passes when all of them have. A change to
+documentation alone skips the build and the browser. The browser suite scans with
 `@axe-core/playwright`: the design-system page in both themes, the three
 persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and
@@ -631,8 +634,7 @@ bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
 link by keyboard alone, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii
 and padding in `e2e/geometry.spec.ts`, which need a real browser because
-jsdom applies no stylesheet. It is a real gate, not a report. See
-`.github/workflows/ci.yml`.
+jsdom applies no stylesheet. See `.github/workflows/ci.yml`.
 
 Note what those scans cannot see: axe's `color-contrast` rule evaluates text
 only, so non-text contrast under WCAG 1.4.11 — focus indicators, control
