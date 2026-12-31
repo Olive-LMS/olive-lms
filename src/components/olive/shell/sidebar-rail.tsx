@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -36,9 +37,10 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
       <Link
         href="/dashboard"
         aria-label="Olive home"
-        className="mb-4.5 grid size-9 place-items-center rounded-xs text-primary"
+        className="mb-4.5 grid h-9 place-items-center rounded-xs"
       >
-        <Icon name="leaf" size={26} aria-hidden />
+        {/* Decorative here: the link's own label already names the destination. */}
+        <Image src="/olive-logo.svg" alt="" width={68} height={25} priority />
       </Link>
 
       <nav
