@@ -6,6 +6,7 @@ import { APIError } from 'better-auth/api'
 import { z } from 'zod'
 import { getEnv } from '@/lib/env'
 import type { FormState } from '@/lib/form-state'
+import { canonicalLocale, isTimeZone } from '@/lib/locale'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/lib/password'
 import { getAuth } from './auth'
 import { createInstitution, needsSetup, setupGate, tokenMatches } from './setup'
@@ -51,6 +52,14 @@ export async function signOut(): Promise<void> {
 
 const firstAdmin = z.object({
   institution: z.string().trim().min(1, 'Enter your institution’s name.').max(200),
+  timeZone: z
+    .string()
+    .trim()
+    .refine(isTimeZone, 'Enter a time zone from the list, such as Asia/Dubai.'),
+  locale: z
+    .string()
+    .transform(canonicalLocale)
+    .pipe(z.string('Enter a language tag, such as en, en-GB or ar-AE.')),
   name: z.string().trim().min(1, 'Enter your name.').max(200),
   email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')),
   password: z
@@ -63,6 +72,8 @@ export async function setUp(_previous: FormState, form: FormData): Promise<FormS
   const field = (name: string) => String(form.get(name) ?? '')
   const values = {
     institution: field('institution'),
+    timeZone: field('timeZone'),
+    locale: field('locale'),
     name: field('name'),
     email: field('email'),
   }

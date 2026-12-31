@@ -1,13 +1,21 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/lib/password'
 import { setUp } from '@/server/auth/actions'
 import { Field, FormError } from '@/components/olive/form/field'
 
-export function SetupForm({ needsToken }: { needsToken: boolean }) {
+export function SetupForm({
+  needsToken,
+  timeZones,
+}: {
+  needsToken: boolean
+  /** Offered as someone types. Any other name the server knows is accepted too. */
+  timeZones: readonly string[]
+}) {
   const [state, action, pending] = useActionState(setUp, {})
+  const zonesId = useId()
 
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -26,6 +34,30 @@ export function SetupForm({ needsToken }: { needsToken: boolean }) {
         autoComplete="organization"
         maxLength={200}
         defaultValue={state.values?.institution}
+      />
+      <Field
+        label="Time zone"
+        name="timeZone"
+        list={zonesId}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        defaultValue={state.values?.timeZone}
+        hint="Type a region or city and pick the zone, such as Asia/Dubai."
+      />
+      <datalist id={zonesId}>
+        {timeZones.map((zone) => (
+          <option key={zone} value={zone} />
+        ))}
+      </datalist>
+      <Field
+        label="Language and region"
+        name="locale"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        defaultValue={state.values?.locale ?? 'en'}
+        hint="A language tag, such as en, en-GB or ar-AE."
       />
       <Field
         label="Your name"

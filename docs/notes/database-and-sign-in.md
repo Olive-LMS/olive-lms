@@ -90,15 +90,30 @@ and a header a client can write makes a limit that a client can avoid.
 **Audience:** Self-hosters, and contributors changing setup.
 
 **Public surface:** `/setup`; `needsSetup`, `setupGate` and
-`createInstitution` from `src/server/auth/setup.ts`; `SETUP_TOKEN`.
+`createInstitution` from `src/server/auth/setup.ts`; `isTimeZone`,
+`timeZoneNames` and `canonicalLocale` from `src/lib/locale.ts`; `SETUP_TOKEN`.
 
 **What a reader must understand:** `/setup` works while no user exists and
 never again. In production it stays shut until `SETUP_TOKEN` is set, and then
 asks for it. The check that nobody has an account and the insert of the first
 one hold the same database lock.
 
+Setup also asks for the institution's time zone and locale, and refuses either
+one if the server does not know it. The migration puts an institution that
+already exists in `UTC` and `en`. Nothing reads either value: every date on
+screen is in UTC.
+
+**Gotchas:** The zones suggested under the field are the runtime's own list,
+which leaves out names in everyday use: it has `Asia/Calcutta` and not
+`Asia/Kolkata`. `isTimeZone` asks the runtime about the name itself, so both
+are accepted, and the zone is stored as it was typed. An offset such as
+`+04:00` is refused, because it cannot say when the clocks change.
+
 **Why it is this way:** A server can be found from the moment it starts, so an
 open setup page would give the institution to whoever arrived first. The lock
 closes the smaller version of the same race, two submissions at once.
+
+The time zone has no default on the form. Work closes at the end of a day, and
+an institution that never noticed the question would have the wrong day.
 
 **Wiki page this feeds:** Getting-Started.md

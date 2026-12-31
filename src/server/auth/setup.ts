@@ -39,6 +39,8 @@ export function tokenMatches(given: string, expected: string): boolean {
 
 export type FirstAdmin = {
   institution: string
+  timeZone: string
+  locale: string
   name: string
   email: string
   password: string
@@ -61,7 +63,12 @@ export async function createInstitution(input: FirstAdmin): Promise<boolean> {
 
     const [org] = await tx
       .insert(organizations)
-      .values({ name: input.institution, slug: slugify(input.institution) || 'institution' })
+      .values({
+        name: input.institution,
+        slug: slugify(input.institution) || 'institution',
+        timeZone: input.timeZone,
+        locale: input.locale,
+      })
       .returning()
     await tx.insert(gradingSchemes).values({ orgId: org!.id, ...STANDARD_GRADING_SCHEME })
 

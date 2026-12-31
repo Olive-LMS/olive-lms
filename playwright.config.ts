@@ -27,7 +27,30 @@ const APP_URL = `http://localhost:${PORT}`
 const database = new URL(process.env.DATABASE_URL ?? 'postgres://olive:olive@localhost:5433/olive')
 database.pathname = PORT === 3100 ? '/olive_e2e' : `/olive_e2e_${PORT}`
 
+/**
+ * A second server, whose database has no accounts in it. `/setup` closes for
+ * good at the first one, so it cannot be opened on the server above.
+ */
+export const EMPTY_INSTALLATION = (() => {
+  const port = PORT + 1000
+  const empty = new URL(database)
+  empty.pathname = `${database.pathname}_empty`
+  return {
+    port,
+    url: `http://localhost:${port}`,
+    databaseUrl: empty.href,
+    setupToken: 'browser-tests-only-setup-token',
+  }
+})()
+
 const CI = Boolean(process.env.CI)
+
+const SERVER_ENV = {
+  TZ: TIME_ZONE,
+  STORAGE_PROVIDER: 'disk',
+  STORAGE_DIR: './storage/e2e',
+  AUTH_SECRET: 'browser-tests-only-secret-never-deployed',
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -39,22 +62,35 @@ export default defineConfig({
     { name: 'accounts', testMatch: /accounts\.setup\.ts/ },
     { name: 'chromium', dependencies: ['accounts'], use: { storageState: stateFor('learner') } },
   ],
-  webServer: {
-    // Several machines sharing one run are each given the finished build.
-    command: process.env.E2E_PREBUILT ? 'pnpm e2e:serve' : 'pnpm build && pnpm e2e:serve',
-    url: `${APP_URL}/sign-in`,
-    reuseExistingServer: !CI,
-    timeout: 240_000,
-    env: {
-      TZ: TIME_ZONE,
-      PORT: String(PORT),
-      APP_URL,
-      DATABASE_URL: database.href,
-      STORAGE_PROVIDER: 'disk',
-      STORAGE_DIR: './storage/e2e',
-      AUTH_SECRET: 'browser-tests-only-secret-never-deployed',
-      // The demo's own Wednesday, so the screens show the dates the tests name.
-      OLIVE_NOW: '2026-05-20T10:00:00.000Z',
+  // Started one after the other, so the second finds the build the first one made.
+  webServer: [
+    {
+      // Several machines sharing one run are each given the finished build.
+      command: process.env.E2E_PREBUILT ? 'pnpm e2e:serve' : 'pnpm build && pnpm e2e:serve',
+      url: `${APP_URL}/sign-in`,
+      reuseExistingServer: !CI,
+      timeout: 240_000,
+      env: {
+        ...SERVER_ENV,
+        PORT: String(PORT),
+        APP_URL,
+        DATABASE_URL: database.href,
+        // The demo's own Wednesday, so the screens show the dates the tests name.
+        OLIVE_NOW: '2026-05-20T10:00:00.000Z',
+      },
     },
-  },
+    {
+      command: 'pnpm e2e:serve-empty',
+      url: `${EMPTY_INSTALLATION.url}/sign-in`,
+      reuseExistingServer: !CI,
+      timeout: 60_000,
+      env: {
+        ...SERVER_ENV,
+        PORT: String(EMPTY_INSTALLATION.port),
+        APP_URL: EMPTY_INSTALLATION.url,
+        DATABASE_URL: EMPTY_INSTALLATION.databaseUrl,
+        SETUP_TOKEN: EMPTY_INSTALLATION.setupToken,
+      },
+    },
+  ],
 })
