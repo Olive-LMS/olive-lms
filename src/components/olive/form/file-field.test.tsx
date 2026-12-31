@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FileField } from './file-field'
@@ -37,7 +37,7 @@ class FakeRequest {
 const pdf = (name = 'essay.pdf', size = 3) => new File(['x'.repeat(size)], name)
 const show = (props: Partial<React.ComponentProps<typeof FileField>> = {}) =>
   render(
-    <form aria-label="Work">
+    <form aria-label="Work" onSubmit={(event) => event.preventDefault()}>
       <FileField label="Files" courseId="crs_1" maxMb={1} max={2} {...props} />
       <button type="reset">Clear</button>
     </form>,
@@ -125,5 +125,17 @@ describe('FileField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(ids()).toEqual([])
     expect(form().checkValidity()).toBe(false)
+  })
+
+  it('keeps a file that was chosen after the form was sent', async () => {
+    show()
+    await choose(pdf('sent.pdf'))
+    FakeRequest.sent[0]!.answer(200, { id: 'file_1', name: 'sent.pdf', size: 3 })
+    fireEvent.submit(form())
+    await choose(pdf('next.pdf'))
+    fireEvent.reset(form())
+    expect(ids()).toEqual([])
+    FakeRequest.sent[1]!.answer(200, { id: 'file_2', name: 'next.pdf', size: 3 })
+    expect(ids()).toEqual(['file_2'])
   })
 })

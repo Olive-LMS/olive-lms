@@ -105,12 +105,27 @@ export function RichTextField({
   })
 
   // A form that adds something empties itself afterwards, which only reaches
-  // real fields.
+  // real fields. What was written after it was sent stays.
+  const sent = useRef<string>(undefined)
   useEffect(() => {
     const form = input.current?.form
-    const clear = () => editor?.commands.clearContent(true)
-    form?.addEventListener('reset', clear)
-    return () => form?.removeEventListener('reset', clear)
+    if (!form || !editor) return
+    const written = () => JSON.stringify(editor.getJSON())
+    const send = () => {
+      sent.current = written()
+    }
+    const clear = () => {
+      if (sent.current === undefined || sent.current === written()) {
+        editor.commands.clearContent(true)
+      }
+      sent.current = undefined
+    }
+    form.addEventListener('submit', send)
+    form.addEventListener('reset', clear)
+    return () => {
+      form.removeEventListener('submit', send)
+      form.removeEventListener('reset', clear)
+    }
   }, [editor])
 
   return (

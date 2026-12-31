@@ -57,6 +57,8 @@ test.describe('teaching', () => {
     await page.getByRole('link', { name: 'Final' }).click()
     await page.getByLabel('Mark for Donna Leblanc').fill('47')
     await page.getByRole('button', { name: 'Save marks' }).click()
+    // Leaving sooner can show the marks as they were before the save.
+    await expect(page.getByText('Saved 1 mark.')).toBeVisible()
     await page.getByRole('link', { name: 'Back to all marks' }).click()
     await expect(page.getByRole('cell', { name: 'A · 94%' })).toBeVisible()
 

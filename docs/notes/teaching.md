@@ -100,15 +100,17 @@ fields in `field.tsx`, all in `src/components/olive/form/`; `FormState` and
 
 **What a reader must understand:** `ActionForm` submits to an action and shows
 its answer: an error beside the button, a success as a toast. `adds` marks a
-form that creates something, which empties itself afterwards; any other form
-folds away the `Disclosure` it is in. `ActionButton` is for an action with
-nothing to type, and `confirm` asks first.
+form that creates something, which empties itself afterwards, keeping anything
+typed while it was saving; any other form folds away the `Disclosure` it is in.
+`ActionButton` is for an action with nothing to type, and `confirm` asks first.
 
 **Gotchas:** React empties a form whose `action` it ran, even when the action
 refused. `ActionForm` submits by hand so a refusal costs nobody their typing. A
 save can replace the form that made it: the mark sheet is rebuilt from the new
 marks. The toast is raised as the answer arrives, not in an effect of the form,
-which would be gone by then.
+which would be gone by then. A field made of more than one control, like
+`RichTextField` or `FileField`, listens for its form's `submit` and `reset`
+events and drops only what was sent.
 
 **Why it is this way:** `Disclosure` is the browser's own `<details>`, which
 brings its keyboard behaviour and its announced state with it, so a page with

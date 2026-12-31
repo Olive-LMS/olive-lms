@@ -65,12 +65,25 @@ export function FileField({
           : ''
   useEffect(() => input.current?.setCustomValidity(problem), [problem])
 
+  // Emptied with its form, apart from files chosen after the form was sent.
+  const sent = useRef<Set<string>>(undefined)
   useEffect(() => {
     const form = input.current?.form
-    const clear = () => setUploads([])
+    const send = () => {
+      sent.current = new Set(uploads.map((u) => u.key))
+    }
+    const clear = () => {
+      const gone = sent.current
+      sent.current = undefined
+      setUploads((all) => (gone ? all.filter((u) => !gone.has(u.key)) : []))
+    }
+    form?.addEventListener('submit', send)
     form?.addEventListener('reset', clear)
-    return () => form?.removeEventListener('reset', clear)
-  }, [])
+    return () => {
+      form?.removeEventListener('submit', send)
+      form?.removeEventListener('reset', clear)
+    }
+  }, [uploads])
 
   function start(file: File) {
     const key = crypto.randomUUID()

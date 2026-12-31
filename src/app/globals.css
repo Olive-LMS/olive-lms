@@ -78,7 +78,11 @@
   --shadow-fab: var(--shadow-fab);
   --shadow-strip: var(--shadow-strip);
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  /* The sets that name their letters come first: `--font-jakarta` brings a
+     stand-in for all letters with it, which would otherwise take theirs. */
+  --font-sans:
+    var(--font-jakarta-vietnamese), var(--font-jakarta-latin-ext), var(--font-jakarta),
+    ui-sans-serif, system-ui, sans-serif;
 
   --animate-accordion-down: accordion-down 200ms ease-out;
   --animate-accordion-up: accordion-up 200ms ease-out;
