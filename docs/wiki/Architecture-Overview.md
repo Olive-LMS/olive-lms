@@ -11,6 +11,9 @@ and file storage today, identity, video and search as they are built — is reac
 through an adapter interface in `src/server/adapters/`, never a vendor SDK
 imported directly into application code.
 
+For the same thing as diagrams, with every part and what it may call, see the
+[Architecture Map](Architecture-Map).
+
 Most of this page is about how a screen gets its data, because that is the
 part of the codebase a contributor has to understand before changing
 anything a screen shows. Uploaded files are the one thing that goes through a
