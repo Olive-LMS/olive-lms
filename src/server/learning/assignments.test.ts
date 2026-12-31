@@ -60,14 +60,19 @@ vi.mock('@/server/auth/current-user', () => {
 
 const kept = vi.hoisted(() => new Map<string, Uint8Array>())
 const broken = vi.hoisted(() => ({ is: false }))
+/** The part of a file each read from storage asked for. */
+const asked = vi.hoisted((): ({ start: number; end: number } | undefined)[] => [])
 vi.mock('@/server/adapters/storage', () => ({
   getStorage: () => ({
     put: async (key: string, body: ReadableStream) => {
       if (broken.is) throw new Error('disk full')
       kept.set(key, new Uint8Array(await new Response(body).arrayBuffer()))
     },
-    get: async (key: string) =>
-      kept.has(key) ? new Blob([kept.get(key)! as BlobPart]).stream() : null,
+    get: async (key: string, range?: { start: number; end: number }) => {
+      asked.push(range)
+      const bytes = range ? kept.get(key)?.slice(range.start, range.end + 1) : kept.get(key)
+      return bytes ? new Blob([bytes as BlobPart]).stream() : null
+    },
     delete: async (key: string) => void kept.delete(key),
   }),
 }))
@@ -101,10 +106,12 @@ const upload = async (
   courseId = PSY,
   name = 'essay.pdf',
   contentType = 'application/pdf',
+  text = 'hello',
 ) => {
   const [user] = await getDb().select().from(users).where(eq(users.id, as))
-  const body = new Blob(['hello']).stream()
-  return (await storeFile(user as CurrentUser, { courseId, name, contentType, size: 5, body }))!
+  const { size } = new Blob([text])
+  const body = new Blob([text]).stream()
+  return (await storeFile(user as CurrentUser, { courseId, name, contentType, size, body }))!
 }
 const fetchFile = (id: string, headers = {}) =>
   GET(new Request(`https://olive.example/api/files/${id}`, { headers }), {
@@ -122,6 +129,7 @@ beforeEach(async () => {
   who.id = 'usr_donna'
   clock.now = '2026-05-20T10:00:00.000Z'
   kept.clear()
+  asked.length = 0
   broken.is = false
   await emptyDatabase()
   await loadDemo(getDb())
@@ -422,6 +430,105 @@ describe('who can read a file', () => {
     expect((await fetchFile(file.id, fresh)).status).toBe(304)
     who.id = 'usr_carl'
     expect((await fetchFile(file.id, fresh)).status).toBe(404)
+  })
+})
+
+describe('part of a file', () => {
+  const TEXT = 'Seven newts and a toad.' // 23 bytes
+  const video = () => upload('usr_donna', PSY, 'pond.mp4', 'video/mp4', TEXT)
+
+  it.each([
+    ['bytes=0-0', 'S', 'bytes 0-0/23'],
+    ['bytes=6-10', 'newts', 'bytes 6-10/23'],
+    ['bytes=18-', 'toad.', 'bytes 18-22/23'],
+    ['bytes=-5', 'toad.', 'bytes 18-22/23'],
+    ['bytes=22-22', '.', 'bytes 22-22/23'],
+    ['bytes=18-9000', 'toad.', 'bytes 18-22/23'],
+    ['bytes=-9000', TEXT, 'bytes 0-22/23'],
+    ['Bytes=6-10', 'newts', 'bytes 6-10/23'],
+  ])('answers %s with that part alone', async (range, part, contentRange) => {
+    const { id } = await video()
+    const response = await fetchFile(id, { range })
+    expect(response.status).toBe(206)
+    expect(response.headers.get('content-range')).toBe(contentRange)
+    expect(response.headers.get('content-length')).toBe(String(part.length))
+    expect(response.headers.get('accept-ranges')).toBe('bytes')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('content-security-policy')).toContain('sandbox')
+    expect(await response.text()).toBe(part)
+    // Storage is asked for the part, not for everything to be cut down here.
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toBeDefined()
+  })
+
+  it.each(['bytes=23-', 'bytes=23-40', 'bytes=-0', `bytes=${'9'.repeat(400)}-`])(
+    'says %s is past the end',
+    async (range) => {
+      const { id } = await video()
+      const response = await fetchFile(id, { range })
+      expect(response.status).toBe(416)
+      expect(response.headers.get('content-range')).toBe('bytes */23')
+      expect(await response.text()).toBe('')
+      expect(asked).toEqual([])
+    },
+  )
+
+  it.each([
+    'bytes=0-1,6-10',
+    'bytes=10-6',
+    'bytes=-',
+    'bytes=1.5-4',
+    'bytes=a-4',
+    'items=0-4',
+    '0-4',
+  ])('sends the whole file for %s', async (range) => {
+    const { id } = await video()
+    const response = await fetchFile(id, { range })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-range')).toBeNull()
+    expect(response.headers.get('content-length')).toBe('23')
+    expect(response.headers.get('accept-ranges')).toBe('bytes')
+    expect(await response.text()).toBe(TEXT)
+  })
+
+  it('is cut only from the copy the reader says it has', async () => {
+    const { id } = await video()
+    const range = 'bytes=6-10'
+    expect((await fetchFile(id, { range, 'if-range': `"${id}"` })).status).toBe(206)
+    for (const other of ['"file_other"', `W/"${id}"`, 'Wed, 20 May 2026 10:00:00 GMT']) {
+      const response = await fetchFile(id, { range, 'if-range': other })
+      expect(response.status, other).toBe(200)
+      expect(await response.text()).toBe(TEXT)
+    }
+  })
+
+  it('applies to reading the file, and not to asking about it', async () => {
+    const { id } = await video()
+    const response = await GET(
+      new Request(`https://olive.example/api/files/${id}`, {
+        method: 'HEAD',
+        headers: { range: 'bytes=6-10' },
+      }),
+      { params: Promise.resolve({ file: id }) },
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-length')).toBe('23')
+  })
+
+  it('is refused like the whole to anyone who may not read it', async () => {
+    const { id } = await video()
+    expect((await fetchFile(id, { range: 'bytes=6-10' })).status).toBe(206)
+    asked.length = 0
+    for (const person of ['usr_carl', 'usr_anisha', null]) {
+      who.id = person
+      // A range past the end too, so a stranger does not learn how long it is.
+      for (const range of ['bytes=6-10', 'bytes=-5', 'bytes=23-']) {
+        const response = await fetchFile(id, { range })
+        expect(response.status, `${person} ${range}`).toBe(404)
+        expect(response.headers.get('content-range')).toBeNull()
+      }
+    }
+    expect(asked).toEqual([])
   })
 })
 

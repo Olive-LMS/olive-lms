@@ -34,6 +34,12 @@ export interface IdentityProvider {
   callback(params: Record<string, string>): Promise<IdentityClaims>
 }
 
+/** Part of a file, as the positions of its first and last bytes, counted from 0. */
+export interface ByteRange {
+  start: number
+  end: number
+}
+
 /**
  * Where uploaded files are kept. A file goes in and comes out through the
  * application, so storage never has to be reachable from a browser and every
@@ -49,8 +55,11 @@ export interface ObjectStorage {
     size: number,
     contentType: string,
   ): Promise<void>
-  /** The file's bytes, or null when there is nothing under `key`. */
-  get(key: string): Promise<ReadableStream<Uint8Array> | null>
+  /**
+   * The file's bytes, or only those in `range`, which has to lie inside the
+   * file. Null when there is nothing under `key`.
+   */
+  get(key: string, range?: ByteRange): Promise<ReadableStream<Uint8Array> | null>
   /** Succeeds when there was nothing to delete. */
   delete(key: string): Promise<void>
 }

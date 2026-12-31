@@ -72,7 +72,8 @@ of our own, which a page on another site cannot send without permission.
 **Public surface:** `GET /api/files/<id>` in `src/app/api/files/[file]/route.ts`;
 `readableFile` from `src/server/files/files.ts`; `IMAGE_TYPES`, `fileHref` and
 `formatBytes` from `src/lib/files.ts`; `FileLink` in
-`src/components/olive/file-link.tsx`.
+`src/components/olive/file-link.tsx`; `byteRange` from
+`src/server/files/byte-range.ts`.
 
 **What a reader must understand:** `readableFile` is the whole of the rule: the
 person who uploaded a file, whoever runs its course, and for a file in a lesson
@@ -81,6 +82,13 @@ is told there is no such file, as they are for one that never existed.
 
 Only the picture types in `IMAGE_TYPES` are shown in the page. Everything else is
 downloaded.
+
+A `Range` header that asks for one part of a file gets that part, so a video
+player can seek without fetching what comes before. `byteRange` reads the header:
+a part that starts past the end is refused with 416, and a request for several
+parts, or one it cannot read, gets the whole file. An `If-Range` that is not the
+file's `etag` gets the whole file too. Who may read the file is settled first, on
+every request, so a range tells a stranger nothing, not even the size.
 
 **Why it is this way:** Whoever uploaded a file chose what is in it. An HTML page
 or an SVG opened from Olive's own address could run script as the person reading
@@ -97,7 +105,8 @@ the browser is told not to guess, and a policy on the response forbids scripts.
 `createStorage` and `getStorage` from `src/server/adapters/storage/index.ts`;
 the `STORAGE_*`, `S3_*` and `UPLOAD_MAX_MB` variables.
 
-**What a reader must understand:** Storage holds bytes under a key and knows
+**What a reader must understand:** Storage holds bytes under a key, gives back
+all of them or one run of them, and knows
 nothing else. Names, sizes, types and who may read them are in the database.
 `index.ts` wraps every implementation with two checks they would otherwise each
 need: a key cannot lead out of its folder, and a stream has to hold as many bytes

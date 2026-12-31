@@ -32,7 +32,7 @@ function guarded(storage: ObjectStorage): ObjectStorage {
   return {
     put: async (key, body, size, contentType) =>
       storage.put(checked(key), exactly(size, body), size, contentType),
-    get: async (key) => storage.get(checked(key)),
+    get: async (key, range) => storage.get(checked(key), range),
     delete: async (key) => storage.delete(checked(key)),
   }
 }

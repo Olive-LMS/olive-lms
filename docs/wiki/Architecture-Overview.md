@@ -353,7 +353,9 @@ after a day is removed.
 
 `GET /api/files/<id>` checks who is asking every time. A file can be read by the
 person who uploaded it, by whoever runs its course, and, when it is in a lesson,
-by anyone who could open that lesson now. A handler in `src/app/api/` starts by
+by anyone who could open that lesson now. It answers a request for one byte range
+with that part of the file, read from storage on its own, so a video can be
+sought without downloading all of it. A handler in `src/app/api/` starts by
 asking who is signed in, and `src/app/access.test.ts` fails on one that does not.
 
 Only pictures are ever shown from Olive's address. Everything else is
