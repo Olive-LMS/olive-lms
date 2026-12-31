@@ -15,7 +15,8 @@ and `saved` from `src/server/form.ts`; the actions in
 no course yet. After it, every other id in the form is still something a
 stranger typed: look each one up together with `course.id`. Answer a mistake
 with `refuse(…)`, in words the person can act on, and success with `saved(…)`,
-which also refreshes the pages that show what changed.
+which also refreshes the pages that show what changed. An action that only
+connects a form to an operation is described in `docs/notes/operations.md`.
 
 **Gotchas:** An empty number box arrives as `''`, and `Number('')` is 0. Parse
 with a pattern, so a blank mark is not a zero. Dates from a date input are read

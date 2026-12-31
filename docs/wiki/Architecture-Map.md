@@ -42,13 +42,14 @@ flowchart TB
         olive_server_adapters_storage["File storage"]
         olive_server_adapters_email["Email"]
       end
+      olive_server_operations["Operations"]
       olive_server_db["Database access"]
     end
   end
   videoSites["YouTube and Vimeo"]
-  postgres[("PostgreSQL")]
   fileStore[("File contents")]
   mail["Email service"]
+  postgres[("PostgreSQL")]
   student -->|"signs in"| olive_screens_signIn
   student -->|"learns"| olive_screens_learn
   educator -->|"signs in"| olive_screens_signIn
@@ -75,10 +76,12 @@ flowchart TB
   olive_server_queries -->|"works out grades"| olive_server_grading
   olive_server_auth --> olive_server_db
   olive_server_queries -->|"reads rows"| olive_server_db
+  olive_server_operations -->|"writes"| olive_server_db
   olive_server_learning -->|"writes"| olive_server_db
   olive_server_teaching -->|"writes"| olive_server_db
   olive_server_admin -->|"writes"| olive_server_db
   olive_server_files -->|"records"| olive_server_db
+  olive_server_learning -->|"adds notes"| olive_server_operations
   olive_server_files -->|"keeps, deletes"| olive_server_adapters_storage
   olive_screens_signIn -->|"asks if setup is needed"| olive_server_auth
   classDef slate fill:#475569,stroke:#475569,color:#fff
@@ -90,7 +93,7 @@ flowchart TB
   classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
   class olive_server_queries blue
   classDef amber fill:#92400e,stroke:#92400e,color:#fff
-  class olive_server_admin,olive_server_files,olive_server_learning,olive_server_teaching amber
+  class olive_server_admin,olive_server_files,olive_server_learning,olive_server_teaching,olive_server_operations amber
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
   class olive_server_auth red
   classDef plum fill:#6b21a8,stroke:#6b21a8,color:#fff
@@ -98,7 +101,7 @@ flowchart TB
   classDef gray fill:#525252,stroke:#525252,color:#fff
   class olive_server_db gray
   classDef green fill:#166534,stroke:#166534,color:#fff
-  class postgres,fileStore green
+  class fileStore,postgres green
   classDef unused fill:transparent,stroke:#64748b,stroke-dasharray:5 4
   class olive_server_adapters_email,mail unused
   classDef group fill:transparent,stroke:#64748b
@@ -118,6 +121,7 @@ flowchart TB
       olive_server_learning["Learning actions"]
       olive_server_teaching["Teaching actions"]
       olive_server_admin["Admin actions"]
+      olive_server_operations["Operations"]
       olive_server_files["Files"]
       olive_server_auth["Identity and roles"]
       olive_server_queries["Queries"]
@@ -144,12 +148,14 @@ flowchart TB
   olive_server_queries -->|"works out progress"| olive_server_derive
   olive_server_queries -->|"works out grades"| olive_server_grading
   olive_server_queries -->|"reads rows"| olive_server_db
+  olive_server_operations -->|"is this open to them?"| olive_server_queries
   olive_server_learning -->|"is this open to them?"| olive_server_queries
-  olive_server_files -->|"enrolled?"| olive_server_queries
+  olive_server_files -->|"enrolled? lesson open?"| olive_server_queries
+  olive_server_operations -->|"writes"| olive_server_db
+  olive_server_learning -->|"adds notes"| olive_server_operations
   olive_server_learning -->|"claims uploads"| olive_server_files
   olive_server_learning -->|"is it still open?"| olive_server_derive
   olive_server_learning -->|"writes"| olive_server_db
-  olive_server_files -->|"lesson open?"| olive_server_learning
   olive_server_teaching -->|"claims uploads"| olive_server_files
   olive_server_teaching -->|"writes"| olive_server_db
   olive_server_files -->|"teaches it?"| olive_server_teaching
@@ -160,7 +166,7 @@ flowchart TB
   olive_server_adapters_storage -->|"puts, gets, deletes"| fileStore
   olive_server_adapters_email -->|"would send"| mail
   classDef amber fill:#92400e,stroke:#92400e,color:#fff
-  class olive_server_learning,olive_server_teaching,olive_server_admin,olive_server_files amber
+  class olive_server_learning,olive_server_teaching,olive_server_admin,olive_server_operations,olive_server_files amber
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
   class olive_server_auth red
   classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
@@ -203,8 +209,9 @@ flowchart LR
     end
     subgraph olive_server["Server"]
       olive_server_learning["Learning actions"]
-      olive_server_queries["Queries"]
+      olive_server_operations["Operations"]
       olive_server_auth["Identity and roles"]
+      olive_server_queries["Queries"]
     end
   end
   videoSites["YouTube and Vimeo"]
@@ -225,6 +232,8 @@ flowchart LR
   olive_parts_lesson -->|"completes, saves notes"| olive_server_learning
   olive_parts_assignment -->|"hands in"| olive_server_learning
   olive_server_learning -->|"is this open to them?"| olive_server_queries
+  olive_server_learning -->|"adds notes"| olive_server_operations
+  olive_server_operations -->|"is this open to them?"| olive_server_queries
   olive_screens_learn -->|"who is this?"| olive_server_auth
   olive_parts_shell -->|"signs out"| olive_server_auth
   olive_server_learning --> olive_server_auth
@@ -236,11 +245,11 @@ flowchart LR
   classDef sky fill:#0369a1,stroke:#0369a1,color:#fff
   class olive_parts_shell,olive_parts_dashboard,olive_parts_course,olive_parts_assignment,olive_parts_planner,olive_parts_grades,olive_parts_notifications,olive_parts_lesson,olive_parts_forms sky
   classDef amber fill:#92400e,stroke:#92400e,color:#fff
-  class olive_server_learning amber
-  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
-  class olive_server_queries blue
+  class olive_server_learning,olive_server_operations amber
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
   class olive_server_auth red
+  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
+  class olive_server_queries blue
   classDef group fill:transparent,stroke:#64748b
   class olive_screens,olive_parts,olive_server,olive group
 ```
@@ -408,13 +417,13 @@ sequenceDiagram
   participant olive_server_auth as Identity and roles
   participant olive_server_files as Files
   participant olive_server_teaching as Teaching actions
-  participant olive_server_learning as Learning actions
+  participant olive_server_queries as Queries
   participant olive_server_adapters_storage as File storage
   student->>olive_screens_filesApi: follows the link (GET)
   olive_screens_filesApi->>olive_server_auth: who is this? (getCurrentUser)
   olive_screens_filesApi->>olive_server_files: may they read it? (readableFile)
   olive_server_files->>olive_server_teaching: do they run the course? (taughtCourses)
-  olive_server_files->>olive_server_learning: or can they open its lesson now? (openLesson)
+  olive_server_files->>olive_server_queries: or can they open its lesson now? (openLesson)
   alt yes
     olive_screens_filesApi->>olive_server_adapters_storage: streams the bytes (getStorage)
     olive_screens_filesApi-->>student: a picture to see, or a file to save
@@ -473,49 +482,50 @@ flowchart TB
 
 ## Where each part lives
 
-| Part                                 | Where                                                        | What it does                                                                                                               |
-| ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Olive: Shared library                | `src/lib`                                                    | Settings, formatting, addresses, formatted text                                                                            |
-| Olive: Demo data and row types       | `src/fixtures`                                               | The demo institution, and the types the whole application shares                                                           |
-| PostgreSQL: Institution              | `src/db/schema/organizations.ts`                             | organizations                                                                                                              |
-| PostgreSQL: People and sessions      | `src/db/schema/identity.ts`                                  | users, sessions, accounts, verifications, sign_in_attempts                                                                 |
-| PostgreSQL: Catalog                  | `src/db/schema/catalog.ts`                                   | terms, courses, enrollments                                                                                                |
-| PostgreSQL: Content                  | `src/db/schema/content.ts`                                   | units, lessons, lesson_blocks, transcript_cues                                                                             |
-| PostgreSQL: Progress                 | `src/db/schema/progress.ts`                                  | lesson_progress, notes                                                                                                     |
-| PostgreSQL: Assessment               | `src/db/schema/assessment.ts`                                | grading_schemes, grade_categories, grade_items, grades, assignments, submissions, submission_files                         |
-| PostgreSQL: Files                    | `src/db/schema/files.ts`                                     | files                                                                                                                      |
-| PostgreSQL: Activity                 | `src/db/schema/activity.ts`                                  | calendar_events, activity_events, notifications                                                                            |
-| Pages and routes: Front door         | `src/app`                                                    | Sends each person to their own area, and shows errors                                                                      |
-| Pages and routes: Sign-in and setup  | `src/app/(auth)`                                             | Signing in, and the first administrator of a new installation                                                              |
-| Pages and routes: Learning           | `src/app/(learn)`                                            | Dashboard, courses, lessons, assignments, planner, grades                                                                  |
-| Pages and routes: Teaching           | `src/app/(teach)`                                            | Content, material, roster, grading                                                                                         |
-| Pages and routes: Administration     | `src/app/(admin)`                                            | Terms. People, identity and operations are still empty pages.                                                              |
-| Pages and routes: File routes        | `src/app/api/files`                                          | Takes an upload, and hands a file to someone who may read it                                                               |
-| Pages and routes: Design system      | `src/app/design-system`                                      | Every token and component on one page, for contributors                                                                    |
-| Interface components: Shell          | `src/components/olive/shell`                                 | Header, navigation, sign out                                                                                               |
-| Interface components: Sign-in forms  | `src/components/olive/auth`                                  | Signing in, and first-time setup                                                                                           |
-| Interface components: Dashboard      | `src/components/olive/dashboard`                             | Where to carry on, and cards for lessons                                                                                   |
-| Interface components: Course         | `src/components/olive/course`                                | The course journey and the course list                                                                                     |
-| Interface components: Lesson         | `src/components/olive/lesson`                                | Material, video, transcript, notes                                                                                         |
-| Interface components: Assignment     | `src/components/olive/assignment`                            | The hand-in form and past attempts                                                                                         |
-| Interface components: Planner        | `src/components/olive/planner`                               | Day and week calendars, and their filters                                                                                  |
-| Interface components: Gradebook      | `src/components/olive/grades`                                | Grades week by week, and the score ring                                                                                    |
-| Interface components: Notifications  | `src/components/olive/notifications`                         | One notification, and what shows when there are none                                                                       |
-| Interface components: Teaching tools | `src/components/olive/teaching`                              | Outline, material editor, mark sheet, assignment settings                                                                  |
-| Interface components: Forms          | `src/components/olive/form`                                  | Fields, the text editor, uploads, and saving with an answer                                                                |
-| Interface components: Common pieces  | `src/components/olive`, `src/components/olive/illustrations` | Icons, breadcrumbs, illustrations                                                                                          |
-| Interface components: shadcn/ui      | `src/components/ui`                                          | Buttons, cards, tables, unmodified apart from tokens                                                                       |
-| Server: Identity and roles           | `src/server/auth`                                            | Sessions, roles, the sign-in throttle, first-time setup                                                                    |
-| Server: Queries                      | `src/server/queries`                                         | One view model for each screen, already limited to what this person may see                                                |
-| Server: Learning actions             | `src/server/learning`                                        | Completion, notes, place in a video, handing in. Opens with a check that the lesson or assignment is open to this student. |
-| Server: Teaching actions             | `src/server/teaching`                                        | Everything that changes a course. Opens with a check that this person teaches it.                                          |
-| Server: Admin actions                | `src/server/admin`                                           | Terms                                                                                                                      |
-| Server: Files                        | `src/server/files`                                           | Keeps an upload, decides who may read it, clears up what nothing uses                                                      |
-| Server: Progress and deadlines       | `src/server/derive`                                          | Percentages, locked units, late and missing. Worked out each time, never stored.                                           |
-| Server: Grading                      | `src/server/grading`                                         | Weighted course grades and letters                                                                                         |
-| Server: Request helpers              | `src/server/clock.ts`, `src/server/form.ts`                  | The time a request is answered at, and reading a form                                                                      |
-| Server: Request log                  | `src/instrumentation.ts`, `src/server/request-log.ts`        | One line of JSON for each request, saying who asked for what and how it went                                               |
-| Server: Database access              | `src/db`                                                     | The schema, its migrations, and the one connection                                                                         |
-| Server: Adapters                     | `src/server/adapters`                                        | The only code that may know which vendor is behind a service                                                               |
-| Adapters: File storage               | `src/server/adapters/storage`                                | A folder or an S3 bucket                                                                                                   |
-| Adapters: Email                      | `src/server/adapters/email`                                  | SMTP, Resend or SendGrid. Built and tested; nothing sends mail yet.                                                        |
+| Part                                 | Where                                                        | What it does                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Olive: Shared library                | `src/lib`                                                    | Settings, formatting, addresses, formatted text                                                                   |
+| Olive: Demo data and row types       | `src/fixtures`                                               | The demo institution, and the types the whole application shares                                                  |
+| PostgreSQL: Institution              | `src/db/schema/organizations.ts`                             | organizations                                                                                                     |
+| PostgreSQL: People and sessions      | `src/db/schema/identity.ts`                                  | users, sessions, accounts, verifications, sign_in_attempts                                                        |
+| PostgreSQL: Catalog                  | `src/db/schema/catalog.ts`                                   | terms, courses, enrollments                                                                                       |
+| PostgreSQL: Content                  | `src/db/schema/content.ts`                                   | units, lessons, lesson_blocks, transcript_cues                                                                    |
+| PostgreSQL: Progress                 | `src/db/schema/progress.ts`                                  | lesson_progress, notes                                                                                            |
+| PostgreSQL: Assessment               | `src/db/schema/assessment.ts`                                | grading_schemes, grade_categories, grade_items, grades, assignments, submissions, submission_files                |
+| PostgreSQL: Files                    | `src/db/schema/files.ts`                                     | files                                                                                                             |
+| PostgreSQL: Activity                 | `src/db/schema/activity.ts`                                  | calendar_events, activity_events, notifications                                                                   |
+| Pages and routes: Front door         | `src/app`                                                    | Sends each person to their own area, and shows errors                                                             |
+| Pages and routes: Sign-in and setup  | `src/app/(auth)`                                             | Signing in, and the first administrator of a new installation                                                     |
+| Pages and routes: Learning           | `src/app/(learn)`                                            | Dashboard, courses, lessons, assignments, planner, grades                                                         |
+| Pages and routes: Teaching           | `src/app/(teach)`                                            | Content, material, roster, grading                                                                                |
+| Pages and routes: Administration     | `src/app/(admin)`                                            | Terms. People, identity and operations are still empty pages.                                                     |
+| Pages and routes: File routes        | `src/app/api/files`                                          | Takes an upload, and hands a file to someone who may read it                                                      |
+| Pages and routes: Design system      | `src/app/design-system`                                      | Every token and component on one page, for contributors                                                           |
+| Interface components: Shell          | `src/components/olive/shell`                                 | Header, navigation, sign out                                                                                      |
+| Interface components: Sign-in forms  | `src/components/olive/auth`                                  | Signing in, and first-time setup                                                                                  |
+| Interface components: Dashboard      | `src/components/olive/dashboard`                             | Where to carry on, and cards for lessons                                                                          |
+| Interface components: Course         | `src/components/olive/course`                                | The course journey and the course list                                                                            |
+| Interface components: Lesson         | `src/components/olive/lesson`                                | Material, video, transcript, notes                                                                                |
+| Interface components: Assignment     | `src/components/olive/assignment`                            | The hand-in form and past attempts                                                                                |
+| Interface components: Planner        | `src/components/olive/planner`                               | Day and week calendars, and their filters                                                                         |
+| Interface components: Gradebook      | `src/components/olive/grades`                                | Grades week by week, and the score ring                                                                           |
+| Interface components: Notifications  | `src/components/olive/notifications`                         | One notification, and what shows when there are none                                                              |
+| Interface components: Teaching tools | `src/components/olive/teaching`                              | Outline, material editor, mark sheet, assignment settings                                                         |
+| Interface components: Forms          | `src/components/olive/form`                                  | Fields, the text editor, uploads, and saving with an answer                                                       |
+| Interface components: Common pieces  | `src/components/olive`, `src/components/olive/illustrations` | Icons, breadcrumbs, illustrations                                                                                 |
+| Interface components: shadcn/ui      | `src/components/ui`                                          | Buttons, cards, tables, unmodified apart from tokens                                                              |
+| Server: Identity and roles           | `src/server/auth`                                            | Sessions, roles, the sign-in throttle, first-time setup                                                           |
+| Server: Queries                      | `src/server/queries`                                         | One view model for each screen, already limited to what this person may see                                       |
+| Server: Operations                   | `src/server/operations`                                      | Changes that need no form or request. Each checks first, and answers with what it wrote or why not.               |
+| Server: Learning actions             | `src/server/learning`                                        | Completion, notes, place in a video, handing in. Refuses a lesson or assignment that is not open to this student. |
+| Server: Teaching actions             | `src/server/teaching`                                        | Everything that changes a course. Opens with a check that this person teaches it.                                 |
+| Server: Admin actions                | `src/server/admin`                                           | Terms                                                                                                             |
+| Server: Files                        | `src/server/files`                                           | Keeps an upload, decides who may read it, clears up what nothing uses                                             |
+| Server: Progress and deadlines       | `src/server/derive`                                          | Percentages, locked units, late and missing. Worked out each time, never stored.                                  |
+| Server: Grading                      | `src/server/grading`                                         | Weighted course grades and letters                                                                                |
+| Server: Request helpers              | `src/server/clock.ts`, `src/server/form.ts`                  | The time a request is answered at, and reading a form                                                             |
+| Server: Request log                  | `src/instrumentation.ts`, `src/server/request-log.ts`        | One line of JSON for each request, saying who asked for what and how it went                                      |
+| Server: Database access              | `src/db`                                                     | The schema, its migrations, and the one connection                                                                |
+| Server: Adapters                     | `src/server/adapters`                                        | The only code that may know which vendor is behind a service                                                      |
+| Adapters: File storage               | `src/server/adapters/storage`                                | A folder or an S3 bucket                                                                                          |
+| Adapters: Email                      | `src/server/adapters/email`                                  | SMTP, Resend or SendGrid. Built and tested; nothing sends mail yet.                                               |

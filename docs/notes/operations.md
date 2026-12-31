@@ -1,0 +1,39 @@
+# Operations — engineering notes
+
+## Writing an operation
+
+**Audience:** Contributors adding a change, or calling one from something other
+than a form.
+
+**Public surface:** `Actor`, `Result`, `Refusal`, `ok`, `refused` and `invalid`
+from `src/server/operations/operation.ts`; `answer` from `src/server/form.ts`;
+`addNote` from `src/server/operations/notes.ts`, which is the one to copy.
+
+**What a reader must understand:** An operation takes `(actor, input, now)` and
+returns a `Result`. Its first statement looks up what the input names as the
+actor and refuses with `not_found` when there is nothing, before the rest of the
+input is looked at. Then it parses the input with its own schema, refuses what
+the stored rows do not allow, and writes.
+
+The action in front of it starts with `requireUser()`, reads the fields, and
+returns `answer(result, (value) => '…')`. Reading a field means giving it its
+type, such as an empty box becoming `null`; whether the value is acceptable is
+the operation's question. The words for a success belong to the action, and the
+words for a refusal to the operation.
+
+**How to use it:** Test an operation with plain values, against the in-process
+database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing
+else.
+
+**Gotchas:** Returning a refusal from inside a transaction commits what was
+already written, so refuse first. `not_found` without a message becomes the page
+an unknown address gets; with one, the message is shown beside the button. Give
+it a message only when the actor could open what the missing thing was in.
+
+**Why it is this way:** `docs/adr/0009-operations-behind-server-actions.md`. The
+check is in the operation rather than its caller so that a new caller cannot
+leave it out, which is also how the read side works: a page asks who is signed
+in, and its query decides what they may see. `operations.test.ts` beside the
+operations checks the parameters, the first statement and the imports of each.
+
+**Wiki page this feeds:** Architecture-Overview.md
