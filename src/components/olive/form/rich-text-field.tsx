@@ -130,6 +130,8 @@ export function RichTextField({
               title={name}
               aria-pressed={active?.[i]}
               disabled={!editor}
+              // Leaves the cursor in the text, so what is typed next is not lost.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => editor && run(editor)}
               className={cn(
                 'grid size-8 place-items-center rounded-sm text-foreground hover:bg-muted',

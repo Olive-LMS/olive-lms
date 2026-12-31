@@ -29,6 +29,13 @@
       "when": 1798651482711,
       "tag": "0003_lesson_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798706881251,
+      "tag": "0004_assignments_and_files",
+      "breakpoints": true
     }
   ]
 }

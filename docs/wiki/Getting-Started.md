@@ -57,8 +57,10 @@ then closes for good.
 As that administrator, add a term under **Catalog**, then create a course under
 **Teaching**. A course starts as a draft: add its units and lessons under
 **Content**, enroll people under **Roster**, and publish it when it is ready.
-**Material** beside a lesson is where its text, video and embedded pages go. A
-video is a link for now, to YouTube, Vimeo or a file on the web.
+**Material** beside a lesson is where its text, video, pictures, files and
+embedded pages go. A video is a link for now, to YouTube, Vimeo or a file on the
+web. To have students hand work in, add an item under **Grading** and open its
+assignment settings.
 Only people who already have an account can be enrolled, and there is no screen
 for creating accounts yet.
 
@@ -66,15 +68,18 @@ for creating accounts yet.
 
 Everything is read from the environment, or from `.env`.
 
-| Variable         | Needed        | Purpose                                                                   |
-| ---------------- | ------------- | ------------------------------------------------------------------------- |
-| `APP_URL`        | Always        | The address people open. Cookies are HTTPS-only when it starts `https://` |
-| `AUTH_SECRET`    | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`  |
-| `DATABASE_URL`   | Always        | Postgres                                                                  |
-| `EMAIL_PROVIDER` | Always        | `smtp`, `resend` or `sendgrid`, plus that provider's key                  |
-| `EMAIL_FROM`     | Always        | The address mail comes from                                               |
-| `SETUP_TOKEN`    | In production | Asked for at `/setup`, so only whoever runs the server can claim it       |
-| `OLIVE_NOW`      | Never         | Holds the date still, for tests                                           |
+| Variable           | Needed        | Purpose                                                                            |
+| ------------------ | ------------- | ---------------------------------------------------------------------------------- |
+| `APP_URL`          | Always        | The address people open. Cookies are HTTPS-only when it starts `https://`          |
+| `AUTH_SECRET`      | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`           |
+| `DATABASE_URL`     | Always        | Postgres                                                                           |
+| `EMAIL_PROVIDER`   | Always        | `smtp`, `resend` or `sendgrid`, plus that provider's key                           |
+| `EMAIL_FROM`       | Always        | The address mail comes from                                                        |
+| `SETUP_TOKEN`      | In production | Asked for at `/setup`, so only whoever runs the server can claim it                |
+| `STORAGE_PROVIDER` | No            | `disk` (the default) or `s3`: where uploaded files go. See [Adapters](Adapters)    |
+| `STORAGE_DIR`      | No            | The folder for `disk`, `./storage` unless you set it. Back it up with the database |
+| `UPLOAD_MAX_MB`    | No            | The largest file anyone can upload, 100 unless you set it                          |
+| `OLIVE_NOW`        | Never         | Holds the date still, for tests                                                    |
 
 The `AUTH_SECRET` in `.env.example` is public, and anyone who knows the secret
 can sign in as anybody. A production process refuses to start a session with
@@ -89,11 +94,11 @@ until every service's own healthcheck reports healthy.
 
 ## What Docker gives you
 
-| Service  | Port        | Purpose                                       |
-| -------- | ----------- | --------------------------------------------- |
-| postgres | 5433        | Application database                          |
-| minio    | 9000 / 9001 | S3-compatible object storage; console on 9001 |
-| mailpit  | 1025 / 8025 | Catches outgoing mail; inbox on 8025          |
+| Service  | Port        | Purpose                              |
+| -------- | ----------- | ------------------------------------ |
+| postgres | 5433        | Application database                 |
+| s3       | 9000        | S3-compatible object storage         |
+| mailpit  | 1025 / 8025 | Catches outgoing mail; inbox on 8025 |
 
 Local development defaults to `EMAIL_PROVIDER=smtp` pointed at mailpit
 (already set in `.env.example`), so nothing sent through the email adapter

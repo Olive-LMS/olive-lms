@@ -35,6 +35,17 @@ const schema = z
     EMAIL_FROM: z.string().min(1),
     EMAIL_PROVIDER: z.enum(EMAIL_PROVIDERS),
     ...providerKeyFields,
+    /** Where uploaded files are kept: a folder on this server, or an S3-compatible service. */
+    STORAGE_PROVIDER: z.enum(['disk', 's3']).default('disk'),
+    STORAGE_DIR: z.string().min(1).default('./storage'),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default('us-east-1'),
+    /** Left out for Amazon S3 itself. */
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    /** The largest file anyone can upload, in megabytes. */
+    UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(2000).default(100),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.AUTH_SECRET === EXAMPLE_AUTH_SECRET) {
@@ -51,6 +62,16 @@ const schema = z
         path: [key],
         message: `${key} is required when EMAIL_PROVIDER is "${env.EMAIL_PROVIDER}"`,
       })
+    }
+    if (env.STORAGE_PROVIDER === 's3') {
+      for (const name of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+        if (env[name]) continue
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [name],
+          message: `${name} is required when STORAGE_PROVIDER is "s3"`,
+        })
+      }
     }
   })
 

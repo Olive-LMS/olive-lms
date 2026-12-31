@@ -40,6 +40,8 @@ export default defineConfig({
       PORT: String(PORT),
       APP_URL,
       DATABASE_URL: database.href,
+      STORAGE_PROVIDER: 'disk',
+      STORAGE_DIR: './storage/e2e',
       AUTH_SECRET: 'browser-tests-only-secret-never-deployed',
       // The demo's own Wednesday, so the screens show the dates the tests name.
       OLIVE_NOW: '2026-05-20T10:00:00.000Z',

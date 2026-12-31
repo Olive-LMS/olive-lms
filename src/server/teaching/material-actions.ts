@@ -7,17 +7,19 @@ import type { FormState } from '@/lib/form-state'
 import { parseTranscript } from '@/lib/transcript'
 import { field, refuse, saved } from '../form'
 import { requireTaughtCourse } from './access'
-import { blocksOf, readBlock } from './material'
+import { blocksOf, fileProblem, readBlock } from './material'
 import { editOutline, GONE, lessonIn, moved, number } from './outline'
 
 export async function addBlock(_previous: FormState, form: FormData): Promise<FormState> {
-  const { course } = await requireTaughtCourse(form.get('courseId'))
+  const { user, course } = await requireTaughtCourse(form.get('courseId'))
   const content = readBlock(form)
   if (typeof content === 'string') return refuse(content)
   try {
     return await editOutline(course.id, async (tx) => {
       const lesson = await lessonIn(tx, course.id, field(form, 'lessonId'))
       if (!lesson) return refuse(GONE)
+      const problem = await fileProblem(tx, user, course.id, content)
+      if (problem) return refuse(problem)
       const siblings = await blocksOf(tx, lesson.id)
       await tx.insert(lessonBlocks).values({
         orgId: course.orgId,
@@ -36,7 +38,7 @@ export async function addBlock(_previous: FormState, form: FormData): Promise<Fo
 
 /** Refuses when somebody else has saved the block since this form was opened. */
 export async function updateBlock(_previous: FormState, form: FormData): Promise<FormState> {
-  const { course } = await requireTaughtCourse(form.get('courseId'))
+  const { user, course } = await requireTaughtCourse(form.get('courseId'))
   const content = readBlock(form)
   if (typeof content === 'string') return refuse(content)
   return editOutline(course.id, async (tx) => {
@@ -49,9 +51,12 @@ export async function updateBlock(_previous: FormState, form: FormData): Promise
         'Someone else has changed this since you opened it. Copy your text, then reload.',
       )
     }
+    const problem = await fileProblem(tx, user, course.id, content, block.fileId)
+    if (problem) return refuse(problem)
+    const { kind: _same, ...changes } = content
     await tx
       .update(lessonBlocks)
-      .set({ data: content.data, version: block.version + 1 })
+      .set({ ...changes, version: block.version + 1 })
       .where(eq(lessonBlocks.id, block.id))
     return saved('Saved.')
   })

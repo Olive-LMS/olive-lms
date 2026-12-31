@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { gradeItems, grades, terms, users } from '@/db/schema'
+import { assignments, gradeItems, grades, terms, users } from '@/db/schema'
 import { deriveCourseProgress } from '@/server/derive/course-progress'
 import { groupItemsIntoWeeks, type GradeWeekView } from '@/server/derive/grade-weeks'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
-import { gradesHref } from '@/lib/routes'
+import { assignmentHref, gradesHref } from '@/lib/routes'
 import { assessmentFor } from './assessment'
 import { courseStanding, enrolledCourses } from './enrollment'
 
@@ -23,6 +23,8 @@ export type GradebookView = {
   /** The letter, or an em-dash when nothing in the course is graded. */
   gradeLabel: string
   weeks: GradeWeekView[]
+  /** By item id, for the items work is handed in for. */
+  handInHrefs: Record<string, string>
 }
 
 /**
@@ -68,11 +70,17 @@ export async function getGradebook(
     [term],
     { units: courseUnits, states, lessons: courseLessons, progress: myProgress },
     { categories, items, grades: myGrades, scheme },
+    collected,
   ] = await Promise.all([
     db.select().from(users).where(eq(users.id, userId)),
     db.select().from(terms).where(eq(terms.id, course.termId)),
     courseStanding(courseId, userId, now),
     assessmentFor(course, userId),
+    db
+      .select({ gradeItemId: assignments.gradeItemId })
+      .from(assignments)
+      .innerJoin(gradeItems, eq(gradeItems.id, assignments.gradeItemId))
+      .where(eq(gradeItems.courseId, courseId)),
   ])
   if (!learner || !term) return null
 
@@ -116,5 +124,8 @@ export async function getGradebook(
     statusLabel: isComplete ? 'Complete' : 'In-progress',
     gradeLabel: courseGrade ? courseGrade.letter : '—',
     weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn),
+    handInHrefs: Object.fromEntries(
+      collected.map((a) => [a.gradeItemId, assignmentHref(courseId, a.gradeItemId)]),
+    ),
   }
 }

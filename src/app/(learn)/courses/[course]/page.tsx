@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { StatusBadge } from '@/components/olive/assignment/status-badge'
 import { Breadcrumbs } from '@/components/olive/breadcrumbs'
 import { ActivityFeed } from '@/components/olive/activity-feed'
 import { CourseJourney } from '@/components/olive/course/course-journey'
@@ -55,7 +56,7 @@ export default async function CourseDetailPage({
 
       <nav
         aria-label="Course sections"
-        className="mb-5 inline-flex w-max items-center gap-1 rounded-full bg-muted p-1"
+        className="mb-5 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
       >
         {COURSE_TABS.map((tab) =>
           tab.href ? (
@@ -105,6 +106,27 @@ export default async function CourseDetailPage({
         </div>
 
         <div>
+          {view.assignments.length > 0 && (
+            <RightRailCard title="Assignments">
+              <ul role="list" className="flex flex-col gap-1.5">
+                {view.assignments.map((assignment) => (
+                  <li key={assignment.itemId}>
+                    <Link
+                      href={assignment.href}
+                      className="flex items-center justify-between gap-2.5 rounded-sm bg-muted px-3 py-2.5 hover:bg-border"
+                    >
+                      <span className="min-w-0 text-foreground">
+                        <span className="block text-xs font-semibold">{assignment.name}</span>
+                        <span className="block text-[10px]">Due {assignment.dueLabel}</span>
+                      </span>
+                      <StatusBadge status={assignment.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </RightRailCard>
+          )}
+
           <RightRailCard title="Teamwork">
             <ul role="list" className="flex flex-col gap-1.5">
               {view.teamwork.map((item) => (
