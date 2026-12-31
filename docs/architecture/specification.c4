@@ -1,0 +1,82 @@
+specification {
+  color plum #7a4fa3
+
+  element person {
+    notation 'Person'
+    style { shape person; color slate }
+  }
+  element system {
+    notation 'System'
+    style { color slate }
+  }
+  element layer {
+    notation 'Layer'
+    style { color muted }
+  }
+  element screens {
+    notation 'Pages and routes'
+    style { shape browser; color indigo }
+  }
+  element parts {
+    notation 'Interface components'
+    style { color sky }
+  }
+  element gate {
+    notation 'Decides who may'
+    style { color red }
+  }
+  element reads {
+    notation 'Reads'
+    style { color blue }
+  }
+  element writes {
+    notation 'Changes'
+    style { color amber }
+  }
+  element rules {
+    notation 'Calculation, with no database'
+    style { color plum }
+  }
+  element adapter {
+    notation 'Adapter to a service outside'
+    style { color slate }
+  }
+  element code {
+    notation 'Code'
+    style { color gray }
+  }
+  element store {
+    notation 'Where data is kept'
+    style { shape cylinder; color green }
+  }
+  element tables {
+    notation 'Tables'
+    style { shape storage; color green }
+  }
+
+  // An arrow with no kind is something a person or a network does. These two
+  // are read out of the code by architecture.test.ts.
+  relationship uses {
+    notation 'Imports'
+  }
+  relationship references {
+    notation 'Foreign key'
+    line dotted
+  }
+
+  // Used almost everywhere, so nothing draws an arrow to it.
+  tag shared
+  // The interface exists and nothing implements it.
+  tag declared
+  // Works and is tested, and nothing calls it.
+  tag unused
+
+  deploymentNode machine {
+    notation 'Machine'
+    style { color muted }
+  }
+  deploymentNode process {
+    notation 'Process'
+    style { color slate }
+  }
+}
