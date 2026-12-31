@@ -6,8 +6,8 @@ import { Icon } from '@/components/olive/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { getDashboard } from '@/server/queries/dashboard'
 
 /**
@@ -22,7 +22,8 @@ import { getDashboard } from '@/server/queries/dashboard'
  * it lives here rather than inside `LessonCard` itself.
  */
 export default async function DashboardPage() {
-  const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
+  const user = await requireUser()
+  const view = await getDashboard(user.id, requestNow())
 
   return (
     <>
@@ -36,8 +37,7 @@ export default async function DashboardPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          {/* Filtering isn't built yet — same placeholder pattern as
-              app-header.tsx's "Sign out": present in the layout, wired to
+          {/* Filtering isn't built yet: present in the layout, wired to
               nothing, rather than left out of the header entirely. */}
           <Button variant="default" size="sm">
             <Icon name="filters" size={14} aria-hidden />
@@ -53,6 +53,16 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[1.05fr_1.05fr_1fr]">
+        {view.columns.length === 0 && (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle level={2}>Nothing scheduled this week</CardTitle>
+            </CardHeader>
+            <p className="text-sm text-muted-foreground">
+              Lessons from your courses show up here in the week they’re scheduled.
+            </p>
+          </Card>
+        )}
         {view.columns.map((column) => (
           <Card key={column.unitId}>
             <CardHeader>

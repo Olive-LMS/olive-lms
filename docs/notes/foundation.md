@@ -91,8 +91,9 @@ than restating; there is no wiki page for it.
 **Public surface:** `parseEnv()` and `getEnv()` from `src/lib/env.ts`; the
 exported `Env` type; `.env.example`
 **What a reader must understand:** All runtime configuration is read
-through one zod schema in `src/lib/env.ts`. `DATABASE_URL`, `APP_URL`, and
-`EMAIL_FROM` are always required. `EMAIL_PROVIDER` selects one of
+through one zod schema in `src/lib/env.ts`. `DATABASE_URL`, `APP_URL`,
+`AUTH_SECRET` and `EMAIL_FROM` are always required, and a production process
+refuses the `AUTH_SECRET` printed in `.env.example`. `EMAIL_PROVIDER` selects one of
 `resend`, `sendgrid`, or `smtp`, and the schema then requires the one API
 key or connection string that matches that choice —
 `RESEND_API_KEY` for `resend`, `SENDGRID_API_KEY` for `sendgrid`,
@@ -576,7 +577,7 @@ quietly assert something weaker.
 ## Database and local stack
 
 **Audience:** self-hoster, contributor
-**Public surface:** `docker-compose.yml`; `drizzle.config.ts`; `db` and the
+**Public surface:** `docker-compose.yml`; `drizzle.config.ts`; `getDb()` and the
 `Database` type from `src/db/client.ts`; `organizations`, `Organization`,
 and `NewOrganization` from `src/db/schema/organizations.ts` (re-exported
 from `src/db/schema/index.ts`); the migration SQL under
@@ -587,12 +588,12 @@ services a local deployment runs alongside the application: `postgres`
 (the database), `minio` (S3-compatible object storage), and `mailpit` (an
 SMTP server that catches outbound mail locally instead of sending it,
 with a web UI to inspect it). Drizzle ORM is the only path to the
-database — `src/db/client.ts` exports `db`, built from `getEnv().
-DATABASE_URL`, and every table lives under `src/db/schema/` re-exported
+database — `src/db/client.ts` exports `getDb()`, which connects to
+`getEnv().DATABASE_URL` on first call, and every table lives under `src/db/schema/` re-exported
 through `src/db/schema/index.ts`, which is also what `drizzle.config.ts`
-points at to generate migrations. The one table that exists right now is
+points at to generate migrations. The root of it is
 `organizations`: `id` (uuid, primary key), `name`, `slug` (unique), and
-`created_at`. It is the tenant root every other table will reference.
+`created_at`. It is the tenant root every institution-owned table references.
 **How to use it:** From nothing — no containers, no database, no
 `.env` — the full sequence is:
 
@@ -634,8 +635,8 @@ the rest that the application's environment validation requires. It picks
 `cp .env.example .env` before running any `db:*` script is what makes that
 work; there is nothing to export by hand. `src/db/client.ts` reads
 configuration through `getEnv()`, not a bare import of a parsed value —
-resolving and validating the environment happens the first time `db` is
-actually touched, not merely imported, so nothing that imports this module
+resolving and validating the environment happens the first time `getDb()` is
+called, not merely imported, so nothing that imports this module
 transitively (a test, a build step, a tool that never queries the
 database) is forced to have a full, valid environment just to load. The
 Postgres, MinIO, and Mailpit credentials in `docker-compose.yml`
@@ -657,8 +658,8 @@ environment, not a way to lose anything that matters.
 ordinary deployment — Olive runs one institution per installation, not
 many tenants sharing a database — which makes an `org_id` column on this
 table, and on every table that follows it, look like unused weight the
-first time someone reads the schema. It stays because every table added
-from here on is tenant-scoped and will carry an `org_id` foreign key
+first time someone reads the schema. It stays because every table an
+institution owns carries an `org_id` foreign key
 pointing back at this table's `id`, and adding that column after other
 tables, indexes, and query and policy logic already exist would mean
 rewriting all of it rather than including one column now. A single-row
@@ -758,8 +759,9 @@ by a wide margin. `webServer.reuseExistingServer`
 is `!process.env.CI`, so a server left running from a previous local test
 run is reused locally (faster iteration) but CI always builds and boots a
 fresh one, since GitHub Actions sets `CI=true` for every job automatically.
-The workflow's `env` block supplies every variable `src/lib/env.ts`
-requires — `DATABASE_URL`, `APP_URL`, `EMAIL_FROM`, and, because
+The workflow's `env` block supplies the variables `src/lib/env.ts`
+requires, apart from the `AUTH_SECRET` that `playwright.config.ts` sets for
+the server it starts — `DATABASE_URL`, `APP_URL`, `EMAIL_FROM`, and, because
 `EMAIL_PROVIDER` is set to `smtp`, `SMTP_URL` — because a missing one
 fails the production build at startup with a validation error naming it,
 not a generic crash.

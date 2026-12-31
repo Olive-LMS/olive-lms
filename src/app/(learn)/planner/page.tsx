@@ -3,8 +3,8 @@ import { PlannerDayGrid } from '@/components/olive/planner/day-grid'
 import { MiniCalendar } from '@/components/olive/planner/mini-calendar'
 import { PlannerFilters } from '@/components/olive/planner/planner-filters'
 import { PlannerWeekGrid } from '@/components/olive/planner/week-grid'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { plannerHref } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { getPlanner, normalizePlannerKind } from '@/server/queries/planner'
@@ -44,8 +44,9 @@ export default async function PlannerPage({
 }: {
   searchParams: Promise<{ view?: string; date?: string; kind?: string }>
 }) {
+  const user = await requireUser()
   const params = await searchParams
-  const view = await getPlanner(CURRENT_USER_ID, REFERENCE_NOW, params)
+  const view = await getPlanner(user.id, requestNow(), params)
   const activeKind = normalizePlannerKind(params.kind)
 
   return (

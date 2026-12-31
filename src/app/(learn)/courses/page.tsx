@@ -1,7 +1,8 @@
 import { CourseListRow } from '@/components/olive/course/course-list-row'
+import { NoCourses } from '@/components/olive/no-courses'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { REFERENCE_NOW } from '@/fixtures/now'
-import { CURRENT_USER_ID } from '@/fixtures/users'
+import { requireUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { getCourseList } from '@/server/queries/course-list'
 
 /**
@@ -31,7 +32,8 @@ import { getCourseList } from '@/server/queries/course-list'
  * "My course list" and the filter row right above the same rows.
  */
 export default async function CoursesPage() {
-  const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+  const user = await requireUser()
+  const view = await getCourseList(user.id, requestNow())
   const courseCount = view.courses.length
 
   return (
@@ -39,33 +41,37 @@ export default async function CoursesPage() {
       <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground">My course list</h1>
         <span className="text-xs font-semibold text-muted-foreground-subtle">
-          {courseCount} course{courseCount === 1 ? '' : 's'} · {view.termName}
+          {courseCount} course{courseCount === 1 ? '' : 's'}
+          {view.termName && ` · ${view.termName}`}
         </span>
       </div>
+      {courseCount === 0 ? (
+        <NoCourses>Courses will show up here once you’re enrolled.</NoCourses>
+      ) : (
+        <Tabs defaultValue="all">
+          <TabsList aria-label="Filter by course code" className="mb-5 flex-wrap">
+            <TabsTrigger value="all">All courses</TabsTrigger>
+            {view.courses.map((course) => (
+              <TabsTrigger key={course.id} value={course.id}>
+                {course.code}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-      <Tabs defaultValue="all">
-        <TabsList aria-label="Filter by course code" className="mb-5 flex-wrap">
-          <TabsTrigger value="all">All courses</TabsTrigger>
-          {view.courses.map((course) => (
-            <TabsTrigger key={course.id} value={course.id}>
-              {course.code}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+          <h2 className="sr-only">Enrolled courses</h2>
 
-        <h2 className="sr-only">Enrolled courses</h2>
-
-        <TabsContent value="all" className="mt-0 flex flex-col gap-2">
-          {view.courses.map((course) => (
-            <CourseListRow key={course.id} course={course} />
-          ))}
-        </TabsContent>
-        {view.courses.map((course) => (
-          <TabsContent key={course.id} value={course.id} className="mt-0 flex flex-col gap-2">
-            <CourseListRow course={course} />
+          <TabsContent value="all" className="mt-0 flex flex-col gap-2">
+            {view.courses.map((course) => (
+              <CourseListRow key={course.id} course={course} />
+            ))}
           </TabsContent>
-        ))}
-      </Tabs>
+          {view.courses.map((course) => (
+            <TabsContent key={course.id} value={course.id} className="mt-0 flex flex-col gap-2">
+              <CourseListRow course={course} />
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}{' '}
     </>
   )
 }

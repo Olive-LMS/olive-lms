@@ -334,10 +334,12 @@ other separates decorative surfaces, and a row is the latter.
 surface that needs to raise an unread count.
 
 **Public surface:** `AppHeader` from
-`src/components/olive/shell/app-header`, a client component taking no props.
+`src/components/olive/shell/app-header`, a client component taking the
+person's `initials`, the `workspaces` they can open, and their `unread` count.
 It renders the 64px banner (`h-[var(--header-h)]`) that sits beside the
-navigation rail: a centred search field, three notification-style icon
-buttons (Messages, Notifications, Chat), and an account `DropdownMenu`.
+navigation rail: a centred search field, links to Messages and Notifications,
+a Chat button, and an account `DropdownMenu` holding the workspaces (when
+there is more than one), Profile, Settings and Sign out.
 
 **What a reader must understand:** The search field is two nested landmarks,
 not one: a `<form role="search">` wrapping an `<input type="search"
@@ -345,16 +347,12 @@ aria-label="Search Olive">`. The `type="search"` is load-bearing, not
 cosmetic — it is what gives the input its accessible `searchbox` role in the
 first place; an `<input type="text">` with the same `aria-label` has no
 `searchbox` role for `getByRole('searchbox', …)` to find, `role="search"` on
-the form describes a different, containing landmark. The Messages and
-Notifications buttons carry their unread counts in their own accessible
-names — `aria-label="Messages, 25 unread"` and `aria-label="Notifications,
-unread items"` — rather than in the visible badge and dot, which are both
-`aria-hidden`. A screen reader has no noun to attach to a bare "25", and a
-red dot carries no information at all once it can't be seen; putting the
-count in the button's name says once, correctly, what the badge only
-gestures at, and `aria-hidden` on the badge stops it being announced a
-second time redundantly from the button's content. The badge and dot both
-read `bg-destructive` (`text-destructive-foreground` on the badge's "25")
+the form describes a different, containing landmark. The
+Notifications link carries its unread count in its own accessible name —
+`aria-label="Notifications, 3 unread"` — rather than in the visible dot, which
+is `aria-hidden`: a red dot carries no information at all once it can't be
+seen. With nothing unread there is no dot and the name is plain
+"Notifications". The dot reads `bg-destructive`
 rather than the raw `--accent-red` theme.css reserves for exactly this kind
 of textless dot — `--accent-red` has no Tailwind class, since it was never
 added to `globals.css`'s `@theme inline` block, and adding one there to
@@ -470,17 +468,16 @@ visual regression into a build failure.
 the rail, header and canvas fit together.
 
 **Public surface:** `AppShell` from `src/components/olive/shell/app-shell`, a
-**server** component taking `nav: readonly NavItem[]` and `children:
-React.ReactNode`. `Fab` from `src/components/olive/shell/fab`, a client
+**server** component taking `nav: readonly NavItem[]`, `user` (initials and
+role), `unread` and `children: React.ReactNode`. `Fab` from `src/components/olive/shell/fab`, a client
 component taking no props. Three route groups — `(learn)`, `(teach)`,
-`(admin)` — each with a three-line `layout.tsx` that renders `<AppShell
-nav={NAV_BY_PERSONA.<persona>}>{children}</AppShell>`, plus one placeholder
+`(admin)` — each with a `layout.tsx` that checks who is signed in and renders `<AppShell
+nav={NAV_BY_PERSONA.<persona>} …>{children}</AppShell>`, plus one placeholder
 page per route the persona's layout serves — the nav items themselves
 (`Dashboard`, `Courses`, …) and the handful of screens `nav-config`'s
 `matches` lists point at without owning a nav entry of their own
-(`profile`, `notifications`, `support`, `search`). `src/app/page.tsx` now
-redirects to `/dashboard` instead of rendering the framework's starter
-markup.
+(`profile`, `notifications`, `support`, `search`). `src/app/page.tsx`
+redirects to the area for the person's role.
 
 **What a reader must understand:** `AppShell` carries no `'use client'`
 directive — it is the one place in the shell that stays server-rendered, so
@@ -489,7 +486,7 @@ replaces one later) renders on the server by default too. Five of the
 pieces it composes are themselves client components — `SidebarRail`,
 `AppHeader` and `Toaster` (all pre-existing, the last from
 `components/ui/sonner`), `Fab`, and `MobileNav` — but `AppShell` itself is
-not one of them, which is what keeps `children` server-rendered. `AppShell` decides nothing about who is
+not one of them, which is what keeps `children` server-rendered. `AppShell` decides nothing based on who is
 signed in — it receives `nav` as a prop and passes it straight through to
 both `SidebarRail` and `MobileNav`; persona separation is entirely a routing
 concern, carried by which of the three `layout.tsx` files a request lands
@@ -513,13 +510,10 @@ sentence — no fixtures, no fetched data, no interactivity — because this
 part of the codebase is the frame and the routes, not the screens that will
 eventually fill them.
 
-**Why it is this way:** Keeping `AppShell` a server component and pushing
-`nav` down as a prop are the same decision seen from two angles: neither one
-gives the shell anything to know about the signed-in user, because there is
-no auth in this codebase yet. The alternative — a session lookup or a role
-check living inside the shell — would work today and then need to be found
-and removed once real authentication exists; a prop that three static
-layouts each supply once has nothing to remove later. Route groups, rather
+**Why it is this way:** `AppShell` is told who is signed in and never asks. A
+session lookup or role check inside it would sit apart from the pages it
+frames, and a page has to check for itself anyway, because moving between two
+pages that share a layout renders the page alone. Route groups, rather
 than a single dynamic segment like `/[persona]/dashboard`, keep each
 persona's URLs plain (`/teaching`, not `/teach/teaching`) while still sharing
 one `AppShell` and one `layout.tsx` per group. The FAB's `bottom-[84px]`

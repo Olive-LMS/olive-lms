@@ -1,0 +1,104 @@
+# Database and sign-in — engineering notes
+
+## Queries over Postgres
+
+**Audience:** Contributors writing or changing a query.
+
+**Public surface:** `getDb()` and the `Database` type from `src/db/client.ts`;
+the tables in `src/db/schema/`; `instant`, `id` and `orgId` from
+`src/db/columns.ts`; `loadDemoDatabase`, `migrateDatabase` and `emptyDatabase`
+from `src/test/db.ts`.
+
+**What a reader must understand:** A query selects facts and hands them to the
+pure functions in `src/server/derive/` and `src/server/grading/`. It gates on
+enrollment, filters by user in SQL, and orders every list down to a unique
+column. A test points the application at the in-process database with
+`vi.mock('@/db/client', () => import('@/test/db'))` and fills it with
+`beforeAll(loadDemoDatabase)`. A file that needs rows the demo does not have
+mocks the fixture module they belong in, and those rows then have to satisfy
+the same foreign keys as any others.
+
+**Why it is this way:** Whether a query is right is mostly a question about its
+SQL, and a stand-in for the database cannot answer it. PGlite is Postgres
+itself, so an ordering, a join or a constraint behaves in a test as it does in
+a deployment, and it starts in about a second with nothing installed.
+
+`instant` exists because Postgres renders a timestamp in the zone its
+connection is set to. The derivations slice calendar days out of ISO strings,
+so a raw driver string could put an event on a different day depending on a
+server setting.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## The demo institution
+
+**Audience:** Contributors, and anyone evaluating Olive.
+
+**Public surface:** `pnpm db:seed` (`src/db/seed.ts`); `loadDemo`, `clearDemo`
+and `demoShift` from `src/db/demo.ts`.
+
+**What a reader must understand:** The rows come from `src/fixtures/`, which
+are written around one Wednesday. `demoShift` moves every date by the same
+whole number of weeks, so weekdays and times of day survive and the demo is
+always in the seventh week of its term.
+
+**Gotchas:** Every demo account shares one public password. The command
+refuses a database on another host, and refuses one where any other
+institution exists. The demo is recognised by the slug `demo:olive`, whose
+colon `slugify` can never produce, so an institution named "Demo Olive" is not
+mistaken for it and deleted.
+
+**Why it is this way:** One set of rows serves the demo and the tests, so what
+a contributor sees on screen is what the tests pin. Shifting dates at load
+time, rather than writing them relative to today, leaves the fixtures as plain
+readable facts.
+
+**Wiki page this feeds:** Getting-Started.md
+
+## Signing in
+
+**Audience:** Contributors adding a page or a server action.
+
+**Public surface:** `requireUser`, `requireRole` and `getCurrentUser` from
+`src/server/auth/current-user.ts`; `signIn`, `signOut` and `setUp` from
+`src/server/auth/actions.ts`; `ROLES`, `workspacesFor` and `homeFor` from
+`src/lib/roles.ts`.
+
+**What a reader must understand:** Every page and every server action begins
+with `requireUser()` or `requireRole(…)`. `src/app/access.test.ts` reads the
+source of each page to check that it does. The lookup is cached for the
+request, so asking in the layout and again in the page costs one query.
+
+Email addresses are stored in lower case, and the database refuses one that is
+not. Sign-in lowers what was typed before looking it up, so an address stored
+with capitals would belong to an account nobody could open.
+
+A refused sign-in says the same thing whether the address or the password was
+wrong, and an unknown address is throttled like a known one, so neither answer
+reveals who has an account.
+
+**Why it is this way:** `docs/adr/0005-better-auth-for-sign-in.md` covers the
+library. The throttle is a table rather than a counter in memory so that it
+holds across restarts and more than one server. It counts by address and not
+by network address, because Olive cannot know which proxy headers to trust,
+and a header a client can write makes a limit that a client can avoid.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## The first administrator
+
+**Audience:** Self-hosters, and contributors changing setup.
+
+**Public surface:** `/setup`; `needsSetup`, `setupGate` and
+`createInstitution` from `src/server/auth/setup.ts`; `SETUP_TOKEN`.
+
+**What a reader must understand:** `/setup` works while no user exists and
+never again. In production it stays shut until `SETUP_TOKEN` is set, and then
+asks for it. The check that nobody has an account and the insert of the first
+one hold the same database lock.
+
+**Why it is this way:** A server can be found from the moment it starts, so an
+open setup page would give the institution to whoever arrived first. The lock
+closes the smaller version of the same race, two submissions at once.
+
+**Wiki page this feeds:** Getting-Started.md

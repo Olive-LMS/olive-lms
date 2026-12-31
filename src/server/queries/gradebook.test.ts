@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import type {
   Course,
@@ -261,11 +261,20 @@ vi.mock('@/fixtures/progress', async (importOriginal) => {
 
 const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
   {
+    id: 'usr_markprobe',
+    name: 'Mark Probe',
+    initials: 'MP',
+    email: 'mark.probe@olivelx.edu',
+    program: '',
+    role: 'learner',
+  },
+  {
     id: 'usr_completeprobe',
     name: 'Complete Probe',
     initials: 'CP',
     email: 'complete.probe@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
   {
     id: 'usr_almostcompleteprobe',
@@ -273,6 +282,7 @@ const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
     initials: 'AP',
     email: 'almost.probe@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
   {
     id: 'usr_roundprobe',
@@ -280,6 +290,7 @@ const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
     initials: 'RP',
     email: 'round.probe@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
   {
     id: 'usr_emptyprobe',
@@ -287,6 +298,7 @@ const COMPLETEPROBE_USERS = vi.hoisted((): User[] => [
     initials: 'EP',
     email: 'empty.probe@olivelx.edu',
     program: 'Bachelor of Psychology Major',
+    role: 'learner',
   },
 ])
 
@@ -297,26 +309,30 @@ vi.mock('@/fixtures/users', async (importOriginal) => {
 
 import { gradesHref } from '@/lib/routes'
 import { defaultGradebookCourseId, getGradebook } from './gradebook'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('defaultGradebookCourseId', () => {
-  it('opens on a course that actually has marks in it', () => {
+  it('opens on a course that actually has marks in it', async () => {
     // PHY101, PHI102 and POL101 have no grade categories at all; opening on
     // one would show an em-dash and no weeks.
-    expect(defaultGradebookCourseId('usr_donna')).toBe('crs_psy101')
+    expect(await defaultGradebookCourseId('usr_donna')).toBe('crs_psy101')
   })
 
-  it('is null for a learner enrolled in nothing', () => {
-    expect(defaultGradebookCourseId('usr_nobody')).toBeNull()
+  it('is null for a learner enrolled in nothing', async () => {
+    expect(await defaultGradebookCourseId('usr_nobody')).toBeNull()
   })
 
-  it('prefers a marked course over the merely-first-enrolled one', () => {
+  it('prefers a marked course over the merely-first-enrolled one', async () => {
     // usr_markprobe is enrolled in SOC101 (first in catalog order, no marks
     // for this learner) and MAT201 (second, one mark). A version of this
     // function that returns the first enrolled course regardless of marks
     // would answer 'crs_soc101' here — the same wrong answer 'usr_donna'
     // above cannot distinguish, since her first enrolled course and her
     // first marked one are the same course.
-    expect(defaultGradebookCourseId('usr_markprobe')).toBe('crs_mat201')
+    expect(await defaultGradebookCourseId('usr_markprobe')).toBe('crs_mat201')
   })
 })
 

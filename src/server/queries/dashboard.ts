@@ -1,19 +1,25 @@
-import { courses, terms } from '@/fixtures/catalog'
-import { activityEvents, calendarEvents } from '@/fixtures/activity'
-import { lessons, units } from '@/fixtures/content'
-import { lessonProgress } from '@/fixtures/progress'
-import type {
-  ActivityKind,
-  CalendarEvent,
-  Course,
-  Lesson,
-  LessonKind,
-  LessonProgress,
-  Unit,
-} from '@/fixtures/types'
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import {
+  activityEvents,
+  calendarEvents,
+  courses,
+  enrollments,
+  lessonProgress,
+  lessons,
+  units,
+} from '@/db/schema'
+import type { ActivityKind, LessonKind, LessonProgress } from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
-import { enrolledCourseIds as getEnrolledCourseIds } from './enrollment'
-import { formatDurationLabel, formatEventTime, formatRelative, formatWeekLabel } from '@/lib/format'
+import { enrolledCourses } from './enrollment'
+import { currentTerm, isWithin } from './terms'
+import {
+  formatDateSpan,
+  formatDurationLabel,
+  formatEventTime,
+  formatRelative,
+  formatWeekLabel,
+} from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
 
 export type DashboardLesson = {
@@ -73,141 +79,144 @@ function currentWeekWindow(now: string): { start: number; end: number } {
   return { start, end: start + 7 * DAY_MS }
 }
 
-function lessonStatus(progress: LessonProgress | undefined): DashboardLesson['status'] {
+function lessonStatus(progress: LessonProgress | null): DashboardLesson['status'] {
   if (progress?.completedAt != null) return 'complete'
   if (progress && progress.positionSeconds > 0) return 'in-progress'
   return 'available'
 }
 
-/** The term the learner's enrolled courses belong to, falling back to the first known term. */
-function resolveTerm(enrolledCourseIds: ReadonlySet<string>) {
-  const course = courses.find((c) => enrolledCourseIds.has(c.id))
-  return terms.find((t) => t.id === course?.termId) ?? terms[0]!
-}
+/** How many rows the activity card shows. */
+const FEED_LIMIT = 10
 
-/**
- * The learner's most recently touched incomplete lesson.
- *
- * `LessonProgress` carries no last-updated timestamp, so "most recently
- * touched" is approximated here by how far into the lesson the position has
- * gotten. The current fixture set has exactly one lesson that is started but
- * not complete for any learner, so this tie-break never actually decides
- * between two candidates yet — a real "updated at" column replaces it once
- * the database lands, and the tie-break here exists so the function has
- * defined behaviour once a fixture adds a second one.
- */
-function buildContinueLesson(
-  myProgress: readonly LessonProgress[],
-  lessonById: Map<string, Lesson>,
-  unitById: Map<string, Unit>,
-  courseById: Map<string, Course>,
-): ContinueView | null {
-  const started = myProgress.filter((p) => p.completedAt == null && p.positionSeconds > 0)
+/** The lesson the learner was last partway through, in a course they are still enrolled in. */
+async function findContinueLesson(userId: string): Promise<ContinueView | null> {
+  const [row] = await getDb()
+    .select({ progress: lessonProgress, lesson: lessons, unit: units, course: courses })
+    .from(lessonProgress)
+    .innerJoin(lessons, eq(lessons.id, lessonProgress.lessonId))
+    .innerJoin(units, eq(units.id, lessons.unitId))
+    .innerJoin(courses, eq(courses.id, units.courseId))
+    .innerJoin(
+      enrollments,
+      and(eq(enrollments.courseId, courses.id), eq(enrollments.userId, lessonProgress.userId)),
+    )
+    .where(
+      and(
+        eq(lessonProgress.userId, userId),
+        isNull(lessonProgress.completedAt),
+        gt(lessonProgress.positionSeconds, 0),
+      ),
+    )
+    .orderBy(desc(lessonProgress.updatedAt), asc(lessonProgress.id))
+    .limit(1)
+  if (!row) return null
 
-  let best: { lesson: Lesson; progress: number } | null = null
-  for (const progressRow of started) {
-    const lesson = lessonById.get(progressRow.lessonId)
-    if (!lesson) continue
-    const progress = deriveLessonProgress(lesson, progressRow)
-    if (!best || progress > best.progress) best = { lesson, progress }
-  }
-  if (!best) return null
-
-  const unit = unitById.get(best.lesson.unitId)
-  const course = unit && courseById.get(unit.courseId)
-  if (!unit || !course) return null
-
+  const { progress, lesson, unit, course } = row
   return {
-    href: lessonHref(course.id, unit.id, best.lesson.id),
+    href: lessonHref(course.id, unit.id, lesson.id),
     courseName: course.name,
-    lessonTitle: best.lesson.title,
-    lessonLabel: `Lesson ${best.lesson.ordinal} · ${formatDurationLabel(best.lesson.durationSeconds)}`,
-    progress: best.progress,
+    lessonTitle: lesson.title,
+    lessonLabel: `Lesson ${lesson.ordinal} · ${formatDurationLabel(lesson.durationSeconds)}`,
+    progress: deriveLessonProgress(lesson, progress),
   }
 }
 
 /**
- * The weekly schedule and recent activity behind one learner's dashboard.
- *
- * Async even though every fixture read inside it is synchronous: this
- * function's body is the seam a real database call replaces later, and only
- * a promise-returning signature lets that replacement happen without
- * changing whatever calls `getDashboard`.
+ * One column per unit with a lesson scheduled this week. Rows arrive in
+ * scheduled order, so columns appear earliest first and lessons within one
+ * follow their own schedule.
  */
-export async function getDashboard(userId: string, now: string): Promise<DashboardView> {
-  const enrolledCourseIds = getEnrolledCourseIds(userId)
-  const myProgress = lessonProgress.filter((p) => p.userId === userId)
-  const progressByLesson = new Map(myProgress.map((p) => [p.lessonId, p]))
-  const lessonById = new Map(lessons.map((l) => [l.id, l]))
-  const unitById = new Map(units.map((u) => [u.id, u]))
-  const courseById = new Map(courses.map((c) => [c.id, c]))
-
+async function findWeekColumns(
+  userId: string,
+  courseIds: readonly string[],
+  now: string,
+): Promise<DashboardColumn[]> {
   const { start, end } = currentWeekWindow(now)
-  const isScheduledThisWeek = (
-    event: CalendarEvent,
-  ): event is CalendarEvent & { unitId: string; lessonId: string } => {
-    if (event.unitId == null || event.lessonId == null) return false
-    if (!enrolledCourseIds.has(event.courseId)) return false
-    const startsAtMs = Date.parse(event.startsAt)
-    return startsAtMs >= start && startsAtMs < end
-  }
+  const rows = await getDb()
+    .select({
+      startsAt: calendarEvents.startsAt,
+      lesson: lessons,
+      unit: units,
+      course: courses,
+      progress: lessonProgress,
+    })
+    .from(calendarEvents)
+    .innerJoin(lessons, eq(lessons.id, calendarEvents.lessonId))
+    .innerJoin(units, eq(units.id, calendarEvents.unitId))
+    .innerJoin(courses, eq(courses.id, units.courseId))
+    .leftJoin(
+      lessonProgress,
+      and(eq(lessonProgress.lessonId, lessons.id), eq(lessonProgress.userId, userId)),
+    )
+    .where(
+      and(
+        inArray(calendarEvents.courseId, [...courseIds]),
+        gte(calendarEvents.startsAt, new Date(start).toISOString()),
+        lt(calendarEvents.startsAt, new Date(end).toISOString()),
+      ),
+    )
+    .orderBy(asc(calendarEvents.startsAt), asc(calendarEvents.id))
 
-  const eventsByUnit = new Map<string, (CalendarEvent & { unitId: string; lessonId: string })[]>()
-  for (const event of calendarEvents) {
-    if (!isScheduledThisWeek(event)) continue
-    const list = eventsByUnit.get(event.unitId)
-    if (list) list.push(event)
-    else eventsByUnit.set(event.unitId, [event])
-  }
-
-  // One column per unit with events this week, earliest-scheduled unit first;
-  // lessons within a column follow their scheduled order.
-  const groups = [...eventsByUnit.entries()]
-    .map(([unitId, events]) => ({
-      unitId,
-      events: events.slice().sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
-    }))
-    .sort((a, b) => Date.parse(a.events[0]!.startsAt) - Date.parse(b.events[0]!.startsAt))
-
-  const columns: DashboardColumn[] = []
-  for (const { unitId, events } of groups) {
-    const unit = unitById.get(unitId)
-    const course = unit && courseById.get(unit.courseId)
-    if (!unit || !course) continue
-
-    const columnLessons: DashboardLesson[] = []
-    for (const event of events) {
-      const lesson = lessonById.get(event.lessonId)
-      if (!lesson) continue
-      const progress = progressByLesson.get(lesson.id)
-      columnLessons.push({
-        id: lesson.id,
-        href: lessonHref(course.id, unit.id, lesson.id),
-        ordinal: lesson.ordinal,
-        title: lesson.title,
-        scheduledLabel: formatEventTime(event.startsAt),
-        durationLabel: formatDurationLabel(lesson.durationSeconds),
-        status: lessonStatus(progress),
-        progress: deriveLessonProgress(lesson, progress),
-        kind: lesson.kind,
-      })
+  const columns = new Map<string, DashboardColumn>()
+  for (const { startsAt, lesson, unit, course, progress } of rows) {
+    let column = columns.get(unit.id)
+    if (!column) {
+      column = {
+        unitId: unit.id,
+        unitTitle: unit.title,
+        courseId: course.id,
+        courseCode: course.code,
+        lessons: [],
+        moreHref: courseHref(course.id),
+      }
+      columns.set(unit.id, column)
     }
-
-    columns.push({
-      unitId: unit.id,
-      unitTitle: unit.title,
-      courseId: course.id,
-      courseCode: course.code,
-      lessons: columnLessons,
-      moreHref: courseHref(course.id),
+    column.lessons.push({
+      id: lesson.id,
+      href: lessonHref(course.id, unit.id, lesson.id),
+      ordinal: lesson.ordinal,
+      title: lesson.title,
+      scheduledLabel: formatEventTime(startsAt),
+      durationLabel: formatDurationLabel(lesson.durationSeconds),
+      status: lessonStatus(progress),
+      progress: deriveLessonProgress(lesson, progress ?? undefined),
+      kind: lesson.kind,
     })
   }
+  return [...columns.values()]
+}
 
-  const activity: ActivityRowView[] = activityEvents
-    .filter((event) => event.userId === userId)
-    .slice()
-    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-    .map((event) => ({
+/** The weekly schedule and recent activity behind one learner's dashboard. */
+export async function getDashboard(userId: string, now: string): Promise<DashboardView> {
+  const enrolled = await enrolledCourses(userId)
+  const [columns, activity, continueLesson, term] = await Promise.all([
+    findWeekColumns(
+      userId,
+      enrolled.map((c) => c.id),
+      now,
+    ),
+    getDb()
+      .select()
+      .from(activityEvents)
+      .where(eq(activityEvents.userId, userId))
+      .orderBy(desc(activityEvents.occurredAt), asc(activityEvents.id))
+      .limit(FEED_LIMIT),
+    findContinueLesson(userId),
+    currentTerm(enrolled, now),
+  ])
+
+  // Outside a term there is no week number to give: counting on from the last
+  // one would head the summer break "Week 24".
+  const { start, end } = currentWeekWindow(now)
+  const weekLabel =
+    term && isWithin(term, now)
+      ? formatWeekLabel(term.startsOn, now)
+      : formatDateSpan(start, end - DAY_MS)
+
+  return {
+    weekLabel,
+    columns,
+    activity: activity.map((event) => ({
       id: event.id,
       body: event.body,
       agoLabel: formatRelative(event.occurredAt, now),
@@ -215,15 +224,7 @@ export async function getDashboard(userId: string, now: string): Promise<Dashboa
       // Every activity row opens the same notifications list in the design,
       // regardless of what the row is about.
       href: '/notifications',
-    }))
-
-  const continueLesson = buildContinueLesson(myProgress, lessonById, unitById, courseById)
-  const term = resolveTerm(enrolledCourseIds)
-
-  return {
-    weekLabel: formatWeekLabel(term.startsOn, now),
-    columns,
-    activity,
+    })),
     continueLesson,
   }
 }

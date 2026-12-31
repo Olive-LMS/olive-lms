@@ -1,4 +1,7 @@
-export default function OrganizationPage() {
+import { requireRole } from '@/server/auth/current-user'
+
+export default async function OrganizationPage() {
+  await requireRole('admin')
   return (
     <>
       <h1 className="text-[22px] font-extrabold tracking-tight">Organization</h1>

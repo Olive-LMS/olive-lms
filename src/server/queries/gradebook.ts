@@ -1,12 +1,13 @@
-import { gradeCategories, gradeItems, grades, gradingSchemes } from '@/fixtures/assessment'
-import { courses, terms } from '@/fixtures/catalog'
-import { users } from '@/fixtures/users'
+import { eq } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import { gradeItems, grades, terms, users } from '@/db/schema'
 import { deriveCourseProgress } from '@/server/derive/course-progress'
 import { groupItemsIntoWeeks, type GradeWeekView } from '@/server/derive/grade-weeks'
 import type { UnitState } from '@/server/derive/unit-state'
 import { computeCourseGrade } from '@/server/grading/compute'
 import { gradesHref } from '@/lib/routes'
-import { enrolledCourseIds, isEnrolled, unitStatesFor } from './enrollment'
+import { assessmentFor } from './assessment'
+import { courseStanding, enrolledCourses } from './enrollment'
 
 export type ChainNode = { id: string; ordinal: number; title: string; state: UnitState }
 export type GradebookTab = { courseId: string; code: string; href: string; isCurrent: boolean }
@@ -24,26 +25,22 @@ export type GradebookView = {
   weeks: GradeWeekView[]
 }
 
-const scheme = gradingSchemes[0]!
-
 /**
  * Which course the gradebook opens on when the URL names none.
  *
- * The first enrolled course holding a graded item, falling back to the first
- * enrolled course. Deliberately not "most recently active": `LessonProgress`
- * carries no last-updated timestamp, a limit `buildContinueLesson` already
- * documents, so there is nothing to sort by. Three of the six enrolled
- * courses have no grade categories at all, and opening on one of those shows
- * an em-dash above an empty page.
+ * The first enrolled course holding a mark, falling back to the first
+ * enrolled course: opening on a course with nothing graded shows an em-dash
+ * above an empty page. Null for someone enrolled in nothing.
  */
-export function defaultGradebookCourseId(userId: string): string | null {
-  const enrolled = enrolledCourseIds(userId)
-  const gradedItemIds = new Set(grades.filter((g) => g.userId === userId).map((g) => g.gradeItemId))
-  const withMarks = courses.find(
-    (c) =>
-      enrolled.has(c.id) && gradeItems.some((i) => i.courseId === c.id && gradedItemIds.has(i.id)),
-  )
-  return withMarks?.id ?? courses.find((c) => enrolled.has(c.id))?.id ?? null
+export async function defaultGradebookCourseId(userId: string): Promise<string | null> {
+  const enrolled = await enrolledCourses(userId)
+  const marked = await getDb()
+    .selectDistinct({ courseId: gradeItems.courseId })
+    .from(grades)
+    .innerJoin(gradeItems, eq(gradeItems.id, grades.gradeItemId))
+    .where(eq(grades.userId, userId))
+  const markedIds = new Set(marked.map((m) => m.courseId))
+  return (enrolled.find((c) => markedIds.has(c.id)) ?? enrolled[0])?.id ?? null
 }
 
 /**
@@ -59,35 +56,27 @@ export async function getGradebook(
   courseId: string,
   now: string,
 ): Promise<GradebookView | null> {
-  if (!isEnrolled(userId, courseId)) return null
+  // The enrolled courses are the tab strip and the gate at once: a course that
+  // is not among them does not exist as far as this learner is concerned.
+  const enrolled = await enrolledCourses(userId)
+  const course = enrolled.find((c) => c.id === courseId)
+  if (!course) return null
 
-  const course = courses.find((c) => c.id === courseId)
-  const learner = users.find((u) => u.id === userId)
-  if (!course || !learner) return null
+  const db = getDb()
+  const [
+    [learner],
+    [term],
+    { units: courseUnits, states, lessons: courseLessons, progress: myProgress },
+    { categories, items, grades: myGrades, scheme },
+  ] = await Promise.all([
+    db.select().from(users).where(eq(users.id, userId)),
+    db.select().from(terms).where(eq(terms.id, course.termId)),
+    courseStanding(courseId, userId, now),
+    assessmentFor(course, userId),
+  ])
+  if (!learner || !term) return null
 
-  const enrolled = enrolledCourseIds(userId)
-  const {
-    units: courseUnits,
-    states,
-    lessons: courseLessons,
-    progress: myProgress,
-  } = unitStatesFor(courseId, userId, now)
-
-  /**
-   * Only `categories` is scoped to the course. Both functions below reach an
-   * item through its category — `computeCourseGrade` collects each
-   * category's own items, `groupItemsIntoWeeks` drops an item whose category
-   * it was not given — so scoping the items as well would decide nothing,
-   * and would leave neither filter testable: each would shield the other
-   * from every mutation aimed at it. `groupItemsIntoWeeks`'s own contract
-   * already reads this way, that filtering a category out takes its items
-   * with it.
-   */
-  const categories = gradeCategories.filter((c) => c.courseId === courseId)
-  const myGrades = grades.filter((g) => g.userId === userId)
-  const courseGrade = computeCourseGrade(categories, gradeItems, myGrades, scheme)
-
-  const term = terms.find((t) => t.id === course.termId) ?? terms[0]!
+  const courseGrade = computeCourseGrade(categories, items, myGrades, scheme)
   const progressPercent = deriveCourseProgress(courseLessons, myProgress)
 
   /**
@@ -108,14 +97,12 @@ export async function getGradebook(
     courseLessons.some((l) => l.required) && courseUnits.every((u) => states[u.id] === 'done')
 
   return {
-    tabs: courses
-      .filter((c) => enrolled.has(c.id))
-      .map((c) => ({
-        courseId: c.id,
-        code: c.code,
-        href: gradesHref(c.id),
-        isCurrent: c.id === courseId,
-      })),
+    tabs: enrolled.map((c) => ({
+      courseId: c.id,
+      code: c.code,
+      href: gradesHref(c.id),
+      isCurrent: c.id === courseId,
+    })),
     courseName: course.name,
     learnerName: learner.name,
     learnerProgram: learner.program,
@@ -128,6 +115,6 @@ export async function getGradebook(
     })),
     statusLabel: isComplete ? 'Complete' : 'In-progress',
     gradeLabel: courseGrade ? courseGrade.letter : '—',
-    weeks: groupItemsIntoWeeks(gradeItems, categories, myGrades, scheme, term.startsOn),
+    weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn),
   }
 }

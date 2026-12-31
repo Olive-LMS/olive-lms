@@ -1,4 +1,7 @@
-export default function IdentityPage() {
+import { requireRole } from '@/server/auth/current-user'
+
+export default async function IdentityPage() {
+  await requireRole('admin')
   return (
     <>
       <h1 className="text-[22px] font-extrabold tracking-tight">Identity</h1>

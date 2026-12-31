@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { CURRENT_USER_ID } from '@/fixtures/users'
 import { lessonHref } from '@/lib/routes'
 import { getCourseDetail } from './course-detail'
+import { loadDemoDatabase } from '@/test/db'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+beforeAll(loadDemoDatabase)
 
 describe('getCourseDetail', () => {
   it('reports PSY101 at 70% complete with a B+ grade', async () => {

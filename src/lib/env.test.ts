@@ -1,9 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { parseEnv } from './env'
+import { EXAMPLE_AUTH_SECRET, parseEnv } from './env'
 
 const valid = {
   DATABASE_URL: 'postgres://olive:olive@localhost:5432/olive',
   APP_URL: 'http://localhost:3000',
+  AUTH_SECRET: 'a-secret-of-at-least-32-characters',
   EMAIL_FROM: 'Olive <no-reply@olive.test>',
   EMAIL_PROVIDER: 'resend',
   RESEND_API_KEY: 're_test_key',
@@ -34,6 +35,24 @@ describe('parseEnv', () => {
     const { RESEND_API_KEY: _omitted, ...rest } = valid
     expect(() => parseEnv({ ...rest, EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_URL/)
   })
+
+  it('refuses a session secret short enough to guess', () => {
+    expect(() => parseEnv({ ...valid, AUTH_SECRET: 'x'.repeat(31) })).toThrow(/AUTH_SECRET/)
+  })
+
+  it('accepts the published example secret everywhere but production', () => {
+    const example = { ...valid, AUTH_SECRET: EXAMPLE_AUTH_SECRET }
+    expect(() => parseEnv({ ...example, NODE_ENV: 'development' })).not.toThrow()
+    expect(() => parseEnv({ ...example, NODE_ENV: 'production' })).toThrow(/AUTH_SECRET/)
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).not.toThrow()
+  })
+
+  it('takes a fixed clock only as a full instant', () => {
+    expect(() => parseEnv({ ...valid, OLIVE_NOW: '2026-05-20' })).toThrow(/OLIVE_NOW/)
+    expect(parseEnv({ ...valid, OLIVE_NOW: '2026-05-20T10:00:00.000Z' }).OLIVE_NOW).toBe(
+      '2026-05-20T10:00:00.000Z',
+    )
+  })
 })
 
 describe('getEnv', () => {
@@ -47,6 +66,7 @@ describe('getEnv', () => {
   it('memoizes a successful parse instead of re-parsing on every call', async () => {
     vi.stubEnv('DATABASE_URL', valid.DATABASE_URL)
     vi.stubEnv('APP_URL', valid.APP_URL)
+    vi.stubEnv('AUTH_SECRET', valid.AUTH_SECRET)
     vi.stubEnv('EMAIL_FROM', valid.EMAIL_FROM)
     vi.stubEnv('EMAIL_PROVIDER', valid.EMAIL_PROVIDER)
     vi.stubEnv('RESEND_API_KEY', valid.RESEND_API_KEY)
@@ -65,6 +85,7 @@ describe('getEnv', () => {
   it('does not cache a failed parse, so a later call can succeed once the environment is fixed', async () => {
     vi.stubEnv('DATABASE_URL', undefined)
     vi.stubEnv('APP_URL', valid.APP_URL)
+    vi.stubEnv('AUTH_SECRET', valid.AUTH_SECRET)
     vi.stubEnv('EMAIL_FROM', valid.EMAIL_FROM)
     vi.stubEnv('EMAIL_PROVIDER', valid.EMAIL_PROVIDER)
     vi.stubEnv('RESEND_API_KEY', valid.RESEND_API_KEY)

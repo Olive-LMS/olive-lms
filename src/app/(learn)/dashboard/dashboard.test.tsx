@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { beforeAll, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { loadDemoDatabase } from '@/test/db'
 import DashboardPage from './page'
+
+vi.mock('@/db/client', () => import('@/test/db'))
+vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
+vi.mock('@/server/auth/current-user', () => ({ requireUser: async () => ({ id: 'usr_donna' }) }))
+beforeAll(loadDemoDatabase)
 
 describe('DashboardPage', () => {
   it('renders the current week label and one column per scheduled unit, titled from the fixtures', async () => {

@@ -17,6 +17,7 @@ pnpm install
 cp .env.example .env
 docker compose up -d --wait
 pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
@@ -27,8 +28,50 @@ wiki page naming one goes silently wrong the day the repository moves, and a
 clone command that fails at the first step is the worst place for that to
 happen.
 
-Open http://localhost:3000. The design system lives at
-http://localhost:3000/design-system.
+Open http://localhost:3000 and sign in with any of the demo accounts. They all
+share the password `olive-demo-password`.
+
+| Email                  | Role                              |
+| ---------------------- | --------------------------------- |
+| `donna.l@olivelx.edu`  | Learner, with the most to look at |
+| `carl.w@olivelx.edu`   | Learner, in one course            |
+| `anisha.b@olivelx.edu` | Learner, in no courses            |
+| `maya.h@olivelx.edu`   | Educator                          |
+| `tomas.r@olivelx.edu`  | Administrator                     |
+
+The design system lives at http://localhost:3000/design-system, and needs no
+account.
+
+`pnpm db:seed` replaces the demo with a fresh copy dated around today, so run
+it again whenever the demo's week has gone by. It refuses to touch a database
+that holds any other institution, and refuses a database on another machine
+unless given `--allow-remote`, because the demo's administrator has a password
+anyone can read here.
+
+## Starting your own institution
+
+Skip `pnpm db:seed`. With no accounts in the database, every page leads to
+`/setup`, which names the institution and creates its first administrator, and
+then closes for good.
+
+## Configuration
+
+Everything is read from the environment, or from `.env`.
+
+| Variable         | Needed        | Purpose                                                                   |
+| ---------------- | ------------- | ------------------------------------------------------------------------- |
+| `APP_URL`        | Always        | The address people open. Cookies are HTTPS-only when it starts `https://` |
+| `AUTH_SECRET`    | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`  |
+| `DATABASE_URL`   | Always        | Postgres                                                                  |
+| `EMAIL_PROVIDER` | Always        | `smtp`, `resend` or `sendgrid`, plus that provider's key                  |
+| `EMAIL_FROM`     | Always        | The address mail comes from                                               |
+| `SETUP_TOKEN`    | In production | Asked for at `/setup`, so only whoever runs the server can claim it       |
+| `OLIVE_NOW`      | Never         | Holds the date still, for tests                                           |
+
+The `AUTH_SECRET` in `.env.example` is public, and anyone who knows the secret
+can sign in as anybody. A production process refuses to start a session with
+it, and that includes `pnpm build && pnpm start` on your own machine: set your
+own first. Changing it signs everybody out.
 
 The `--wait` flag on `docker compose up -d` is not optional here: without
 it, the command returns as soon as the containers start, not once Postgres
@@ -40,7 +83,7 @@ until every service's own healthcheck reports healthy.
 
 | Service  | Port        | Purpose                                       |
 | -------- | ----------- | --------------------------------------------- |
-| postgres | 5432        | Application database                          |
+| postgres | 5433        | Application database                          |
 | minio    | 9000 / 9001 | S3-compatible object storage; console on 9001 |
 | mailpit  | 1025 / 8025 | Catches outgoing mail; inbox on 8025          |
 
@@ -58,18 +101,20 @@ pnpm test:e2e                                # Playwright, against a real produc
 `pnpm test:e2e` is noticeably slower than the unit suite because it builds
 and boots a production build of the application first — that is the point,
 since it is the only suite that exercises the app the way a self-hoster
-would actually run it, including an accessibility scan of `/design-system`
-in both light and dark mode.
+would actually run it. It runs on port 3100 against a database of its own,
+`olive_e2e`, which it creates and fills on the same Postgres server, so it
+neither needs nor disturbs your development data.
 
 ## Starting from nothing
 
 To prove your environment reproduces a clean install:
 
 ```bash
-docker compose down -v && docker compose up -d --wait && pnpm db:migrate
+docker compose down -v && docker compose up -d --wait && pnpm db:migrate && pnpm db:seed
 ```
 
 This removes the Postgres data volume along with the containers, then
 rebuilds an empty database from the migrations already committed under
 `src/db/migrations/` — the expected way to reset a local environment, not
-a way to lose anything that matters.
+a way to lose anything that matters. Leave off `pnpm db:seed` to begin at
+`/setup` instead.

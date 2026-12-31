@@ -1,4 +1,6 @@
-import { notifications } from '@/fixtures/notifications'
+import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
+import { getDb } from '@/db/client'
+import { notifications } from '@/db/schema'
 import type { NotificationKind } from '@/fixtures/types'
 import { formatRelative } from '@/lib/format'
 
@@ -16,21 +18,32 @@ export type NotificationsView = {
   unreadCount: number
 }
 
+/** The most a page shows. Older rows stay in the table. */
+const PAGE_SIZE = 100
+
+/** How many notifications someone has not opened, across all of them rather than one page. */
+export async function countUnread(userId: string): Promise<number> {
+  const rows = await getDb()
+    .select({ unread: count() })
+    .from(notifications)
+    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)))
+  return rows[0]!.unread
+}
+
 /**
  * A learner's notifications, newest first, with unread derived rather than
  * stored.
- *
- * Async even though every fixture read inside it is synchronous, for the same
- * reason `getDashboard` is: the body is the seam a real database call
- * replaces later, and only a promise-returning signature lets that
- * replacement happen without changing whatever calls this.
  */
 export async function getNotifications(userId: string, now: string): Promise<NotificationsView> {
-  // `filter` already returns a fresh array, so sorting it in place cannot
-  // reorder the fixture module's own export.
-  const mine = notifications
-    .filter((n) => n.userId === userId)
-    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+  const [mine, unreadCount] = await Promise.all([
+    getDb()
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.occurredAt), asc(notifications.id))
+      .limit(PAGE_SIZE),
+    countUnread(userId),
+  ])
 
   return {
     rows: mine.map((n) => ({
@@ -41,6 +54,6 @@ export async function getNotifications(userId: string, now: string): Promise<Not
       timeLabel: formatRelative(n.occurredAt, now),
       isUnread: n.readAt === null,
     })),
-    unreadCount: mine.filter((n) => n.readAt === null).length,
+    unreadCount,
   }
 }
