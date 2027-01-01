@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { CreateBucketCommand, DeleteBucketCommand, S3Client } from '@aws-sdk/client-s3'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { parseEnv } from '@/lib/env'
 import type { ByteRange, ObjectStorage } from '../types'
 import { createStorage } from './index'
@@ -92,6 +92,41 @@ describe.each(['disk', 's3'] as const)('%s storage', (provider) => {
         const same = Buffer.from(part!).equals(bytes.subarray(start, end + 1))
         expect(same, `${start}-${end}`).toBe(true)
       }
+    })
+
+    it('survives readers who leave partway, and closes what they were reading', async () => {
+      const uncaught: unknown[] = []
+      const note = (error: unknown) => void uncaught.push(error)
+      process.on('uncaughtException', note)
+      onTestFinished(() => void process.off('uncaughtException', note))
+
+      // Far more than is read ahead, so none of it ends before its reader leaves.
+      const long = new Uint8Array(1_000_000)
+      onTestFinished(() => storage.delete('file_5'))
+      await storage.put('file_5', stream(long), long.length, 'video/mp4')
+      const last = long.length - 1
+      const ranges = [undefined, { start: 0, end: last }, { start: 1, end: last }]
+      // Every file and connection this process has open.
+      const open = async () => (await readdir('/dev/fd')).length
+      const before = await open()
+      const bodies = await Promise.all(
+        [...ranges, ...ranges, ...ranges].map(async (range) => {
+          const body = (await storage.get('file_5', range))!
+          const reader = body.getReader()
+          await reader.read()
+          // Time for storage to read ahead. The reader then leaves while asking
+          // for more than is queued.
+          await new Promise((resolve) => setTimeout(resolve, 200))
+          const asked = Array.from({ length: 4 }, () => reader.read())
+          await reader.cancel(new Error('The browser went away'))
+          await Promise.all(asked)
+          return body
+        }),
+      )
+      await expect.poll(open).toBeLessThanOrEqual(before)
+      // Held until here, so that nothing was closed by being garbage collected.
+      expect(bodies).toHaveLength(9)
+      expect(uncaught).toEqual([])
     })
 
     it('has nothing under a key nobody used', async () => {

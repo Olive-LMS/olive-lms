@@ -8,6 +8,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import type { ObjectStorage } from '../types'
+import { webStream } from './web-stream'
 
 export type S3Settings = {
   bucket: string
@@ -50,7 +51,7 @@ export function createS3Storage(settings: S3Settings): ObjectStorage {
       const Range = range && `bytes=${range.start}-${range.end}`
       try {
         const { Body } = await client.send(new GetObjectCommand({ Bucket, Key, Range }))
-        return Body!.transformToWebStream() as ReadableStream<Uint8Array>
+        return webStream(Body as Readable)
       } catch (error) {
         if (error instanceof NoSuchKey) return null
         throw error
