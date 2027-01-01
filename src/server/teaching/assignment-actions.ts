@@ -6,7 +6,9 @@ import { getDb } from '@/db/client'
 import { assignments, gradeItems, submissions } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
 import { parseRichText } from '@/lib/rich-text'
-import { day, endOf, field, refuse, saved } from '../form'
+import { endOf, movedTo } from '@/lib/zoned-time'
+import { getInstitutionSettings } from '@/server/queries/institution'
+import { day, field, refuse, saved } from '../form'
 import { requireTaughtCourse } from './access'
 
 const GONE = 'That is no longer in this course. Reload the page.'
@@ -36,7 +38,11 @@ export async function saveAssignment(_previous: FormState, form: FormData): Prom
 
   const [item] = await getDb().select().from(gradeItems).where(itemIn(course.id, form))
   if (!item) return refuse(GONE)
-  const lateUntil = late.data === 'until' ? endOf(until.data!) : null
+  const here = eq(assignments.gradeItemId, item.id)
+  const [current] = await getDb().select().from(assignments).where(here)
+  const { timeZone } = await getInstitutionSettings(course.orgId)
+  const lateUntil =
+    late.data === 'until' ? movedTo(until.data!, endOf, current?.lateUntil, timeZone) : null
   if (lateUntil && lateUntil <= item.dueAt) {
     return refuse('The last day for late work has to be after the due date.')
   }

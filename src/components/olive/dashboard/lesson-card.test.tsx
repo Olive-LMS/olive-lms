@@ -10,7 +10,7 @@ const lesson: DashboardLesson = {
   href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_test_1',
   ordinal: 2,
   title: 'Introduction to Psychology',
-  scheduledLabel: '7pm, 18 May',
+  startsAt: '2026-05-18T19:00:00.000Z',
   durationSeconds: 2400,
   status: 'available',
   progress: 0,
@@ -23,8 +23,9 @@ describe('LessonCard', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', lesson.href)
   })
 
-  it('says how long the lesson takes', () => {
+  it('says when the lesson is and how long it takes', () => {
     render(<LessonCard lesson={lesson} />)
+    expect(screen.getByText('May 18, 7:00 PM')).toBeInTheDocument()
     expect(screen.getByText('40 min')).toBeInTheDocument()
   })
 

@@ -22,8 +22,11 @@ changed. Either way, every other id is still something a stranger typed: look
 each one up together with `course.id`.
 
 **Gotchas:** An empty number box arrives as `''`, and `Number('')` is 0. Parse
-with a pattern, so a blank mark is not a zero. Dates from a date input are read
-as UTC days, and work due on a day is due at 23:59 of it.
+with a pattern, so a blank mark is not a zero. A date input
+sends a day, which `endOf` or `startOf` from `src/lib/zoned-time.ts` turns into an
+instant in the institution's zone: work due on a day is due at 23:59 there. When
+the form was showing a stored instant, use `movedTo`, which leaves it alone if the
+day is the same.
 
 **Why it is this way:** Actions take form fields because that is what a form
 sends, and one shape lets `ActionForm` and `ActionButton` run any of them.

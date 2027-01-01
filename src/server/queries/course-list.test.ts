@@ -22,29 +22,29 @@ const EXPECTED = [
 
 describe('getCourseList', () => {
   it('lists all six courses in the design order', async () => {
-    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW, 'UTC')
     expect(view.courses.map((c) => c.code)).toEqual(EXPECTED.map((e) => e.code))
   })
 
   it('names the active term', async () => {
-    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW, 'UTC')
     expect(view.termName).toBe('2026 Spring term')
   })
 
   it.each(EXPECTED)('reports $code at $progress% complete', async ({ code, progress }) => {
-    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW, 'UTC')
     const course = view.courses.find((c) => c.code === code)
     expect(course?.progress).toBe(progress)
   })
 
   it.each(EXPECTED)('gives $code the unit states the journey draws', async ({ code, states }) => {
-    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW, 'UTC')
     const course = view.courses.find((c) => c.code === code)
     expect(course?.units.map((u) => u.state)).toEqual(states)
   })
 
   it('links each course to /courses/<id>', async () => {
-    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW)
+    const view = await getCourseList(CURRENT_USER_ID, REFERENCE_NOW, 'UTC')
     for (const course of view.courses) {
       expect(course.href).toBe(`/courses/${course.id}`)
     }

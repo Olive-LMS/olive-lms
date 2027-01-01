@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { units } from '@/db/schema'
+import { movedTo, startOf } from '@/lib/zoned-time'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { taughtCourse } from '@/server/queries/taught-courses'
 import { invalid, ok, refused, type Actor, type MessageKey, type Result } from './operation'
 import {
@@ -16,13 +18,13 @@ import {
 } from './outline'
 import { requiredText } from './text'
 
-/** When a unit opens, read into the three columns that hold it. */
+/** When a unit opens, read into what the three columns that hold it are written from. */
 const release = z
   .discriminatedUnion(
     'kind',
     [
       z.object({ kind: z.literal('immediate') }),
-      /** From the start of a day, in UTC. */
+      /** From the start of a day, where the institution is. */
       z.object({
         kind: z.literal('onDate'),
         on: z.iso.date('outline.unit.releaseDate' satisfies MessageKey),
@@ -34,7 +36,7 @@ const release = z
   )
   .transform((rule) => ({
     releaseKind: rule.kind,
-    releaseAt: rule.kind === 'onDate' ? `${rule.on}T00:00:00.000Z` : null,
+    releaseOn: rule.kind === 'onDate' ? rule.on : null,
     releaseAfterUnitId: rule.kind === 'afterUnit' ? rule.unitId : null,
   }))
 
@@ -69,7 +71,9 @@ export async function addUnit(
   if (!course) return refused({ code: 'not_found' })
   const parsed = newUnit.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
-  const { title, release: rule } = parsed.data
+  const { releaseOn, ...rule } = parsed.data.release
+  const { title } = parsed.data
+  const { timeZone } = await getInstitutionSettings(actor.orgId)
 
   return editOutline(course.id, async (tx): Promise<Result<Unit>> => {
     const siblings = await unitsOf(tx, course.id)
@@ -83,6 +87,7 @@ export async function addUnit(
         ordinal: (siblings.at(-1)?.ordinal ?? 0) + 1,
         title,
         ...rule,
+        releaseAt: releaseOn && startOf(releaseOn, timeZone),
         createdAt: now,
       })
       .returning()
@@ -102,12 +107,15 @@ export async function updateUnit(
   if (!course) return refused({ code: 'not_found' })
   const parsed = changedUnit.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
-  const { unitId, title, release: rule } = parsed.data
+  const { releaseOn, ...rule } = parsed.data.release
+  const { unitId, title } = parsed.data
+  const { timeZone } = await getInstitutionSettings(actor.orgId)
 
   return editOutline(course.id, async (tx): Promise<Result<Unit>> => {
     const siblings = await unitsOf(tx, course.id)
     const after = rule.releaseAfterUnitId
-    if (!siblings.some((u) => u.id === unitId)) return refused(GONE)
+    const current = siblings.find((u) => u.id === unitId)
+    if (!current) return refused(GONE)
     if (after !== null && !siblings.some((u) => u.id === after)) return refused(GONE)
     if (after !== null && wouldLoop(siblings, unitId, after)) {
       return refused({
@@ -115,9 +123,10 @@ export async function updateUnit(
         message: 'outline.unit.waitsForItself' satisfies MessageKey,
       })
     }
+    const releaseAt = releaseOn && movedTo(releaseOn, startOf, current.releaseAt, timeZone)
     const [unit] = await tx
       .update(units)
-      .set({ title, ...rule })
+      .set({ title, ...rule, releaseAt })
       .where(eq(units.id, unitId))
       .returning()
     return ok(unit!)

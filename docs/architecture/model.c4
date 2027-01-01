@@ -192,7 +192,7 @@ model {
 
     lib = code 'Shared library' {
       #shared
-      description 'Settings, formatting, addresses, formatted text'
+      description 'Settings, days and times, formatting, addresses, formatted text'
       metadata { path 'src/lib' }
     }
     i18n = code 'Interface text' {
@@ -328,7 +328,7 @@ model {
   olive.server.queries -[uses]-> olive.server.derive 'works out progress'
   olive.server.queries -[uses]-> olive.server.grading 'works out grades'
 
-  olive.server.operations -[uses]-> olive.server.queries 'open to them? taught by them?'
+  olive.server.operations -[uses]-> olive.server.queries 'open to them? taught by them? in which time zone?'
   olive.server.operations -[uses]-> olive.server.derive 'is it still open?'
   olive.server.operations -[uses]-> olive.server.files 'claims uploads'
   olive.server.operations -[uses]-> olive.server.db 'writes'
@@ -337,7 +337,7 @@ model {
   olive.server.learning -[uses]-> olive.server.operations 'completes, saves notes, hands in'
 
   olive.server.teaching -[uses]-> olive.server.auth
-  olive.server.teaching -[uses]-> olive.server.queries 'which courses?'
+  olive.server.teaching -[uses]-> olive.server.queries 'which courses? in which time zone?'
   olive.server.teaching -[uses]-> olive.server.operations 'changes the outline and material'
   olive.server.teaching -[uses]-> olive.server.db 'writes'
 

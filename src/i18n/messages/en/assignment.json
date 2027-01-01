@@ -6,11 +6,11 @@
     "missing": "Missing",
     "to-do": "To do"
   },
-  "facts": "Due {date} · {points, plural, one {# point} other {# points}}. {late}",
+  "facts": "Due {date, date, deadline} · {points, plural, one {# point} other {# points}}. {late}",
   "late": {
     "accepted": "Late work is accepted, and shown as late.",
     "refused": "Late work isn’t accepted.",
-    "until": "Late work is accepted until {date}."
+    "until": "Late work is accepted until {date, date, deadline}."
   },
   "mark": "Your mark",
   "markOutOf": "{points, number} / {possible, number}",
@@ -31,7 +31,7 @@
     "linkHint": "Starting with https://. Check that your teacher is allowed to open it.",
     "files": "Files",
     "filesHint": "Up to {max, plural, one {# file} other {# files}}, {limit, number} MB each.",
-    "done": "Handed in {date}.",
+    "done": "Handed in {date, date, deadline}.",
     "badLink": "Paste the whole link, starting with https://.",
     "tooManyFiles": "Hand in at most {maximum, plural, one {# file} other {# files}} at a time.",
     "badAnswer": "Write your answer again. It was empty or could not be read.",
@@ -45,6 +45,6 @@
     "title": "What you handed in",
     "attempt": "Attempt {number, number}",
     "late": "Late",
-    "receipt": "Handed in {date} · Receipt {id}"
+    "receipt": "Handed in {date, date, deadline} · Receipt {id}"
   }
 }

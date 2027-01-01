@@ -4,7 +4,7 @@ import type { CalendarEvent } from '@/fixtures/types'
 import { deriveNowLine, layoutDayEvents, type DayWindow } from './day-layout'
 
 const WINDOW: DayWindow = {
-  dayStartsAt: '2026-05-20T00:00:00.000Z',
+  opensAt: '2026-05-20T08:00:00.000Z',
   startHour: 8,
   endHour: 18,
   hourPx: 80,
@@ -189,7 +189,7 @@ describe('layoutDayEvents', () => {
     // malformed. Asserting an empty array is the point: a NaN bound taints
     // every event's clamp, not just a malformed row's, so the correct
     // answer is nothing, the same as `deriveNowLine` returns for this input.
-    const brokenWindow = { ...WINDOW, dayStartsAt: 'nonsense' }
+    const brokenWindow = { ...WINDOW, opensAt: 'nonsense' }
     const laid = layoutDayEvents(
       [at('a', '09:00', '10:00'), at('b', '11:00', '12:00')],
       brokenWindow,
@@ -210,13 +210,14 @@ describe('layoutDayEvents', () => {
 
 describe('deriveNowLine', () => {
   it('places the marker at the current time within the day being viewed', () => {
-    const line = deriveNowLine('2026-05-20T12:30:00.000Z', WINDOW)
+    const now = '2026-05-20T12:30:00.000Z'
+    const line = deriveNowLine(now, WINDOW)
     // 12:30 is four and a half hours into an 08:00 grid.
-    expect(line).toEqual({ topPx: 360, timeLabel: '12:30' })
+    expect(line).toEqual({ topPx: 360, at: now })
   })
 
   it('has no marker on a day that is not today', () => {
-    const tomorrow = { ...WINDOW, dayStartsAt: '2026-05-21T00:00:00.000Z' }
+    const tomorrow = { ...WINDOW, opensAt: '2026-05-21T08:00:00.000Z' }
     expect(deriveNowLine('2026-05-20T12:30:00.000Z', tomorrow)).toBeNull()
   })
 
@@ -228,8 +229,10 @@ describe('deriveNowLine', () => {
     expect(deriveNowLine('2026-05-20T20:00:00.000Z', WINDOW)).toBeNull()
   })
 
-  it('pads the label so the column of times stays aligned', () => {
-    expect(deriveNowLine('2026-05-20T09:05:00.000Z', WINDOW)?.timeLabel).toBe('09:05')
+  it('counts from the moment the grid opens, wherever that is', () => {
+    // Eight in the morning in Kathmandu, and five past nine.
+    const window = { ...WINDOW, opensAt: '2026-05-20T02:15:00.000Z' }
+    expect(deriveNowLine('2026-05-20T03:20:00.000Z', window)?.topPx).toBe((65 / 60) * 80)
   })
 
   it('has no marker when now cannot be parsed', () => {
@@ -237,21 +240,21 @@ describe('deriveNowLine', () => {
   })
 
   it("has no marker when the window's day cannot be parsed", () => {
-    const brokenDay = { ...WINDOW, dayStartsAt: 'nonsense' }
+    const brokenDay = { ...WINDOW, opensAt: 'nonsense' }
     expect(deriveNowLine('2026-05-20T12:30:00.000Z', brokenDay)).toBeNull()
   })
 
   it('includes the marker at the instant the grid opens', () => {
     expect(deriveNowLine('2026-05-20T08:00:00.000Z', WINDOW)).toEqual({
       topPx: 0,
-      timeLabel: '08:00',
+      at: '2026-05-20T08:00:00.000Z',
     })
   })
 
   it('includes the marker at the instant the grid closes', () => {
     expect(deriveNowLine('2026-05-20T19:00:00.000Z', WINDOW)).toEqual({
       topPx: 880,
-      timeLabel: '19:00',
+      at: '2026-05-20T19:00:00.000Z',
     })
   })
 })

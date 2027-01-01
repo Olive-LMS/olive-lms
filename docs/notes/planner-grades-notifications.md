@@ -125,12 +125,10 @@ that turns a course's grade items into the week-by-week table it displays.
 items, categories, grades, grading scheme, and the term's `startsOn`, and
 returns one `GradeWeekView` per week that actually has an item due in it —
 weeks run Monday-to-Sunday from the term start, counting from 1, and a week
-with nothing due does not appear at all. `weekNumberOf` reads every date
-through `Date.UTC`/`getUTC*` rather than local time, the same discipline
-`day-layout.ts` already applies to the planner grid: a bare due-date string
-parsed at local midnight can resolve to a different calendar day depending on
-where the reader's server or browser sits, and a shift of one day at a
-Sunday/Monday boundary moves an item into the wrong week entirely.
+with nothing due does not appear at all. `weekOfTerm` counts the week from the
+day `dueAt` falls on in the institution's zone: work due at 23:59 on a Sunday in
+New York is stored as Monday morning in UTC, and it belongs to the week that is
+ending.
 
 An item whose `categoryId` isn't in the `categories` list it was given is
 dropped, not defaulted to a placeholder category — the caller is expected to
@@ -310,132 +308,88 @@ floor," for the identical reason (`0.6` doesn't cross `60` either); and
 assertion catches `0.833…` directly — every week-level `percent` and
 `isPassing` value in the run stays correct throughout.
 
-Which week a date falls in has its own guard, at the source rather than in
-this file — see the next entry.
+The day a week is counted from comes from `dayOf`. The next entry says how every
+day does.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
-## UTC-safe date arithmetic: guarding it at the source, not at one boundary
+## Days and times: whose clock, and the scan that asks
 
-**Audience:** Contributors adding or reviewing any module that turns a
-stored ISO timestamp into a calendar day, a week number, or a relative label
-— today `grade-weeks.ts`, `format.ts`, `server/queries/dashboard.ts`,
-`server/derive/day-layout.ts`, `server/queries/planner.ts`, and
-`components/olive/planner/mini-calendar.tsx` — and anything added under
-`src/` after them.
+**Audience:** Contributors adding anything that shows, groups by, or is typed as
+a date.
 
-**Public surface:** `src/lib/date-safety.test.ts`, and the `TZ` pin in
-`vitest.config.ts` and `playwright.config.ts`. The scan reads every non-test
-`.ts` and `.tsx` module under `src/` for seven local-timezone `Date`
-accessors — `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
-`getMinutes`, `getSeconds` — and fails, naming the file and the accessor, if
-it finds one. Nothing in this codebase reads a date field through one of
-these; every date field goes through the matching `getUTC*` accessor
-instead, in `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`, in
-`format.ts`'s `timeSince`, `formatEventTime`, and `weekOfTerm`,
-in `dashboard.ts`'s search for the Monday that opens the current week, in
-`day-layout.ts`'s `deriveNowLine`, in `planner.ts`'s weekday and
-day-of-month labelling, and in `mini-calendar.tsx`'s `dateFromIso`.
+**Public surface:** `src/lib/zoned-time.ts`; `getInstitutionSettings` from
+`src/server/queries/institution.ts`; `formats` from `src/i18n/formats.ts`;
+`src/lib/date-safety.test.ts`; `TEST_TIME_ZONE`.
 
-**What a reader must understand:** The same instant reads as a different
-calendar day depending on the reader's timezone — a bare due date read
-through `getMonth`/`getDate` instead of `getUTCMonth`/`getUTCDate` moves an
-item into the wrong week for roughly half the world's readers, and is
-invisible on a UTC-zoned CI runner and on most contributors' own machines.
-A regression test built around one boundary date only catches this if
-whatever machine happens to run it sits on the wrong side of UTC at the
-moment it runs. This guard reads source instead, so the answer no longer
-depends on where or when the suite executes.
+**What a reader must understand:** What is stored is an instant, in UTC. Which
+day that is depends on where, so every function that turns one into a day or a
+time, or back, takes `timeZone`, just as one that needs to know when takes `now`.
+A page or an action gets it from `getInstitutionSettings(user.orgId)` and passes it
+down beside `now`. An operation keeps its `(actor, input, now)` and asks for
+`getInstitutionSettings(actor.orgId)` itself. A bare day, such as a term's first, is
+a string like `2026-03-05` and is in no zone.
 
-That difference is not hypothetical. Running `pnpm vitest run
-src/server/derive/grade-weeks.test.ts` with `weekNumberOf`'s `getUTC*` calls
-swapped for their local equivalents fails "draws the week boundary at Monday
-00:00 UTC, not a moment before or after it" — whose two items sit thirty
-minutes either side of that boundary and land in different weeks at any
-non-zero offset. Changing the pin itself to `UTC` makes the identical
-mutation pass, the boundary test included: at zero offset, local getters and
-`getUTC*` getters return the same numbers, so the mutated code computes
-exactly the same answer the correct code would. The pin has to be edited to
-see this — a `TZ=` in front of the command does not do it, because
-`vitest.config.ts` sets `process.env.TZ` itself and so wins over whatever
-the shell exported. That is the point of setting it there: the suite's zone
-is a property of the repository, not of the machine. A regression test built
-around one boundary date is exactly as timezone-dependent as the bug it
-exists to catch.
+Writing a date out is the last step, and next-intl does it. A query returns the
+instant, and the page or component gives it to `format.dateTime` or to a message
+that says `{date, date, deadline}`. `src/i18n/request.ts` tells next-intl the
+institution's zone and locale for each request, so a component cannot leave them
+out. `formats` names each way a date is written, by what it is for. The locale
+decides the order, the names and the clock: a deadline is `Wed, May 20, 11:59 PM
+GMT+4` in `en` and `Wed 20 May, 23:59 GST` in `en-GB`. To write out a bare day,
+give it the instant that day begins, `startOf(day, timeZone)`.
 
-Two things follow from that. `pnpm vitest run src/lib/date-safety.test.ts`
-fails the same mutation in any zone, at the source, failing "never reads a
-date field through a local-timezone accessor" and naming
-`src/server/derive/grade-weeks.ts: getFullYear`, `: getMonth`, and
-`: getDate` — each twice, once for `start`'s three accessors and once for
-`at`'s. And the zone is no longer whatever the machine running the suite
-happens to sit in: `vitest.config.ts` and `playwright.config.ts` both pin
-`America/Los_Angeles`, Playwright setting it for the browser context and for
-the Next server it drives. The negative offset is the point — at UTC the two
-readings agree, so every bug of this class passes.
+`startOf` and `endOf` turn a typed day into an instant. `endOf` is a minute
+before the next day starts, and not 23:59 looked up, because there can be two of
+those or none: clocks go back at midnight in Santiago, and forward from 23:00 in
+Nuuk. `startOf` is the first moment of the day, which is one o'clock on the day
+Santiago skips midnight. The planner's grid starts at `hourOf(day, 8)`, which is
+not always eight hours after the day does.
 
-The two guards answer different questions and neither replaces the other.
-The scan reads what a module writes; the pin catches what a library does
-with a date the module hands it, which no scan of this codebase's own source
-can see. `Calendar` passes `timeZone: 'utc'` to `react-day-picker` for
-exactly that reason: its default `DateLib` resolves a day's year, month and
-date through the runtime's local accessors, so at a negative offset the
-instant for the first of a month renders as the last day of the previous
-one — the caption showing April over a screen showing May, with every event
-dot and the highlighted day a day early.
+A form shows only the day of a stored instant. `movedTo` keeps the instant when
+that day comes back unchanged, so correcting a title does not move a deadline
+that was stored for another time of day.
 
-Correctness aside, the scanner itself has to be provably capable of finding
-what it's looking for, so it doesn't pass merely because nothing is wrong.
-Its own `describe('the local-accessor scanner', …)` block unit-tests the
-pure `localAccessorsIn` function against inline snippets — a bare call, one
-spaced before its parens, one mid-expression, one chained off a fresh `Date`
-— and separately confirms what it must _not_ flag: `getUTCFullYear`, which
-shares a suffix with `getFullYear` but is a distinct identifier, and a call
-named inside a comment or inside a string literal rather than written as
-code. It parses a real AST (the `typescript` package, the same tool
-`fixtures.test.ts`'s banned-key scanner already uses) rather than matching
-text, which is what makes all three safe by construction rather than by a
-regex written carefully enough. A separate "has date-handling
-modules to scan" test guards against the failure mode `fixtures.test.ts`'s
-"has fixture files to scan" guards against for the same reason: a scan of
-zero files and a scan that found nothing wrong are indistinguishable in
-their output, so an empty `scannedFiles` list has to fail loudly on its own
-rather than let the accessor check pass by vacuum.
+**How to use it:** `date-safety.test.ts` reads every file under `src/` except
+tests and `src/test/`, and fails on a `Date` field in either zone (`getDay`,
+`getUTCDay`, `setHours`), a date written out by `Date` (`toLocaleDateString`),
+`Date.UTC`, `new Date(year, month)`, a `DateTimeFormat` with no zone, a day or
+time cut out of an instant (`slice(0, 10)`, `split('T')`), a time of day glued to
+a day (`T00:00:00.000Z`), `'UTC'` written as the zone, `Temporal.Now`, and an
+import of a date library. Use `zoned-time.ts` instead, adding to it if it lacks
+what you need. `ALLOWED` in the scan lists what is let through, call by call, and
+an entry nothing needs any more fails as well.
 
-**Why it is this way:** The scan covers `src/` whole rather than the
-directories that hold date arithmetic today. Naming roots means deciding, in
-advance, where such arithmetic is allowed to appear — and a date computation
-that lands outside them is not caught, it is simply never read, which in a
-passing run looks exactly like a file that was read and found clean. Six
-files under `src/` extract a calendar field from an instant:
-`grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`; `format.ts`'s
-`timeSince`, `formatEventTime` and `weekOfTerm`;
-`server/queries/dashboard.ts`'s search for the Monday that opens the current
-week; `server/derive/day-layout.ts`'s `deriveNowLine`;
-`server/queries/planner.ts`'s week-grid day headers; and
-`components/olive/planner/mini-calendar.tsx`, which reads a viewed day's
-`getUTCFullYear`/`getUTCMonth` to build the month it hands `Calendar`. That
-last one is a component, which is the whole argument for the wider scope:
-date arithmetic does not stay in the two directories where it started.
-`server/derive/unit-state.ts` and `server/queries/course-detail.ts`, by
-contrast, only ever compare raw millisecond instants through `Date.parse`,
-never extract a calendar field from either side, and so have no
-local-vs-UTC question to get wrong in the first place — scanning them costs
-nothing and finds nothing, which is the correct answer, not an oversight.
+**Gotchas:** The scan reads names, not types. `rows.slice(0, 10)` fails although
+it is a list, and a named constant says more there anyway. It does not see a date
+worked out in SQL, or a slice whose ends are variables.
 
-`.tsx` files are read as `.tsx`. TypeScript decides whether to parse JSX
-from the filename it is handed, and a component parsed under a `.ts` name
-recovers from the resulting syntax errors without throwing, returning an
-AST missing most of the file — a clean report on a file it barely read. The
-scan passes each real path through, and "finds an accessor called inside
-JSX" is the case that holds it there. "Reaches components, not only server
-and library modules" is a second guard against the same blind spot from the
-other side: dropping `.tsx` from the walk would still leave hundreds of
-`.ts` modules in the list, so a count-based vacuity check would keep
-passing while every component went unread. Test files are excluded the same
-way `theme.test.ts`'s colour-literal scan excludes `.test.tsx` files: this
-guards production date arithmetic, not whatever a spec happens to construct
-while asserting on it.
+`zoned-time.ts` is for the server. Components in the browser are handed instants to
+write out and bare days, and `Calendar` is given each day as midnight UTC and told
+to read it there. `Calendar` names its months and days in English for every locale.
+
+A deadline names its zone. Where the locale has no short name for it, the offset is
+shown: in `en`, Los Angeles has `PDT` and Dubai only `GMT+4`.
+
+`Intl` puts a narrow no-break space before `AM` and `PM`. Testing Library and
+Playwright read it as a space; a pattern or a plain string comparison has to allow
+for it with `\s`.
+
+**Why it is this way:** The zone is a parameter so that no function can answer
+for the wrong place without somebody having passed it, and so that a test names
+its zone. Reading the machine's zone would make a deadline depend on how a server
+is set up.
+
+Finding the instant a local time happens is the part that is easy to get nearly
+right. `Intl` converts one way only, and Node 24 has `Temporal` only behind a
+flag. `temporal-polyfill` is the standard's own API over the runtime's `Intl`, so
+it knows every zone setup accepts, and it can be dropped for the built-in one. Nothing else imports it.
+
+The unit tests run in two zones in continuous integration, one behind UTC and one
+ahead. That is the machine's zone and not the institution's: it catches a library
+that reads the machine's clock, which no scan of this code would see. `Calendar`
+passing `timeZone: 'utc'` to `react-day-picker` is there for that, because the
+library's default would show the day before to anyone west of Greenwich.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -494,7 +448,7 @@ rendered with `NaN` geometry. `Date.parse` returns `NaN` for input it cannot
 read, and `NaN` fails every ordering comparison — including `end < start` —
 so that check cannot be trusted to catch a malformed row on its own;
 `rawStart` and `rawEnd` are checked for finiteness before either is clamped.
-The window's own `dayStartsAt` gets the same treatment, and it has to be
+The window's own `opensAt` gets the same treatment, and it has to be
 checked separately: a `NaN` `windowStart`/`windowEnd` taints `Math.max`
 and `Math.min` for _every_ event's clamp regardless of how well-formed that
 event's own dates are, so one malformed window would otherwise produce a
@@ -561,11 +515,11 @@ output instead of absent.
 
 The window-level guard is necessary independently of the event-level one:
 with only `rawStart`/`rawEnd` checked, a window built from an unparseable
-`dayStartsAt` still returns every event in a call — none dropped, all of
+`opensAt` still returns every event in a call — none dropped, all of
 them present with `topPx: NaN, heightPx: NaN` — because a `NaN` bound
 poisons `Math.max`/`Math.min` no matter what the event's own dates say. The
 regression test feeds two entirely well-formed events into a window whose
-`dayStartsAt` is `'nonsense'` and asserts the array comes back empty, not
+`opensAt` is `'nonsense'` and asserts the array comes back empty, not
 merely that nothing in it is `NaN` — a looser assertion would pass on the
 broken code too. Removing the window-level guard reproduces exactly that,
 `expected [ { id: 'a', topPx: NaN, … }, { id: 'b', topPx: NaN, … } ] to
@@ -625,20 +579,15 @@ that needs to decide whether "now" belongs on the grid currently on screen.
 Consumes `DayWindow`.
 
 **What a reader must understand:** `deriveNowLine(now, grid)` returns
-`{ topPx, timeLabel }` or `null`. `now` is a caller-supplied ISO timestamp,
-never read from the system clock, and every field derived from it goes
-through a `getUTC*` accessor — `getUTCHours`/`getUTCMinutes` for the label,
-not a local-time equivalent, because a marker positioned from local time
-would sit at a different height depending on where the page renders.
-`windowStart` and `windowEnd` are computed the same way `layoutDayEvents`
-computes them directly above — `grid.dayStartsAt` parsed once into `dayMs`,
-then `dayMs + startHour * HOUR_MS` and `dayMs + (endHour + 1) * HOUR_MS` —
-so the grid's calendar day and its hour range are not two separate checks;
+`{ topPx, at }` or `null`. `now` is a caller-supplied ISO timestamp, never read
+from the system clock, and comes back as `at` for `NowLine` to write out.
+`windowStart` and `windowEnd` come from `boundsOf(grid)`, as they do in
+`layoutDayEvents`: `grid.opensAt`, the instant `startHour` comes round on the
+viewed day, and as many hours after it as the grid has rows. So the grid's
+calendar day and its hour range are not two separate checks;
 they collapse into one pair of absolute-timestamp comparisons. `now` outside
 `[windowStart, windowEnd]` returns `null`; inside it, `topPx` scales the
-offset by `grid.hourPx` and `timeLabel` is `HH:MM`, zero-padded so a 09:05
-marker's label reads `'09:05'`, not `'9:5'` — the padding keeps the label
-column aligned with the grid's own hour labels. The interval is written with
+offset by `grid.hourPx`. The interval is written with
 square brackets deliberately: `nowMs` exactly equal to `windowStart` or
 `windowEnd` counts as inside it, so the grid's opening and closing instants
 both carry a marker. This is a deliberate difference from `layoutDayEvents`,
@@ -646,7 +595,7 @@ which drops an event clamped down to a single instant at either edge — a
 marker has no duration to clamp in the first place, so there is no
 touch-versus-overlap question to ask of it; the instant it names is on the
 grid or it isn't, and 08:00/19:00 genuinely are. `now` or
-`grid.dayStartsAt` failing to parse is treated as off the grid, not as a
+`grid.opensAt` failing to parse is treated as off the grid, not as a
 marker at an unreadable position: `nowMs`, `windowStart`, and `windowEnd`
 are all checked for finiteness before the range comparison runs, because
 `Date.parse` returns `NaN` for input it cannot read and every comparison
@@ -657,7 +606,7 @@ hardcodes its now-marker at 12:30 in both markup and stylesheet, so it draws
 a "now" line on every day a reader opens, including a week that hasn't
 happened yet. Five of the nine test cases exist purely to pin the null path:
 a day other than the one `grid` represents, an hour before the grid opens,
-an hour after it closes, and `now` or `grid.dayStartsAt` failing to parse.
+an hour after it closes, and `now` or `grid.opensAt` failing to parse.
 Two more pin the opposite — that the grid's exact opening and closing
 instants still carry a marker rather than falling into that same null path.
 
@@ -666,29 +615,25 @@ day and the hour range into one number pair, there is no independent "is
 this the right day" branch to test in isolation from the hour bounds —
 disabling the lower-bound comparison (`nowMs < windowStart`) would break both
 the wrong-day case and the before-the-grid-opens case together, each
-returning a marker (`{ topPx: -1560, timeLabel: '12:30' }` and
-`{ topPx: -160, timeLabel: '06:00' }`) where `null` is expected. That the day
+returning a marker (1560 and 160 pixels above the top of the grid) where `null`
+is expected. That the day
 and the hour range share one check is not a coverage gap so much as the
-honest shape of the arithmetic — `dayStartsAt` is never compared on its own;
-it only ever appears added to an hour offset. What is independent of that
-conflation is that `dayStartsAt` itself, not `now`'s own calendar day, has to
-be the anchor: replacing `dayMs`'s source with `now`'s own date (as if the
+honest shape of the arithmetic. What is independent of that
+conflation is that `opensAt` itself, not `now`'s own calendar day, has to
+be the anchor: working the bounds out from `now`'s own date (as if the
 grid always represented whatever day `now` falls on) would break only the
 wrong-day test and none of the others, because the two hour-boundary tests
-already keep `now` and `grid.dayStartsAt` on the same day. The upper bound
+already keep `now` and `grid.opensAt` on the same day. The upper bound
 (`nowMs > windowEnd`) is independent of both — disabling it alone would break
-only the after-the-grid-closes case. The padding is independently pinned
-too: removing `padStart` would turn `'09:05'` into `'9:5'`, wrong only for
-that one case.
+only the after-the-grid-closes case.
 
 The finiteness guard is independent of the range checks above it in the same
 way: removing it would reproduce the exact failure it exists to prevent —
-`deriveNowLine('not-a-date', WINDOW)` returns `{ topPx: NaN, timeLabel:
-'NaN:NaN' }` instead of `null`, and a window whose `dayStartsAt` can't parse
-returns `{ topPx: NaN, timeLabel: '12:30' }` instead of `null`. Both
+`deriveNowLine('not-a-date', WINDOW)` returns a `topPx` of `NaN` instead of
+`null`, and so does a window whose `opensAt` can't parse. Both
 functions in this file are pure: `deriveNowLine` and `layoutDayEvents` take
 their window as a plain argument and read the system clock nowhere, so
-constructing a window whose `dayStartsAt` actually parses is the caller's
+constructing a window whose `opensAt` actually parses is the caller's
 responsibility, not something either function can enforce — what they
 guarantee is that failing to meet that responsibility yields nothing (`null`
 here, `[]` in `layoutDayEvents`) rather than a result built from unusable
@@ -697,8 +642,8 @@ arithmetic.
 The inclusive boundary is independent of the null-path checks above it, not
 merely consistent with them: changing the range check from `<`/`>` to
 `<=`/`>=` would fail only the two instant tests — `deriveNowLine` at exactly
-`windowStart` and exactly `windowEnd` both flip from a marker (`{ topPx: 0,
-timeLabel: '08:00' }` and `{ topPx: 880, timeLabel: '19:00' }`) to `null` —
+`windowStart` and exactly `windowEnd` both flip from a marker (at 0 and at 880
+pixels) to `null` —
 while leaving every other case in the `describe` block unaffected.
 
 **Wiki page this feeds:** Architecture-Overview.md
@@ -714,10 +659,10 @@ notifications.
 `notifications` from `src/fixtures/notifications.ts` and `timeSince`
 from `src/lib/format.ts`.
 
-**What a reader must understand:** `getNotifications(userId, now)` filters
+**What a reader must understand:** `getNotifications(userId, now, timeZone)` filters
 `notifications` to the named learner, sorts the result newest-first by
 `occurredAt`, then maps each row to a `NotificationView` — `ago` from
-`timeSince(n.occurredAt, now)`, and `isUnread` from `n.readAt === null`
+`timeSince(n.occurredAt, now, timeZone)`, and `isUnread` from `n.readAt === null`
 rather than a second stored field, matching the discipline
 `src/fixtures/notifications.ts`'s own comment lays out. `unreadCount` applies
 that same `readAt === null` test to the already-owner-filtered rows, not a
@@ -777,8 +722,8 @@ implementations, not just the correct one. Hardcoding `ago` to the
 unit `now` would fail only one of the two calls that read it — the first still
 reads `now` by coincidence, but the second, against
 `'2026-05-21T10:00:00.000Z'`, expects `yesterday` and would get the
-hardcoded value instead. Reading a different field — `timeSince(n.id,
-now)` in place of `timeSince(n.occurredAt, now)` — fails the same case a
+hardcoded value instead. Reading a different field — `n.id` in place of
+`n.occurredAt` — fails the same case a
 different way, because an id string doesn't parse as a date at all: it would
 count `NaN` days where the unit `now` is expected. Together the two
 failure modes confirm the value is genuinely wired to `occurredAt` and to the
@@ -808,11 +753,11 @@ into an hour grid, a now-line, and the dates a month calendar should dot.
 `PlannerView`, and `DAY_WINDOW` in `src/server/queries/planner.ts`. Consumes
 `layoutDayEvents`, `deriveNowLine`, and `DayWindow` from
 `src/server/derive/day-layout.ts`; `enrolledCourses` from
-`src/server/queries/enrollment.ts`; `formatEventTime` from `src/lib/format.ts`;
+`src/server/queries/enrollment.ts`; `src/lib/zoned-time.ts`;
 `courseHref`/`lessonHref` from `src/lib/routes.ts`; `calendarEvents` from
 `src/fixtures/activity.ts`; `courses` from `src/fixtures/catalog.ts`.
 
-**What a reader must understand:** `getPlanner(userId, now, options)` scopes
+**What a reader must understand:** `getPlanner(userId, now, timeZone, options)` scopes
 `calendarEvents` to the learner's enrolled courses once (`mine`), narrows that
 to at most one kind if the caller's single-select chip asked for one
 (`filtered`), and from there assembles both the day grid and the week grid on
@@ -822,7 +767,7 @@ render off the `view` field rather than the query recomputing on request.
 `toPlannerEvents` is the one place a raw `CalendarEvent` becomes a
 `PlannerEvent`: it filters to one calendar day, hands that day to
 `layoutDayEvents` for `topPx`/`heightPx`/`column`/`columnCount`, then maps
-each surviving row through `formatEventTime`, a
+each surviving row through a
 `courseId`-to-`code` lookup, and an `href` that prefers `lessonHref` when both
 `unitId` and `lessonId` are set and falls back to `courseHref` otherwise —
 `cal_psy101_6_extra`, the supplementary lecture with no tracked lesson page,
@@ -848,10 +793,8 @@ is worse than the case a NaN-only check does catch (both functions refusing
 to compute at all against a window whose arithmetic doesn't resolve,
 returning `[]` and `null` rather than a result built from unusable dates,
 because nothing about the string parses in the first place). `isCalendarDate`
-closes this by formatting the parsed instant back to a bare date and
-requiring it to equal the string that arrived — only a string that already
-names the day it parses to survives that round trip, and a genuine calendar
-day, including a leap day, always does. `options.kind` falls back to `all`
+closes this by asking zod's `z.iso.date()`, which takes only a whole date that is
+in the calendar, including a leap day. `options.kind` falls back to `all`
 the same way, off a fixed `FILTERABLE` list of the three kinds the design's
 chip actually offers (`lecture`, `lab`, `exam` — `assignment-due` has no chip
 and no row in the fixtures either); `options.view` falls back to `day`.
@@ -861,16 +804,12 @@ and no row in the fixtures either); `options.view` falls back to `day`.
 survive the currently-selected chip", and those are different questions: a
 day with a lecture and nothing else would wrongly go dark the moment a reader
 selected the `lab` chip if `eventDates` read the same filtered array
-`dayEvents` does. `mondayOf` finds the Monday of whatever week `dateIso`
-falls in by reading `getUTCDay()` and stepping back `weekday - 1` days (`6`
-for a Sunday, which `getUTCDay()` reports as `0`); `weekDays` then walks
-Monday through Friday from there, and `week` holds that same Monday
-and the Friday four days after it, written out. Both `dayHeading` and `week` go
-through `Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', … })` rather than a
-`getUTC*` accessor chain — `date-safety.test.ts`'s scanner, which only
-recognises the seven local `Date.prototype` accessor names, has nothing to
-flag in either function, since `Intl.DateTimeFormat` is not one of the names
-it scans for.
+`dayEvents` does. `mondayOf` from `src/lib/zoned-time.ts` finds the Monday of whatever week
+`dateIso` falls in; `weekDays` then walks Monday through Friday from there, and
+`week` holds when that same Monday and the Friday four days after it begin. `dateIso`,
+`dayEvents`, `weekDays` and `eventDates` are all days in `timeZone`. Everything that
+is to be written out is returned as an instant: when each event starts, when each
+day and each hour of the grid begins, and `now`.
 
 **2026-05-20 holds four events, not three — an easy day to undercount by
 one.** `cal_psy101_6_1`, the 12:30 lab `cal_psy101_6_2`, the 13:00 lecture
@@ -895,27 +834,13 @@ enrolled.has(e.courseId))` with the unfiltered `calendarEvents` would fail
 only "shows nothing to someone enrolled in nothing" — `usr_nobody` would then
 see every enrolled learner's schedule.
 
-_The date guard, three ways._ Deleting `isCalendarDate` entirely — a bare
-`options.date ? options.date : dateKey(now)`, accepting any truthy string —
-does not merely fail an assertion, it throws: `dateIso` becomes the literal
-string `'not-a-date'`, `mondayOf` builds an `Invalid Date` from it, and
-`d.toISOString()` inside the week-grid loop raises `RangeError: Invalid time
-value` before any assertion runs, taking down all four date-fallback cases at
-once. Narrowing `isCalendarDate` back to the old
-`!Number.isNaN(Date.parse(...))` check — no round trip — fails exactly the
-three cases a NaN-only check cannot catch: `'2026-02-30'` (rolls forward to
-2026-03-02 rather than failing to parse), `'2026-05'` (fills in day `01`),
-and `'2026'` (fills in month and day). "Falls back to today when the date
-will not parse" — whose own input, `'not-a-date'`, is genuinely unparseable —
-stays unaffected by either mutation, which is exactly why a suite built only
-from that one case could never catch this: `NaN` is the failure mode a
-NaN check handles by construction. The reverse mutation — over-tightening
-the round trip by comparing the full ISO instant (`new
-Date(ms).toISOString() === date`) rather than the bare date slice — would
-fail every test that supplies an explicit `date:` option, falling back to
-today incorrectly; "accepts a genuine leap day rather than rejecting it as
-malformed" is among them, confirming that test catches a guard that swings
-too far the other way, not only one that doesn't swing far enough.
+_The date guard, two ways._ Accepting any truthy string — a bare
+`options.date ? options.date : dayOf(now, timeZone)` — throws on all four of the
+malformed dates, because `mondayOf` refuses a string that is not a day. Checking
+only `!Number.isNaN(Date.parse(...))` fails the three that `Date.parse` reads as
+some other day: `'2026-02-30'` (2 March), `'2026-05'` and `'2026'` (the first of
+each). "Accepts a genuine leap day rather than rejecting it as malformed" catches
+a guard that swings too far the other way.
 
 _`eventDates` ignoring the kind filter._ Swapping `mine.map(...)` for
 `filtered.map(...)` inside `eventDates` would fail only "dots a day when
@@ -932,18 +857,13 @@ gap the second test exists to close.
 _The week grid._ Two independent mutations bear on "builds a Monday-to-Friday
 week with each day on its own date and its own events," which asserts the
 full five-date sequence rather than looking up one date at a time. Dropping
-the `i * DAY_MS` offset (`new Date(monday.getTime())` for every day)
+the day's own offset (`addDays(monday, 0)` for every day)
 reproduces "the same day five times" directly: the returned `dateIso` array
 would read `['2026-05-18', '2026-05-18', '2026-05-18', '2026-05-18',
-'2026-05-18']` against an expected ascending sequence. Changing `mondayOf`'s
-`back` calculation from `weekday - 1` to `weekday` (a plausible off-by-one,
-treating Wednesday's `getUTCDay()` of `3` as three days back rather than two)
-shifts the whole week one day early and would fail two tests together — the
-week-grid test itself, and "headings read the viewed date in UTC, whatever
-day is on screen," whose `week` assertion also reads `mondayOf`'s
-output and catches the same shift independently, reading `'Sunday, 17 May
-2026'` to `'Thursday, 21 May 2026'` against an expected Monday-to-Friday
-span.
+'2026-05-18']` against an expected ascending sequence. A `mondayOf` that steps
+back one day too many shifts the whole week and would fail two tests together —
+the week-grid test itself, and "heads the screen with the day and the week being
+viewed," whose `week` would begin on Sunday, 17 May and end on Thursday, 21 May.
 
 That same week-grid test's ordering claim needs its own proof of a different
 kind: the day-events test right above it — "shows only that day's events, in
@@ -977,16 +897,14 @@ for this reason, not because either assertion's own claim changed.
 _The hour gutter and `gridHeightPx`._ Both are asserted against literal
 values computed independently of the constants `getPlanner` derives them
 from, not by re-deriving the same formula inside the test — the risk this
-guards against. Dropping `hourLabel`'s `.padStart(2, '0')` would fail the
-label array, reading `'8am'` in place of `'08am'` for the opening hour and
-`'1pm'` through `'6pm'` for every afternoon one. Changing `hourCount`'s
+guards against. Changing `hourCount`'s
 formula from `endHour - startHour + 1` to `endHour - startHour` (a plausible
 off-by-one on an inclusive range) drops the grid's closing hour entirely —
-`'06pm'` missing from an otherwise-correct eleven-to-ten-element label array.
+18:00 missing, and ten hours where the test expects eleven.
 Isolating `gridHeightPx` specifically from that same off-by-one (restoring
 `hourCount`, then instead adding `DAY_WINDOW.gapPx` into the height formula
 alone) would read `890` against an expected `880`, confirming the literal
-catches a wrong height even when the label array it sits beside in the same
+catches a wrong height even when the list of hours it sits beside in the same
 test is untouched.
 
 _Field mapping._ "Maps every field a row needs, not only its id" reads one
@@ -998,8 +916,8 @@ sample event happens to hit. Reading
 would read `'crs_psy101'` against an expected `'PSY101'`. Always returning
 `courseHref` regardless of `unitId`/`lessonId` would fail the lecture's own
 `href` assertion, which expects the full `lessonHref` path. Reading
-`formatEventTime(e.endsAt)` instead of `e.startsAt` would read `'11am, 20
-May'` against an expected `'9am, 20 May'`, the lecture's start. Swapping
+`e.endsAt` into `startsAt` would give 11:00 against an expected 09:00, the
+lecture's start. Swapping
 `topPx`/`heightPx` between each other has a wide blast radius rather than a
 narrow one: because `toPlannerEvents`' own sort keys off `topPx`, corrupting
 it also scrambles the day's event order, taking down the field-mapping test
@@ -1016,13 +934,13 @@ entirely, while still calling it for `topPx`/`heightPx` — would fail only
 `day-layout.test.ts` already proves the column algorithm itself in detail,
 so this test proves only that `getPlanner` actually reads what it returns
 rather than discarding it. Building the now-line's window from
-`dateKey(now)` instead of the requested `dateIso` — using the clock's own
+`dayOf(now, timeZone)` instead of the requested `dateIso` — using the clock's own
 calendar day regardless of which day is on screen — fails differently:
 viewing `2026-05-21` while `now` sits on `2026-05-20` would draw a marker
-(`{ topPx: 160, timeLabel: '10:00' }`) where the test expects `null`,
+(at 160 pixels) where the test expects `null`,
 because the mutated window always represents `now`'s own day rather than the
 one actually being viewed. "Draws the now-line on today at the right
-offset..." asserts the exact `{ topPx, timeLabel }` pair on the default day
+offset..." asserts the exact `{ topPx, at }` pair on the default day
 rather than only its non-nullness, precisely so a correctly-wired-by-accident
 `now`/window pair — non-null for the wrong reason — would still have
 something concrete to disagree with; this mutation demonstrates the failure
@@ -1047,15 +965,13 @@ not one it knows" — `kind: 'nonsense'` would then filter to `e.kind ===
 'nonsense'`, matching nothing, where the correct behaviour is to fall back
 to `all` and return every one of that day's four events.
 
-_Headings._ Changing `dayHeadingFor`'s `weekday` option from `'long'` to
-`'short'` would read `'Wed, 20 May 2026'` against an expected `'Wednesday, 20
-May 2026'` — a reminder that `date-safety.test.ts`'s silence on this function
-is not itself proof the formatting is correct, only that it isn't wrong in
-the one specific way that scanner checks for; the literal-string assertion is
-what actually pins the format. Changing `weekEnd`'s offset from
-`monday.getTime() + 4 * DAY_MS` to `+ 5 * DAY_MS` would fail the same way,
-the week heading's closing date reading `'Saturday, 23 May 2026'` in place of
-the intended Friday.
+_Headings._ A `week` that ended five days after its Monday would end on Saturday,
+23 May in place of the intended Friday.
+
+_The zone._ "getPlanner in the institution's zone" looks at the same instants from
+Kathmandu, Los Angeles, St John's and New York. Taking eight hours after midnight
+as the top of the grid fails its two days on which New York's clocks change, and
+nothing else.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -1073,7 +989,7 @@ and `courseStanding` from `src/server/queries/enrollment.ts`;
 `groupItemsIntoWeeks` from `src/server/derive/grade-weeks.ts`;
 `deriveCourseProgress` from `src/server/derive/course-progress.ts`.
 
-**What a reader must understand:** `getGradebook(userId, courseId, now)`
+**What a reader must understand:** `getGradebook(userId, courseId, now, timeZone)`
 gates on `enrolledCourses`, which is also its tab strip, then reads `courseStanding` once for the unit chain and
 the learner's own progress and `assessmentFor` once for the course's
 categories, items and scheme and the learner's grades, and hands those to
@@ -1497,7 +1413,7 @@ The keyboard fix itself needs a real browser to prove, which is what `e2e/grades
 
 **Audience:** Contributors building the planner's hour grid around `PlannerEventCard`/`NowLine`, or anyone extending `PlannerEvent` (`src/server/queries/planner.ts`) with a field either component should start reading.
 
-**Public surface:** `PlannerEventCard` (`src/components/olive/planner/event-card.tsx`), taking `event: PlannerEvent`. `NowLine` (`src/components/olive/planner/now-line.tsx`), taking `topPx: number` and `timeLabel: string`.
+**Public surface:** `PlannerEventCard` (`src/components/olive/planner/event-card.tsx`), taking `event: PlannerEvent`. `NowLine` (`src/components/olive/planner/now-line.tsx`), taking `topPx: number` and `at: string`, the instant to write out.
 
 **What a reader must understand:** `PlannerEventCard` performs exactly one piece of arithmetic — turning `event.column`/`event.columnCount` into `left: ${(column / columnCount) * 100}%` and `width: ${100 / columnCount}%` — everything else it paints (`top`, `height`, every label) is handed to it verbatim by `getPlanner`/`layoutDayEvents`. The design's own `.event` rule places a single lane with a fixed `left: 52px; right: 10px` relative to the whole day column; that is a different job — positioning one event's lane inside the grid — done by whatever renders the hour grid around this card, not by the card itself, which only ever divides its own lane among the events sharing it.
 
@@ -1528,7 +1444,7 @@ Two of the mutations below expose a real gap in the fixtures, not just in the co
 | Visible title node removed, `aria-label` left untouched                                                  | Fails only "shows the title and course code as visible text, not only inside the link name"; every `toHaveAccessibleName` assertion remains unaffected, confirming that test alone cannot catch a title painted nowhere but the attribute                |
 | `lab` kind badge painted a raw `bg-olive` span instead of `Badge`'s `green` variant                      | Both "never paints a kind badge with --olive behind white" and "paints the lab badge in its audited pair" fail independently, confirming the two are real, non-overlapping coverage rather than one assertion doing the other's job                      |
 | `NowLine`: `top` hardcoded to `0`                                                                        | Fails only "sits where it is told"                                                                                                                                                                                                                       |
-| `NowLine`: `timeLabel` not rendered, static placeholder shown instead                                    | Fails only "announces the current time"                                                                                                                                                                                                                  |
+| `NowLine`: `at` not written out, static placeholder shown instead                                        | Fails only "announces the current time"                                                                                                                                                                                                                  |
 | `NowLine`: every `bg-destructive`/`border-destructive` replaced with `bg-accent-red`/`border-accent-red` | Fails only "never paints the time label on --accent-red"                                                                                                                                                                                                 |
 | `NowLine`: `aria-hidden="true"` added to the root                                                        | Fails only "exposes the time to the accessibility tree"; "announces the current time" remains unaffected, since `getByText` does not filter on `aria-hidden` — confirming that test alone cannot catch the marker being hidden from assistive technology |
 
@@ -1564,23 +1480,23 @@ The diagonal hatch is `PlannerDayGrid`-only, painted from `--planner-stripe` as 
 
 Every assertion in `day-grid.test.tsx`, `week-grid.test.tsx`, and the one added to `event-card.test.tsx` for the overflow fix is independently load-bearing against the mutations below.
 
-| Mutation                                                                                                                                                                            | Result                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Day grid: `dayHeading` swapped for `week.start`                                                                                                                                     | Fails only "heads the grid with the day being viewed"                                                                                                                                             |
-| Day grid: `hours.map` narrowed to `hours.slice(0, 1).map`                                                                                                                           | Fails only "labels every hour it was given"                                                                                                                                                       |
-| Day grid: `height: gridHeightPx` replaced with `minHeight: gridHeightPx`                                                                                                            | Fails only "is as tall as the grid it was given, not as tall as its contents"                                                                                                                     |
-| Day grid: now-line rendered unconditionally, with fallback values when `nowLine` is null                                                                                            | Fails only "draws no now-line on a day that is not today"                                                                                                                                         |
-| Day grid: empty-state condition inverted (`dayEvents.length === 0` → `dayEvents.length > 0`, branches unchanged)                                                                    | The grid/message branches swap, so every test that expects the grid on a non-empty day, plus the empty-day message test itself, fails                                                             |
-| Week grid: `week` ignored in favour of `dayHeading`                                                                                                                                 | Fails only "heads the grid with the week being viewed"                                                                                                                                            |
-| Week grid: every header's label and date hardcoded to `weekDays[0]` (the same day five times), keyed correctly by `dateIso`                                                         | Fails only the pairing test; Tuesday's own header (`data-week-day-header="2026-05-19"`) reads "Mon"/"18"                                                                                          |
-| Week grid: each header's `dayLabel` read from `weekDays[(i + 1) % 5]` while its `dayOfMonth` stays correct                                                                          | Fails only the same test; Monday's own header (`dateIso: '2026-05-18'`) reads "Tue" paired with "18"                                                                                              |
-| Week grid: every day's events box rendered `weekDays[0].events` regardless of which day                                                                                             | Fails only "places each day's events in that day's own column, not every column"                                                                                                                  |
-| Week grid: the now-line's `day.dateIso === view.dateIso` guard dropped, rendered in every day column                                                                                | Fails only "draws the now-line only in the column for the day being viewed"                                                                                                                       |
-| Week grid: `isEmpty` computed with `weekDays.some(...)` instead of `weekDays.every(...)`                                                                                            | The default fixture (some but not all days empty) shows the empty-week message instead of the grid, failing every test that reads inside a day column                                             |
-| Week grid: `weekDays` reversed (`[...weekDays].reverse()`) before both the header and event-column maps                                                                             | Fails only "renders the five day columns left to right…"; every keyed lookup (pairing, placement, now-line) finds its column wherever it moved to and remains unaffected                          |
-| Week grid: each header's `dayLabel`/`dayOfMonth` reconstructed from array position (`['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][i]`, `27 + i`), `day.dayLabel`/`day.dayOfMonth` never read | The pairing test (Friday's `dayOfMonth` reads `31`, not `1`) and the adversarial position test (every label/date wrong) both fail; the order test and every event/now-line test remain unaffected |
-| Week grid: `day.events.map` narrowed to `day.events.slice(0, 1).map`                                                                                                                | Fails only the placement test; Wednesday's second event ("Case Studies") goes missing, its first ("Foundations") still renders                                                                    |
-| `PlannerEventCard`: `overflow-hidden` removed from the card's class list                                                                                                            | Fails only "clips its own content at its own edge…"                                                                                                                                               |
+| Mutation                                                                                                                                                                | Result                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Day grid: `startsAt` swapped for `week.start`                                                                                                                           | Fails only "heads the grid with the day being viewed"                                                                                                                              |
+| Day grid: `hours.map` narrowed to `hours.slice(0, 1).map`                                                                                                               | Fails only "labels every hour it was given"                                                                                                                                        |
+| Day grid: `height: gridHeightPx` replaced with `minHeight: gridHeightPx`                                                                                                | Fails only "is as tall as the grid it was given, not as tall as its contents"                                                                                                      |
+| Day grid: now-line rendered unconditionally, with fallback values when `nowLine` is null                                                                                | Fails only "draws no now-line on a day that is not today"                                                                                                                          |
+| Day grid: empty-state condition inverted (`dayEvents.length === 0` → `dayEvents.length > 0`, branches unchanged)                                                        | The grid/message branches swap, so every test that expects the grid on a non-empty day, plus the empty-day message test itself, fails                                              |
+| Week grid: `week` ignored in favour of `startsAt`                                                                                                                       | Fails only "heads the grid with the week being viewed"                                                                                                                             |
+| Week grid: every header's label and date hardcoded to `weekDays[0]` (the same day five times), keyed correctly by `dateIso`                                             | Fails only the pairing test; Tuesday's own header (`data-week-day-header="2026-05-19"`) reads "Mon"/"18"                                                                           |
+| Week grid: each header's weekday read from `weekDays[(i + 1) % 5]` while its day of the month stays correct                                                             | Fails only the same test; Monday's own header (`dateIso: '2026-05-18'`) reads "Tue" paired with "18"                                                                               |
+| Week grid: every day's events box rendered `weekDays[0].events` regardless of which day                                                                                 | Fails only "places each day's events in that day's own column, not every column"                                                                                                   |
+| Week grid: the now-line's `day.dateIso === view.dateIso` guard dropped, rendered in every day column                                                                    | Fails only "draws the now-line only in the column for the day being viewed"                                                                                                        |
+| Week grid: `isEmpty` computed with `weekDays.some(...)` instead of `weekDays.every(...)`                                                                                | The default fixture (some but not all days empty) shows the empty-week message instead of the grid, failing every test that reads inside a day column                              |
+| Week grid: `weekDays` reversed (`[...weekDays].reverse()`) before both the header and event-column maps                                                                 | Fails only "renders the five day columns left to right…"; every keyed lookup (pairing, placement, now-line) finds its column wherever it moved to and remains unaffected           |
+| Week grid: each header's weekday and day of the month reconstructed from array position (`['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][i]`, `27 + i`), `day.startsAt` never read | The pairing test (Friday reads `31`, not `1`) and the adversarial position test (every label/date wrong) both fail; the order test and every event/now-line test remain unaffected |
+| Week grid: `day.events.map` narrowed to `day.events.slice(0, 1).map`                                                                                                    | Fails only the placement test; Wednesday's second event ("Case Studies") goes missing, its first ("Foundations") still renders                                                     |
+| `PlannerEventCard`: `overflow-hidden` removed from the card's class list                                                                                                | Fails only "clips its own content at its own edge…"                                                                                                                                |
 
 This is the set of mutations each assertion above catches; it is not a claim that no other wrong implementation could pass these tests.
 

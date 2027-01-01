@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import type { PlannerEvent } from '@/server/queries/planner'
 
@@ -47,12 +47,14 @@ const KIND_BADGE_VARIANT: Record<PlannerEvent['kind'], 'blue' | 'green' | 'red' 
  */
 export function PlannerEventCard({ event }: { event: PlannerEvent }) {
   const t = useTranslations('planner.event')
-  const { timeLabel, kind, title, courseCode, href, topPx, heightPx, column, columnCount } = event
+  const format = useFormatter()
+  const { kind, title, courseCode, href, topPx, heightPx, column, columnCount } = event
+  const startsAt = new Date(event.startsAt)
   const kindLabel = t(`kind.${kind}`)
   return (
     <Link
       href={href}
-      aria-label={t('name', { time: timeLabel, kind: kindLabel, title, course: courseCode })}
+      aria-label={t('name', { startsAt, kind: kindLabel, title, course: courseCode })}
       className="absolute block overflow-hidden rounded-md bg-card px-3.5 py-2.5 shadow-card-lg transition-transform hover:-translate-y-px"
       style={{
         top: topPx,
@@ -62,7 +64,7 @@ export function PlannerEventCard({ event }: { event: PlannerEvent }) {
       }}
     >
       <div className="mb-1.5 flex items-center gap-2">
-        <Badge variant="dark">{timeLabel}</Badge>
+        <Badge variant="dark">{format.dateTime(startsAt, 'event')}</Badge>
         <Badge variant={KIND_BADGE_VARIANT[kind]}>{kindLabel}</Badge>
       </div>
       <div className="truncate text-[13px] font-bold leading-[1.3] text-foreground">{title}</div>

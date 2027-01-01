@@ -6,22 +6,25 @@
 build.
 
 **Public surface:** `.github/workflows/ci.yml`; `.github/actions/setup`;
-`pnpm check` and `pnpm test:e2e`; `E2E_PORT` and `E2E_PREBUILT`.
+`pnpm check` and `pnpm test:e2e`; `E2E_PORT`, `E2E_PREBUILT` and
+`TEST_TIME_ZONE`.
 
 **What a reader must understand:** The work is split into jobs that run at the
-same time: `static`, `unit` in three parts, `build`, `e2e` in three parts that
-all use the one build, and `image`, which builds the production image, migrates
-an empty database with it and starts it. `scope` looks at what changed. A change
-to documentation alone skips the builds and the browser tests, and nothing else
-is ever skipped by guessing which tests a change affects.
+same time: `static`, `unit` in three parts for each of two time zones, `build`,
+`e2e` in three parts that all use the one build, and `image`, which builds the
+production image, migrates an empty database with it and starts it. `scope` looks
+at what changed. A change to documentation alone skips the builds and the browser
+tests, and nothing else is ever skipped by guessing which tests a change affects.
 
 The job called `ci` passes only when every other one has. It is the only name
 the branch rules know, so jobs can be added or split without touching the
 repository's settings. A job that was skipped or cancelled counts as failed.
 
 `pnpm check` runs everything but the browser tests, with one command and the
-same scripts. `E2E_PORT` gives a browser run its own ports and databases, so
-several checkouts on one machine can test at once.
+same scripts, in the first of the two zones. To run the unit tests in the other,
+as the `Australia/Lord_Howe` jobs do, use
+`TEST_TIME_ZONE=Australia/Lord_Howe pnpm test`. `E2E_PORT` gives a browser run
+its own ports and databases, so several checkouts on one machine can test at once.
 
 The browser suite starts three servers from the one build. The first holds the
 demo. The second, 1000 ports higher, has a database with no accounts in it,

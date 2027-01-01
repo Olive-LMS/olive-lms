@@ -68,25 +68,25 @@ beforeAll(loadDemoDatabase)
 
 describe('getNotifications', () => {
   it('returns only the named learner’s rows', async () => {
-    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     expect(rows.map((r) => r.id)).not.toContain('ntf_anisha_due_1')
     expect(rows.length).toBe(6)
   })
 
   it('counts only the named learner’s unread rows', async () => {
     // The fixture set holds an unread row belonging to someone else.
-    const { unreadCount } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { unreadCount } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     expect(unreadCount).toBe(2)
   })
 
   it('derives unread from the absence of a read timestamp', async () => {
-    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     expect(rows.find((r) => r.id === 'ntf_donna_due_1')!.isUnread).toBe(true)
     expect(rows.find((r) => r.id === 'ntf_donna_grade_1')!.isUnread).toBe(false)
   })
 
   it('orders rows newest first', async () => {
-    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     expect(rows[0]!.id).toBe('ntf_donna_due_1')
     expect(rows.at(-1)!.id).toBe('ntf_donna_due_2')
   })
@@ -98,7 +98,7 @@ describe('getNotifications', () => {
     // exists (mocked in above `@/fixtures/notifications`) with its three rows
     // authored middle, oldest, newest — neither ascending nor descending — so
     // only a real sort produces newest-first output here.
-    const { rows } = await getNotifications('usr_sortprobe', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_sortprobe', REFERENCE_NOW, 'UTC')
     expect(rows.map((r) => r.id)).toEqual([
       'ntf_sortprobe_new',
       'ntf_sortprobe_mid',
@@ -107,10 +107,19 @@ describe('getNotifications', () => {
   })
 
   it('labels each row relative to the clock it was given, not the system one', async () => {
-    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     expect(rows[0]!.ago).toEqual({ unit: 'now', count: 0 })
-    const later = await getNotifications('usr_donna', '2026-05-21T10:00:00.000Z')
+    const later = await getNotifications('usr_donna', '2026-05-21T10:00:00.000Z', 'UTC')
     expect(later.rows[0]!.ago).toEqual({ unit: 'yesterday', count: 1 })
+  })
+
+  it('counts the days on the institution’s calendar', async () => {
+    // Thirty-six hours on, it is still the next day in UTC and the one after in Dubai.
+    const now = '2026-05-21T22:00:00.000Z'
+    const ago = async (zone: string) =>
+      (await getNotifications('usr_donna', now, zone)).rows[0]!.ago
+    expect(await ago('UTC')).toEqual({ unit: 'yesterday', count: 1 })
+    expect(await ago('Asia/Dubai')).toEqual({ unit: 'day', count: 2 })
   })
 
   it('labels a read row from when it happened, not from when it was read', async () => {
@@ -119,14 +128,14 @@ describe('getNotifications', () => {
     // there. `ntf_donna_grade_1` occurred at 08:00 and was read at 08:30,
     // two hours and one hour before REFERENCE_NOW respectively, so only a
     // read row can tell the two fields apart.
-    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
+    const { rows } = await getNotifications('usr_donna', REFERENCE_NOW, 'UTC')
     const read = rows.find((r) => r.id === 'ntf_donna_grade_1')!
     expect(read.isUnread).toBe(false)
     expect(read.ago).toEqual({ unit: 'hour', count: 2 })
   })
 
   it('returns an empty view for a learner with nothing', async () => {
-    const view = await getNotifications('usr_nobody', REFERENCE_NOW)
+    const view = await getNotifications('usr_nobody', REFERENCE_NOW, 'UTC')
     expect(view.rows).toEqual([])
     expect(view.unreadCount).toBe(0)
   })

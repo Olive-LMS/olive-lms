@@ -15,6 +15,7 @@ import {
 import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
 import { getCollection, getMarkbook } from '@/server/queries/teaching'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { taughtCourses } from '@/server/queries/taught-courses'
 import { chosenCourse } from '@/server/teaching/access'
 
@@ -32,6 +33,7 @@ export default async function GradingPage({
   const { categories, items, students } = await getMarkbook(course)
   const item = items.find((i) => i.id === params.item)
   if (params.item && !item) notFound()
+  const { timeZone } = await getInstitutionSettings(user.orgId)
   const collection = item && (await getCollection(item))
 
   return (
@@ -117,9 +119,17 @@ export default async function GradingPage({
           courseId={course.id}
           item={item}
           assignment={collection.assignment}
+          timeZone={timeZone}
         />
       )}
-      {!item && <GradeSetup courseId={course.id} categories={categories} items={items} />}
+      {!item && (
+        <GradeSetup
+          courseId={course.id}
+          categories={categories}
+          items={items}
+          timeZone={timeZone}
+        />
+      )}
     </>
   )
 }

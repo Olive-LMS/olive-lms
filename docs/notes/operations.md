@@ -27,6 +27,10 @@ can be wrong, which for a line of text is `requiredText` from
 `src/server/operations/text.ts`, and `answer` puts it into the institution's language.
 The actions in `src/server/teaching/` write out what they say after a success instead.
 
+An operation that reads a typed day, or works out which day it is, gets the
+zone from `getInstitutionSettings(actor.orgId)`. It is stored, so the operation can
+look it up, where `now` is not.
+
 **How to use it:** Test an operation with plain values, against the in-process
 database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing
 else. It also needs an entry in `src/server/isolation.test.ts`, where an id in

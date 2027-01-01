@@ -24,9 +24,8 @@ itself, so an ordering, a join or a constraint behaves in a test as it does in
 a deployment, and it starts in about a second with nothing installed.
 
 `instant` exists because Postgres renders a timestamp in the zone its
-connection is set to. The derivations slice calendar days out of ISO strings,
-so a raw driver string could put an event on a different day depending on a
-server setting.
+connection is set to. Instants are compared and sorted as text, which only works
+while every one of them is written in UTC and to the millisecond.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -200,8 +199,9 @@ one hold the same database lock.
 
 Setup also asks for the institution's time zone and locale, and refuses either
 one if the server does not know it. The migration puts an institution that
-already exists in `UTC` and `en`. Nothing reads either value: every date on
-screen is in UTC.
+already exists in `UTC` and `en`. Every day and time is worked out in that zone:
+"Days and times" in `docs/notes/planner-grades-notifications.md` says how. The locale
+decides how a date is written, and the language and direction of the page.
 
 **Gotchas:** The zones suggested under the field are the runtime's own list,
 which leaves out names in everyday use: it has `Asia/Calcutta` and not

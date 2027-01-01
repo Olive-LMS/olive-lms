@@ -66,8 +66,9 @@ which is how this code labels a set of states, and over a default parameter.
 - Every page is rendered for each request, `/design-system` included, because the
   root layout asks whose institution it is for.
 - Before someone signs in, no institution is known. Those pages are in English.
-- Dates are still written in English by `src/lib/format.ts` and the planner's
-  query, whatever the locale.
+- Dates are written by next-intl, in the institution's time zone and the locale its
+  words are in. The formats have names in `src/i18n/formats.ts`. The month calendar is
+  the exception: `react-day-picker` names its months and days in English.
 - Teaching, administration and the sign-in pages write their text in the code.
   `eslint.config.mjs` lists them, and a folder is converted by taking its line
   out and fixing what the rule reports.

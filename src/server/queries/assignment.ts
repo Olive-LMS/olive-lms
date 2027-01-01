@@ -12,7 +12,6 @@ import {
 } from '@/db/schema'
 import type { GradeItem, RichText } from '@/fixtures/types'
 import type { FileView } from '@/lib/files'
-import { formatDeadline } from '@/lib/format'
 import { assignmentHref, courseHref } from '@/lib/routes'
 import {
   closesAt,
@@ -29,7 +28,7 @@ export type AssignmentRow = {
   itemId: string
   name: string
   href: string
-  dueLabel: string
+  dueAt: string
   status: HandInStatus
 }
 
@@ -58,7 +57,7 @@ export async function getAssignments(
     itemId: item.id,
     name: item.name,
     href: assignmentHref(courseId, item.id),
-    dueLabel: formatDeadline(item.dueAt),
+    dueAt: item.dueAt,
     status: handInStatus(
       { isMarked: gradeId !== null, attemptsMade: attemptsMade ?? 0, dueAt: item.dueAt },
       now,
@@ -70,7 +69,7 @@ export type AttemptView = {
   /** Doubles as the receipt number. */
   id: string
   attempt: number
-  whenLabel: string
+  submittedAt: string
   isLate: boolean
   body: RichText | null
   link: string | null
@@ -100,7 +99,7 @@ export async function getAttempts(
   return rows.map(({ id, attempt, submittedAt, body, link }) => ({
     id,
     attempt,
-    whenLabel: formatDeadline(submittedAt),
+    submittedAt,
     isLate: isLate(submittedAt, item.dueAt),
     body,
     link,
@@ -115,8 +114,8 @@ export type AssignmentView = {
   courseHref: string
   name: string
   pointsPossible: number
-  dueLabel: string
-  /** What happens to late work. `until` is set when it is taken for a while. */
+  dueAt: string
+  /** What happens to late work. `until` is the last moment it is taken. */
   late: { kind: 'accepted' | 'refused' } | { kind: 'until'; until: string }
   instructions: RichText | null
   accepts: { text: boolean; link: boolean; files: boolean }
@@ -184,13 +183,13 @@ export async function getAssignment(
     courseHref: courseHref(courseId),
     name: item.name,
     pointsPossible: item.pointsPossible,
-    dueLabel: formatDeadline(item.dueAt),
+    dueAt: item.dueAt,
     late:
       closes === null
         ? { kind: 'accepted' }
         : closes === item.dueAt
           ? { kind: 'refused' }
-          : { kind: 'until', until: formatDeadline(closes) },
+          : { kind: 'until', until: closes },
     instructions: assignment.instructions,
     accepts: {
       text: assignment.acceptsText,

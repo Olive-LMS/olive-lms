@@ -39,6 +39,11 @@ pnpm check:image  # after a change to how Olive is built or started; needs Docke
   new query, action, page or table fails `src/server/isolation.test.ts` until it
   is covered there; the Tenancy section of the wiki's Architecture Overview says
   how.
+- A day or a time on screen, or typed into a form, is in the institution's time
+  zone. Work it out with `src/lib/zoned-time.ts` and pass it the zone, as you pass
+  `now`. Write it out with a format from `src/i18n/formats.ts`.
+  `src/lib/date-safety.test.ts` fails on anything that reads UTC or the machine's
+  clock instead, and the unit tests run in two zones in CI.
 - External services sit behind an adapter in `src/server/adapters/`.
   Application code must not import a vendor SDK directly.
 

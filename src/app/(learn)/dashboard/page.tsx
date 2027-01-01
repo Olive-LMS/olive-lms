@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getTranslations } from 'next-intl/server'
+import { getFormatter, getTranslations } from 'next-intl/server'
 import { ActivityFeed } from '@/components/olive/activity-feed'
 import { ContinueStrip } from '@/components/olive/dashboard/continue-strip'
 import { LessonCard } from '@/components/olive/dashboard/lesson-card'
@@ -11,12 +11,12 @@ import { ClientMessages } from '@/i18n/client-messages'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { getDashboard } from '@/server/queries/dashboard'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 /**
  * The learner's weekly overview: what's scheduled this week, grouped by
- * unit, plus recent activity. `getDashboard` already returns a view model —
- * every label here is a field the query computed, not something this page
- * derives itself.
+ * unit, plus recent activity. `getDashboard` already returns a view model:
+ * this page puts its values into words and derives none of its own.
  *
  * A completed lesson recedes (`LessonCard`'s `receded` variant) rather than
  * competing for attention with what is still ahead — that rule is this
@@ -26,16 +26,18 @@ import { getDashboard } from '@/server/queries/dashboard'
 export default async function DashboardPage() {
   const user = await requireUser()
   const t = await getTranslations('dashboard')
-  const view = await getDashboard(user.id, requestNow())
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const view = await getDashboard(user.id, requestNow(), timeZone)
+  const format = await getFormatter()
+  const { number, start, end } = view.week
+  const dates = format.dateTimeRange(new Date(start), new Date(end), 'week')
 
   return (
     <>
       <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground-subtle">
-            {view.week.number === null
-              ? view.week.dates
-              : t('week', { number: view.week.number, dates: view.week.dates })}
+            {number === null ? dates : t('week', { number, dates })}
           </p>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t('title')}</h1>
         </div>

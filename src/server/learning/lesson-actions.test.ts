@@ -71,7 +71,7 @@ describe('who may act on a lesson', () => {
 
 describe('completing a lesson', () => {
   it('counts toward the course, and can be undone', async () => {
-    const percent = async () => (await getCourseDetail(who.id, 'crs_psy101', NOW))!.progress
+    const percent = async () => (await getCourseDetail(who.id, 'crs_psy101', NOW, 'UTC'))!.progress
     const before = await percent()
     await run(learning.completeLesson)
     expect((await lesson()).completed).toBe(true)
@@ -108,7 +108,7 @@ describe('the place in the video', () => {
   it('is where the lesson and the dashboard pick up again', async () => {
     await run(learning.savePosition, { seconds: '2340' })
     expect((await lesson()).positionSeconds).toBe(2340)
-    const { continueLesson } = await getDashboard(who.id, NOW)
+    const { continueLesson } = await getDashboard(who.id, NOW, 'UTC')
     expect(continueLesson).toMatchObject({ progress: 50 })
   })
 

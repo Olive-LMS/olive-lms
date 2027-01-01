@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import type { PlannerView } from '@/server/queries/planner'
 import { PlannerEventCard } from './event-card'
@@ -47,13 +47,14 @@ import { NowLine } from './now-line'
  */
 export function PlannerWeekGrid({ view }: { view: PlannerView }) {
   const t = useTranslations('planner')
+  const format = useFormatter()
   const { week, hours, weekDays, nowLine, gridHeightPx } = view
   const isEmpty = weekDays.every((day) => day.events.length === 0)
 
   return (
     <Card>
       <h2 className="mb-4 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground">
-        {t('weekOf', week)}
+        {t('weekOf', { start: new Date(week.start), end: new Date(week.end) })}
       </h2>
       {isEmpty ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{t('emptyWeek')}</p>
@@ -66,18 +67,22 @@ export function PlannerWeekGrid({ view }: { view: PlannerView }) {
               data-week-day-header={day.dateIso}
               className="py-2.5 text-center"
             >
-              <div className="text-sm font-bold text-foreground">{day.dayLabel}</div>
-              <div className="mt-1 text-[22px] font-bold text-foreground">{day.dayOfMonth}</div>
+              <div className="text-sm font-bold text-foreground">
+                {format.dateTime(new Date(day.startsAt), 'weekday')}
+              </div>
+              <div className="mt-1 text-[22px] font-bold text-foreground">
+                {format.dateTime(new Date(day.startsAt), 'dayOfMonth')}
+              </div>
             </div>
           ))}
           <div className="relative" style={{ height: gridHeightPx }}>
             {hours.map((hour) => (
               <div
-                key={hour.hour}
+                key={hour.at}
                 className="absolute text-right text-[11px] font-bold text-accent-blue-strong"
                 style={{ top: hour.topPx + 4, right: 8 }}
               >
-                {hour.label}
+                {format.dateTime(new Date(hour.at), 'hour')}
               </div>
             ))}
           </div>
@@ -92,7 +97,7 @@ export function PlannerWeekGrid({ view }: { view: PlannerView }) {
                 <PlannerEventCard key={event.id} event={event} />
               ))}
               {nowLine && day.dateIso === view.dateIso && (
-                <NowLine topPx={nowLine.topPx} timeLabel={nowLine.timeLabel} />
+                <NowLine topPx={nowLine.topPx} at={nowLine.at} />
               )}
             </div>
           ))}

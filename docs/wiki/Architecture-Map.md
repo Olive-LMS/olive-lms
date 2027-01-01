@@ -147,8 +147,8 @@ flowchart TB
   olive_server_queries -->|"works out progress"| olive_server_derive
   olive_server_queries -->|"works out grades"| olive_server_grading
   olive_server_queries -->|"reads rows"| olive_server_db
-  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
-  olive_server_teaching -->|"which courses?"| olive_server_queries
+  olive_server_operations -->|"open to them? taught by them? in which time zone?"| olive_server_queries
+  olive_server_teaching -->|"which courses? in which time zone?"| olive_server_queries
   olive_server_files -->|"enrolled? lesson open? teaches it?"| olive_server_queries
   olive_server_operations -->|"claims uploads"| olive_server_files
   olive_server_operations -->|"is it still open?"| olive_server_derive
@@ -229,7 +229,7 @@ flowchart LR
   olive_parts_lesson -->|"completes, saves notes"| olive_server_learning
   olive_parts_assignment -->|"hands in"| olive_server_learning
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
-  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
+  olive_server_operations -->|"open to them? taught by them? in which time zone?"| olive_server_queries
   olive_screens_learn -->|"who is this?"| olive_server_auth
   olive_parts_shell -->|"signs out"| olive_server_auth
   olive_server_learning --> olive_server_auth
@@ -292,9 +292,9 @@ flowchart LR
   olive_screens_admin -->|"reads terms"| olive_server_queries
   olive_screens_teach -->|"which course is shown?"| olive_server_teaching
   olive_parts_teaching -->|"saves changes"| olive_server_teaching
-  olive_server_teaching -->|"which courses?"| olive_server_queries
+  olive_server_teaching -->|"which courses? in which time zone?"| olive_server_queries
   olive_server_teaching -->|"changes the outline and material"| olive_server_operations
-  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
+  olive_server_operations -->|"open to them? taught by them? in which time zone?"| olive_server_queries
   olive_screens_admin -->|"saves terms"| olive_server_admin
   olive_screens_teach -->|"an educator?"| olive_server_auth
   olive_screens_admin -->|"an administrator?"| olive_server_auth
@@ -488,7 +488,7 @@ flowchart TB
 
 | Part                                 | Where                                                                                    | What it does                                                                                        |
 | ------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Olive: Shared library                | `src/lib`                                                                                | Settings, formatting, addresses, formatted text                                                     |
+| Olive: Shared library                | `src/lib`                                                                                | Settings, days and times, formatting, addresses, formatted text                                     |
 | Olive: Interface text                | `src/i18n`                                                                               | The message catalogue, and the language and direction an institution reads it in                    |
 | Olive: Demo data and row types       | `src/fixtures`                                                                           | The demo institution, and the types the whole application shares                                    |
 | PostgreSQL: Institution              | `src/db/schema/organizations.ts`                                                         | organizations                                                                                       |

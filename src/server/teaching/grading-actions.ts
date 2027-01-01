@@ -13,9 +13,11 @@ import {
   users,
 } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
+import { endOf, movedTo } from '@/lib/zoned-time'
 import { requestNow } from '@/server/clock'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { requireTaughtCourse } from './access'
-import { day, endOf, field, refuse, requiredText, saved } from '../form'
+import { day, field, refuse, requiredText, saved } from '../form'
 
 const GONE = 'That is no longer in this course. Reload the page.'
 
@@ -110,9 +112,10 @@ export async function addItem(_previous: FormState, form: FormData): Promise<For
   if (!parsed.success) return refuse(parsed.error)
   const { due, ...values } = parsed.data
   if (!(await categoryIsIn(course.id, values.categoryId))) return refuse('Choose a category.')
+  const { timeZone } = await getInstitutionSettings(course.orgId)
   await getDb()
     .insert(gradeItems)
-    .values({ orgId: course.orgId, courseId: course.id, ...values, dueAt: endOf(due) })
+    .values({ orgId: course.orgId, courseId: course.id, ...values, dueAt: endOf(due, timeZone) })
   return saved(`Added “${values.name}”.`)
 }
 
@@ -122,6 +125,7 @@ export async function updateItem(_previous: FormState, form: FormData): Promise<
   if (!parsed.success) return refuse(parsed.error)
   const { due, ...values } = parsed.data
   if (!(await categoryIsIn(course.id, values.categoryId))) return refuse('Choose a category.')
+  const { timeZone } = await getInstitutionSettings(course.orgId)
 
   return getDb().transaction(async (tx) => {
     const [current] = await tx
@@ -134,8 +138,7 @@ export async function updateItem(_previous: FormState, form: FormData): Promise<
     if ((await tx.$count(grades, above)) > 0) {
       return refuse('Someone already has a higher mark than that. Change the mark first.')
     }
-    // The form shows a day. Leaving it alone keeps whatever time it had.
-    const dueAt = current.dueAt.slice(0, 10) === due ? current.dueAt : endOf(due)
+    const dueAt = movedTo(due, endOf, current.dueAt, timeZone)
     await tx
       .update(gradeItems)
       .set({ ...values, dueAt })

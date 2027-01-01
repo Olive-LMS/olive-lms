@@ -56,6 +56,7 @@ export async function getCourseDetail(
   userId: string,
   courseId: string,
   now: string,
+  timeZone: string,
 ): Promise<CourseDetailView | null> {
   if (!(await isEnrolled(userId, courseId))) return null
   const db = getDb()
@@ -136,7 +137,7 @@ export async function getCourseDetail(
   const teamwork: TeamworkView[] = teamworkRows.map(({ event, actorName }) => ({
     id: event.id,
     body: event.body,
-    ago: timeSince(event.occurredAt, now),
+    ago: timeSince(event.occurredAt, now, timeZone),
     actorName,
   }))
 
@@ -157,7 +158,7 @@ export async function getCourseDetail(
   const updates: ActivityRowView[] = updateRows.map((event) => ({
     id: event.id,
     body: event.body,
-    ago: timeSince(event.occurredAt, now),
+    ago: timeSince(event.occurredAt, now, timeZone),
     kind: event.kind,
     href: '/notifications',
   }))

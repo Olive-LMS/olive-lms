@@ -182,8 +182,8 @@ test.describe('geometry the design specifies', () => {
     // pixel gap between two of them to exist at all.
     await page.goto('/planner')
     const dayEvents = page.locator('[data-day-events]')
-    const first = await dayEvents.getByText('08am', { exact: true }).boundingBox()
-    const second = await dayEvents.getByText('09am', { exact: true }).boundingBox()
+    const first = await dayEvents.getByText('8 AM', { exact: true }).boundingBox()
+    const second = await dayEvents.getByText('9 AM', { exact: true }).boundingBox()
     expect(first).not.toBeNull()
     expect(second).not.toBeNull()
     expect(second!.y - first!.y).toBe(80)

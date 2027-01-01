@@ -5,8 +5,7 @@ import type { PlannerView, PlannerWeekDay } from '@/server/queries/planner'
 
 const day = (over: Partial<PlannerWeekDay> = {}): PlannerWeekDay => ({
   dateIso: '2026-04-27',
-  dayLabel: 'Mon',
-  dayOfMonth: 27,
+  startsAt: '2026-04-27T00:00:00.000Z',
   events: [],
   ...over,
 })
@@ -14,31 +13,30 @@ const day = (over: Partial<PlannerWeekDay> = {}): PlannerWeekDay => ({
 /**
  * A Monday-to-Friday week that crosses a month boundary (27–30 April, then
  * 1 May) — a real case a planner has to render, not a contrivance. It also
- * happens to be the fixture that keeps every test below honest: a
- * `dayOfMonth` sequence of `18, 19, 20, 21, 22` is indistinguishable from
+ * happens to be the fixture that keeps every test below honest: the
+ * dates `18, 19, 20, 21, 22` are indistinguishable from
  * `18 + i` computed off the array's own index, so a component that ignored
- * `day.dayOfMonth` entirely and derived the number from its position would
+ * `day.startsAt` entirely and derived the number from its position would
  * still render the right thing and every test would stay green. `27, 28,
  * 29, 30, 1` breaks that: `27 + i` gives `31` for Friday, not `1`, so only a
- * component that actually reads `day.dayOfMonth` gets Friday right.
+ * component that actually reads `day.startsAt` gets Friday right.
  */
 const view = (over: Partial<PlannerView> = {}): PlannerView => ({
   view: 'week',
   dateIso: '2026-04-29',
-  dayHeading: 'Wednesday, 29 Apr 2026',
-  week: { start: 'Monday, 27 Apr 2026', end: 'Friday, 1 May 2026' },
+  startsAt: '2026-04-29T00:00:00.000Z',
+  week: { start: '2026-04-27T00:00:00.000Z', end: '2026-05-01T00:00:00.000Z' },
   hours: [
-    { hour: 8, label: '08am', topPx: 0 },
-    { hour: 9, label: '09am', topPx: 80 },
+    { at: '2026-04-29T08:00:00.000Z', topPx: 0 },
+    { at: '2026-04-29T09:00:00.000Z', topPx: 80 },
   ],
   dayEvents: [],
   weekDays: [
-    day({ dateIso: '2026-04-27', dayLabel: 'Mon', dayOfMonth: 27 }),
-    day({ dateIso: '2026-04-28', dayLabel: 'Tue', dayOfMonth: 28 }),
+    day({ dateIso: '2026-04-27', startsAt: '2026-04-27T00:00:00.000Z' }),
+    day({ dateIso: '2026-04-28', startsAt: '2026-04-28T00:00:00.000Z' }),
     day({
       dateIso: '2026-04-29',
-      dayLabel: 'Wed',
-      dayOfMonth: 29,
+      startsAt: '2026-04-29T00:00:00.000Z',
       // Two events on the same day: `day-grid.test.tsx`'s own fixture gives
       // its one day exactly one event, so without a second event somewhere
       // in this file, a component reading `day.events.slice(0, 1)` instead
@@ -48,7 +46,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
           id: 'e1',
           title: 'Foundations',
           kind: 'lecture',
-          timeLabel: '9am, 29 Apr',
+          startsAt: '2026-04-29T09:00:00.000Z',
           courseCode: 'PSY101',
           href: '/x',
           topPx: 85,
@@ -60,7 +58,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
           id: 'e3',
           title: 'Case Studies',
           kind: 'lecture',
-          timeLabel: '10am, 29 Apr',
+          startsAt: '2026-04-29T10:00:00.000Z',
           courseCode: 'PSY101',
           href: '/z',
           topPx: 105,
@@ -70,17 +68,16 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
         },
       ],
     }),
-    day({ dateIso: '2026-04-30', dayLabel: 'Thu', dayOfMonth: 30 }),
+    day({ dateIso: '2026-04-30', startsAt: '2026-04-30T00:00:00.000Z' }),
     day({
       dateIso: '2026-05-01',
-      dayLabel: 'Fri',
-      dayOfMonth: 1,
+      startsAt: '2026-05-01T00:00:00.000Z',
       events: [
         {
           id: 'e2',
           title: 'Assessment Lab',
           kind: 'lab',
-          timeLabel: '11am, 1 May',
+          startsAt: '2026-05-01T11:00:00.000Z',
           courseCode: 'PSY101',
           href: '/y',
           topPx: 245,
@@ -91,7 +88,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
       ],
     }),
   ],
-  nowLine: { topPx: 360, timeLabel: '12:30' },
+  nowLine: { topPx: 360, at: '2026-04-29T12:30:00.000Z' },
   eventDates: ['2026-04-29', '2026-05-01'],
   gridHeightPx: 880,
   ...over,
@@ -116,7 +113,9 @@ function headerColumn(container: HTMLElement, dateIso: string): HTMLElement {
 describe('PlannerWeekGrid', () => {
   it('heads the grid with the week being viewed', () => {
     render(<PlannerWeekGrid view={view()} />)
-    expect(screen.getByText('Week of Monday, 27 Apr 2026 – Friday, 1 May 2026')).toBeInTheDocument()
+    expect(
+      screen.getByText('Week of Monday, Apr 27, 2026 – Friday, May 1, 2026'),
+    ).toBeInTheDocument()
   })
 
   it('labels each of the five day columns with its own weekday and date, correctly paired', () => {
@@ -155,33 +154,25 @@ describe('PlannerWeekGrid', () => {
     expect(eventsOrder).toEqual(WEEK_ORDER)
   })
 
-  // Every `dateIso`/`dayLabel`/`dayOfMonth` triple above is exactly what a
-  // real Monday-to-Friday week produces — `getPlanner`
-  // (`src/server/queries/planner.ts`) always walks Monday through Friday in
-  // order, so `dayLabel` specifically can never disagree with position for
-  // any real `PlannerWeekDay[]`, and no realistic fixture can show this component reads `day.dayLabel`
-  // rather than an internal `['Mon', 'Tue', …][i]` table. This fixture is
-  // deliberately not realistic — nonsense labels no real week would ever
-  // carry, `dayOfMonth` values with no arithmetic relationship to their own
-  // index at all — for exactly that reason: it is the only way to show
-  // the rendered text traces back to the prop, not to a lookup table or a
-  // formula keyed on array position.
+  // Every day above is where a real Monday-to-Friday week puts it, so no
+  // realistic fixture can show that this component reads `day.startsAt` rather
+  // than an internal `['Mon', 'Tue', …][i]` table. This one is deliberately not
+  // realistic: days from five different weeks, out of order.
   it("renders exactly the label and date it was handed, never a value derived from a column's position", () => {
     const adversarial: PlannerWeekDay[] = [
-      day({ dateIso: '2026-04-27', dayLabel: 'Zeta', dayOfMonth: 41 }),
-      day({ dateIso: '2026-04-28', dayLabel: 'Yodel', dayOfMonth: 3 }),
+      day({ dateIso: '2026-04-27', startsAt: '2026-01-31T00:00:00.000Z' }),
+      day({ dateIso: '2026-04-28', startsAt: '2026-06-03T00:00:00.000Z' }),
       // Not entirely empty — an all-empty week renders the empty-week
       // message instead of the grid this test needs to inspect.
       day({
         dateIso: '2026-04-29',
-        dayLabel: 'Xylo',
-        dayOfMonth: 27,
+        startsAt: '2027-02-28T00:00:00.000Z',
         events: [
           {
             id: 'e1',
             title: 'Foundations',
             kind: 'lecture',
-            timeLabel: '9am, 29 Apr',
+            startsAt: '2026-04-29T09:00:00.000Z',
             courseCode: 'PSY101',
             href: '/x',
             topPx: 85,
@@ -191,11 +182,18 @@ describe('PlannerWeekGrid', () => {
           },
         ],
       }),
-      day({ dateIso: '2026-04-30', dayLabel: 'Wobble', dayOfMonth: 9 }),
-      day({ dateIso: '2026-05-01', dayLabel: 'Vroom', dayOfMonth: 15 }),
+      day({ dateIso: '2026-04-30', startsAt: '2026-12-08T00:00:00.000Z' }),
+      day({ dateIso: '2026-05-01', startsAt: '2026-10-15T00:00:00.000Z' }),
     ]
     const { container } = render(<PlannerWeekGrid view={view({ weekDays: adversarial })} />)
-    for (const { dateIso, dayLabel, dayOfMonth } of adversarial) {
+    const shown: [string, string, number][] = [
+      ['2026-04-27', 'Sat', 31],
+      ['2026-04-28', 'Wed', 3],
+      ['2026-04-29', 'Sun', 28],
+      ['2026-04-30', 'Tue', 8],
+      ['2026-05-01', 'Thu', 15],
+    ]
+    for (const [dateIso, dayLabel, dayOfMonth] of shown) {
       const header = headerColumn(container, dateIso)
       expect(within(header).getByText(dayLabel)).toBeInTheDocument()
       expect(within(header).getByText(String(dayOfMonth))).toBeInTheDocument()
@@ -244,11 +242,11 @@ describe('PlannerWeekGrid', () => {
       <PlannerWeekGrid
         view={view({
           weekDays: [
-            day({ dateIso: '2026-04-27', dayLabel: 'Mon', dayOfMonth: 27 }),
-            day({ dateIso: '2026-04-28', dayLabel: 'Tue', dayOfMonth: 28 }),
-            day({ dateIso: '2026-04-29', dayLabel: 'Wed', dayOfMonth: 29 }),
-            day({ dateIso: '2026-04-30', dayLabel: 'Thu', dayOfMonth: 30 }),
-            day({ dateIso: '2026-05-01', dayLabel: 'Fri', dayOfMonth: 1 }),
+            day({ dateIso: '2026-04-27', startsAt: '2026-04-27T00:00:00.000Z' }),
+            day({ dateIso: '2026-04-28', startsAt: '2026-04-28T00:00:00.000Z' }),
+            day({ dateIso: '2026-04-29', startsAt: '2026-04-29T00:00:00.000Z' }),
+            day({ dateIso: '2026-04-30', startsAt: '2026-04-30T00:00:00.000Z' }),
+            day({ dateIso: '2026-05-01', startsAt: '2026-05-01T00:00:00.000Z' }),
           ],
         })}
       />,

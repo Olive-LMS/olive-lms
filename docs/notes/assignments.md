@@ -28,6 +28,8 @@ enrollment is held, and the files are claimed in the same transaction, so a
 hand-in is stored whole or not at all.
 
 **Gotchas:** A deadline is shown to the minute, so all of that minute is in time.
+The rules in `hand-in.ts` compare instants and need no zone: the institution's went
+into `due_at` and `late_until` when they were saved.
 The input says which attempt it is, and `handIn` refuses one that has already been
 made; without that, pressing the button in two tabs would use up two attempts.
 
