@@ -1,0 +1,23 @@
+name: Task
+description: Work that is neither a new feature nor a bug
+type: Task
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What the work covers, and what is left out.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: What can be checked when it is done.
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Issues or decisions that have to come first.

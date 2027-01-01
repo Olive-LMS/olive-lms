@@ -1,0 +1,23 @@
+name: Feature
+description: Something Olive should do that it does not do today
+type: Feature
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Who needs this, what they should be able to do, and what is left out.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: What can be seen working when it is done.
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Issues or decisions that have to come first.
