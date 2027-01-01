@@ -37,6 +37,9 @@ not the place for it:
 Do not bump these blind: verify
 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` still pass after
 any upgrade to them.
+`.github/dependabot.yml` ignores `@types/node` from 25, the first major
+`engines` refuses, so that no update proposes types for a Node the app cannot
+run on. `scripts/dependabot.test.ts` fails when the two disagree.
 **Why it is this way:** A single application rather than a split
 frontend/API, because self-hosting reduces to one container plus a database,
 which is the biggest factor in whether an open-source project gets deployed
