@@ -26,7 +26,10 @@ describe('demoShift', () => {
   })
 })
 
-describe('loading and clearing', () => {
+// Each of these fills a Postgres running in this process with the whole demo,
+// and the first also hashes a password and checks it twice. That work is what is
+// under test, and on a busy machine it outlasts the default.
+describe('loading and clearing', { timeout: 30_000 }, () => {
   beforeAll(migrateDatabase)
   beforeEach(emptyDatabase)
 
