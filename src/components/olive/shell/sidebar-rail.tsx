@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/olive/icon'
+import { ThemeToggle } from '@/components/olive/theme-toggle'
 import { signOut } from '@/server/auth/actions'
 import { activeNavId, type NavItem } from './nav-config'
 
@@ -101,6 +102,8 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
           )
         })}
       </nav>
+
+      <ThemeToggle placement="rail" />
 
       <form action={signOut}>
         <button

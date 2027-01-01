@@ -631,7 +631,8 @@ notifications list), the sign-in page in both themes, and six teaching and catal
 widths and themes with every folded form open (twenty-four more), and the
 assignment, hand-in and marking screens. It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
-link by keyboard alone, the absence of horizontal scroll at 375px, whether a
+link by keyboard alone, choosing a theme by keyboard in each workspace and
+keeping it across a reload, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii
 and padding in `e2e/geometry.spec.ts`, which need a real browser because
 jsdom applies no stylesheet. See `.github/workflows/ci.yml`.
