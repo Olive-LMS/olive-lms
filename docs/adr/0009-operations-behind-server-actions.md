@@ -22,7 +22,8 @@ addNote(actor: Actor, input: { … }, now: string): Promise<Result<Note>>
 ```
 
 - **Actor** is the id, institution and role of a user. The operation starts by
-  looking up what the input names as that actor, so it is safe whoever calls it.
+  looking up what the input names as that actor, or by checking their role when
+  the change is to the institution itself, so it is safe whoever calls it.
 - **Input** is plain typed values. The operation checks them against its own
   schema, so every caller meets the same limits.
 - **Result** is the value that was written, or a refusal. Something the

@@ -272,26 +272,28 @@ input names as that person before anything else, checks the input against its ow
 schema, and reads no form, session or clock, so something other than a form can
 call it. The server action in front of it asks who is signed in, turns fields
 into input, and passes the result to `answer` in `src/server/form.ts`.
-Everything a student changes works this way, and so do a course's units, lessons
-and material. Adding a note is the example to copy:
+Everything a student changes works this way, and so do a course's units, lessons,
+material, roster, grade categories and items, marks and assignment settings, and
+the institution's terms. Adding a note is the example to copy:
 `docs/adr/0009-operations-behind-server-actions.md` in the repository says why.
-Every other action does the three steps itself.
+The actions on a course's own details do the three steps themselves.
 
 A student marks lessons complete, keeps notes, has their place in a video
 saved as they watch, and hands in assignments. The teaching screens change a course's details, outline,
 lesson material, roster, grade setup and marks. The administrator's Catalog
 screen keeps the terms courses belong to.
 
-**Every action opens with its own check.** One about a course starts with
-`requireTaughtCourse(courseId)`, which gives an administrator any course in
+**Every action opens with its own check.** One that changes a course itself
+starts with `requireTaughtCourse(courseId)`, which gives an administrator any course in
 the institution and anyone else only the courses they are an instructor of. A
 course that is not theirs answers as one that does not exist. An action that is
 not about a course yet starts with `requireRole(…)`. One that hands the person
 to an operation starts with `requireUser()`, and leaves the database to the
 operation. An operation on a lesson someone is taking starts with `openLesson`, which lets
 through exactly the lessons `getLesson` would show them, and handing work in
-starts with `openAssignment`. One on a course's units, lessons or material starts
-with `taughtCourse`, which `requireTaughtCourse` also asks.
+starts with `openAssignment`. One on what is in a course, from its units to its
+marks, starts with `taughtCourse`, which `requireTaughtCourse` also asks, and one on
+a term refuses anyone but an administrator.
 `src/server/action-access.test.ts` reads the source of every action outside
 sign-in and fails on one that begins any other way.
 
@@ -623,7 +625,7 @@ drops there and stays reachable from the header's account menu.
 | `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing  |
 | `src/server/queries/`                                 | The eight view-model builders, plus the gates on access, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
 | `src/server/operations/`                              | Changes that take an actor, typed input and `now`, and answer with a result, for a form or any other caller                                 |
-| `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check that opens one with its own rules                                           |
+| `src/server/teaching/`, `src/server/admin/`           | The actions behind the teaching and catalog forms, which hand over to an operation or change the course after their own check               |
 | `src/server/learning/`                                | The actions behind a student's forms — completion, place, notes, handed-in work — each handing over to an operation                         |
 | `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |

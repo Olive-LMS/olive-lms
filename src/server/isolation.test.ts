@@ -24,12 +24,17 @@ import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
 import * as accountOperations from '@/server/operations/accounts'
+import * as assignmentSettings from '@/server/operations/assignment-settings'
+import * as gradeSetup from '@/server/operations/grade-setup'
 import * as handIns from '@/server/operations/hand-in'
 import * as progress from '@/server/operations/lesson-progress'
 import * as lessonOperations from '@/server/operations/lessons'
+import * as marks from '@/server/operations/marks'
 import * as material from '@/server/operations/material'
 import * as notes from '@/server/operations/notes'
 import * as outline from '@/server/operations/outline'
+import * as roster from '@/server/operations/roster'
+import * as termOperations from '@/server/operations/terms'
 import * as unitOperations from '@/server/operations/units'
 import * as accountQueries from '@/server/queries/accounts'
 import * as assessment from '@/server/queries/assessment'
@@ -105,6 +110,7 @@ vi.mock('@/server/adapters/storage', async () => {
 })
 
 const STUDENT = 'usr_larch_student'
+const CLASSMATE = 'usr_larch_classmate'
 const EDUCATOR = 'usr_larch_educator'
 const ADMIN = 'usr_larch_admin'
 const TEACHING = [EDUCATOR, ADMIN]
@@ -394,6 +400,110 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       call: (_, input) => files.sweepFiles(input.course!),
     },
   },
+  'src/server/operations/assignment-settings.ts': {
+    saveAssignment: {
+      as: TEACHING,
+      sends: { course, itemId: 'gitm_larch_quiz' },
+      writes: true,
+      call: (user, input) =>
+        assignmentSettings.saveAssignment(
+          user,
+          {
+            courseId: input.course!,
+            itemId: input.itemId!,
+            accepts: { text: true, link: false, files: false },
+            late: { policy: 'until', until: '2026-05-30' },
+            maxAttempts: 2,
+            instructions: JSON.parse(doc),
+          },
+          NOW,
+        ),
+    },
+    stopCollecting: {
+      as: TEACHING,
+      sends: { course, itemId: 'gitm_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        assignmentSettings.stopCollecting(
+          user,
+          { courseId: input.course!, itemId: input.itemId! },
+          NOW,
+        ),
+    },
+  },
+  'src/server/operations/grade-setup.ts': {
+    addCategory: {
+      as: TEACHING,
+      sends: { course },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.addCategory(user, { courseId: input.course!, name: 'New', weight: 10 }, NOW),
+    },
+    updateCategory: {
+      as: TEACHING,
+      sends: { course, categoryId: 'gcat_larch' },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.updateCategory(
+          user,
+          { courseId: input.course!, categoryId: input.categoryId!, name: 'New', weight: 10 },
+          NOW,
+        ),
+    },
+    deleteCategory: {
+      as: TEACHING,
+      sends: { course, categoryId: 'gcat_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.deleteCategory(
+          user,
+          { courseId: input.course!, categoryId: input.categoryId! },
+          NOW,
+        ),
+    },
+    addItem: {
+      as: TEACHING,
+      sends: { course, categoryId: 'gcat_larch' },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.addItem(
+          user,
+          {
+            courseId: input.course!,
+            name: 'New',
+            categoryId: input.categoryId!,
+            pointsPossible: 10,
+            due: '2026-06-20',
+          },
+          NOW,
+        ),
+    },
+    updateItem: {
+      as: TEACHING,
+      sends: { course, itemId, categoryId: 'gcat_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.updateItem(
+          user,
+          {
+            courseId: input.course!,
+            itemId: input.itemId!,
+            name: 'New',
+            categoryId: input.categoryId!,
+            pointsPossible: 10,
+            due: '2026-06-20',
+          },
+          NOW,
+        ),
+    },
+    deleteItem: {
+      as: TEACHING,
+      sends: { course, itemId: 'gitm_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        gradeSetup.deleteItem(user, { courseId: input.course!, itemId: input.itemId! }, NOW),
+    },
+  },
   'src/server/operations/hand-in.ts': {
     handIn: {
       as: [STUDENT],
@@ -568,6 +678,34 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
         ),
     },
   },
+  'src/server/operations/marks.ts': {
+    saveMarks: {
+      as: TEACHING,
+      sends: { course, itemId: 'gitm_larch_quiz', student: STUDENT, newlyMarked: CLASSMATE },
+      writes: true,
+      call: (user, input) =>
+        marks.saveMarks(
+          user,
+          {
+            courseId: input.course!,
+            itemId: input.itemId!,
+            marks: {
+              [input.student!]: {
+                points: 7,
+                feedback: 'New',
+                was: { points: 6, feedback: 'Feedback of grd_larch' },
+              },
+              [input.newlyMarked!]: {
+                points: 3,
+                feedback: '',
+                was: { points: null, feedback: '' },
+              },
+            },
+          },
+          NOW,
+        ),
+    },
+  },
   'src/server/operations/notes.ts': {
     addNote: {
       as: [STUDENT, EDUCATOR],
@@ -679,6 +817,40 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       writes: true,
       call: (user, input) =>
         unitOperations.deleteUnit(user, { courseId: input.course!, unitId: input.unit! }, NOW),
+    },
+  },
+  'src/server/operations/roster.ts': {
+    enrollPeople: {
+      as: TEACHING,
+      sends: { course, email: 'usr_larch_newcomer@example.test' },
+      writes: true,
+      call: (user, input) =>
+        roster.enrollPeople(
+          user,
+          { courseId: input.course!, role: 'student', emails: [input.email!] },
+          NOW,
+        ),
+    },
+    removePerson: {
+      as: TEACHING,
+      sends: { course, userId: STUDENT },
+      writes: true,
+      call: (user, input) =>
+        roster.removePerson(user, { courseId: input.course!, userId: input.userId! }, NOW),
+    },
+  },
+  'src/server/operations/terms.ts': {
+    addTerm: {
+      as: [ADMIN],
+      writes: true,
+      call: (user) => termOperations.addTerm(user, newTerm, NOW),
+    },
+    updateTerm: {
+      as: [ADMIN],
+      sends: { termId: 'trm_larch' },
+      writes: true,
+      call: (user, input) =>
+        termOperations.updateTerm(user, { termId: input.termId!, ...newTerm }, NOW),
     },
   },
   'src/server/queries/accounts.ts': {

@@ -18,21 +18,24 @@ const CLOSED = {
   attempts: 'assignment.closed.attempts',
 } as const
 
+/** Formatted text with something in it, or null when there is none. */
+export const richText = (message: MessageKey) =>
+  z
+    .custom<RichText>()
+    .nullable()
+    .transform((typed, context) => {
+      if (typed === null) return null
+      const doc = parseRichText(JSON.stringify(typed) ?? '')
+      if (!doc) context.addIssue(message)
+      return doc
+    })
+
 const WHICH_ATTEMPT = 'assignment.handIn.whichAttempt' satisfies MessageKey
 
 const work = z
   .object({
     itemId: z.string(),
-    /** Formatted text, or null when there is none. */
-    body: z
-      .custom<RichText>()
-      .nullable()
-      .transform((typed, context) => {
-        if (typed === null) return null
-        const doc = parseRichText(JSON.stringify(typed) ?? '')
-        if (!doc) context.addIssue('assignment.handIn.badAnswer' satisfies MessageKey)
-        return doc
-      }),
+    body: richText('assignment.handIn.badAnswer'),
     /** A web address, or null when there is none. */
     link: z
       .string()

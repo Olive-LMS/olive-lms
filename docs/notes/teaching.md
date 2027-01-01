@@ -7,13 +7,16 @@ change.
 
 **Public surface:** `taughtCourses` and `taughtCourse` from
 `src/server/queries/taught-courses.ts`; `requireTaughtCourse` and `chosenCourse`
-from `src/server/teaching/access.ts`; `field`, `requiredText`, `day`, `refuse` and
-`saved` from `src/server/form.ts`; the actions in
+from `src/server/teaching/access.ts`; `field`, `requiredText`, `refuse`, `saved`
+and `answer` from `src/server/form.ts`; the operations under
+`src/server/operations/`; the actions in
 `src/server/teaching/*-actions.ts` and `src/server/admin/term-actions.ts`.
 
-**What a reader must understand:** Units, lessons and material are changed by
-operations, which start with `taughtCourse(actor, input.courseId)`. The actions
-in front of them only connect a form, as `docs/notes/operations.md` describes.
+**What a reader must understand:** Units, lessons, material, the roster, grade
+categories and items, marks and assignment settings are changed by operations,
+which start with `taughtCourse(actor, input.courseId)`. Terms are too, and those
+operations check that the actor is an administrator. The actions in front of them
+only connect a form, as `docs/notes/operations.md` describes.
 An action that holds its own rules starts with
 `requireTaughtCourse(form.get('courseId'))`, or `requireRole(…)` when there is
 no course yet, answers a mistake with `refuse(…)`, in words the person can act
@@ -75,15 +78,26 @@ read, because `deriveUnitStates` has no sensible answer to give for one.
 
 **Audience:** Contributors changing how marks are entered.
 
-**Public surface:** `saveMarks` from `src/server/teaching/grading-actions.ts`;
+**Public surface:** the `saveMarks` operation and its `MarkChange` in
+`src/server/operations/marks.ts`, and the action of the same name in
+`src/server/teaching/grading-actions.ts`;
 `getMarkbook` from `src/server/queries/teaching.ts`; `MarkSheet` from
 `src/components/olive/teaching/mark-sheet.tsx`.
 
 **What a reader must understand:** Each student's row sends `mark:<id>` and
 `feedback:<id>` with the values the page was opened with beside them, as
-`was:<id>` and `wasFeedback:<id>`. Rows that match are skipped. A row that
-differs is written only if the database still holds what the page was showing.
-One bad row saves nobody's marks, so what is on screen is never half saved.
+`was:<id>` and `wasFeedback:<id>`. The action turns them into one entry for each
+student, and the operation skips those that match. One that differs is written
+only if the database still holds what the page was showing. One bad row saves
+nobody's marks, so what is on screen is never half saved.
+
+`writeMark` is the one function that gives, changes or takes away a mark, in the
+transaction that holds the item. `saveMarks` answers with a `MarkChange` for each
+student whose mark it wrote: the row before and the row after, where `null` is no
+mark.
+
+**Gotchas:** Marks are compared as numbers, so typing `7.0` over a `7` changes
+nothing.
 
 **Why it is this way:** Two people marking the same class is ordinary, and the
 usual result of a plain save is that the second one silently restores every mark

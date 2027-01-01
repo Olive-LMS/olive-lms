@@ -18,6 +18,8 @@ import search from './search.json'
 import settings from './settings.json'
 import shell from './shell.json'
 import support from './support.json'
+import teaching from './teaching.json'
+import terms from './terms.json'
 
 /** Every interface string, in English. A file is a namespace: the first part of a message's key. */
 const en = {
@@ -41,6 +43,8 @@ const en = {
   settings,
   shell,
   support,
+  teaching,
+  terms,
 }
 
 export default en
