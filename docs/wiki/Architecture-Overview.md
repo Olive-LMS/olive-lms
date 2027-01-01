@@ -352,7 +352,9 @@ files go through the application at all.
 
 Drizzle's schema in `src/db/schema/`, one file per area, is the source of the
 migrations under `src/db/migrations/`. Change the schema, run
-`pnpm db:generate`, and commit both.
+`pnpm db:generate`, and commit both. [Database Migrations](Database-Migrations) says
+which changes would block a running installation, and how to write them so that
+they do not.
 
 | File            | Tables                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
