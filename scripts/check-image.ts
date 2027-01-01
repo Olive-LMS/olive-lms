@@ -94,6 +94,9 @@ function checkContents() {
   check('Has no .env file', !env, env)
   const maps = unwanted(/\.map$/)
   check('Has no source map', !maps, maps)
+  // What the image optimizer resizes pictures with, and its binaries.
+  const resizer = unwanted(/\/(sharp|@img)([@+/]|$)/)
+  check('Has no sharp', !resizer, resizer)
 
   // By version, because Next brings an older `postcss` of its own.
   const { devDependencies } = readPackage('')
@@ -199,6 +202,13 @@ async function checkStart() {
   })
   check('Opens the setup page on an empty database', page.includes('Set up Olive'))
   check('Asks for the setup token it was started with', page.includes('Setup token'))
+
+  // A file it serves, at a width and quality Next allows, so that the optimizer
+  // would not answer 404 if there were one.
+  const origin = `http://${addressOf(server, 3000)}`
+  check('Serves the logo', (await fetch(`${origin}/olive-logo.svg`)).ok)
+  const optimized = await fetch(`${origin}/_next/image?url=%2Folive-logo.svg&w=128&q=75`)
+  check('Has no image optimizer', optimized.status === 404, `answered ${optimized.status}`)
 
   const early = await until('the log of the request', () => {
     const lines = logs(server).split('\n')

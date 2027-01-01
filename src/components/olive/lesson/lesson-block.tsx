@@ -66,7 +66,7 @@ export function LessonBlock({
       return (
         <div className="rounded-lg bg-card p-3.5 shadow-card-lg">
           {/* eslint-disable-next-line @next/next/no-img-element -- its size is not known, and
-              the image optimizer would ask for it without the reader's session. */}
+              next/image needs one. */}
           <img
             src={fileHref(block.file.id)}
             alt={block.data.alt}

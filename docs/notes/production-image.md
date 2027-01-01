@@ -31,6 +31,13 @@ A new file at the root that the build needs has to be added there.
 The build step has `--network=none`, so a dependency that downloads something
 while building fails there and not on a machine without a connection.
 
+The image optimizer is off (`images.unoptimized` in `next.config.ts`), and
+`pnpm.ignoredOptionalDependencies` in `package.json` keeps `sharp`, which only the
+optimizer uses here, from being installed. Both are needed: Next answers
+`/_next/image` with the original picture when `sharp` is missing. `next/image`
+then writes the file's own address, so give it files that are already the size
+they are shown at.
+
 `NEXT_OUTPUT` is set by the Dockerfile alone. Next warns that `next start` does
 not support a standalone build, and `pnpm start` is how the browser tests run.
 
