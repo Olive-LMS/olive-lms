@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeStream } from 'node:stream/web'
 import type { ObjectStorage } from '../types'
+import { webStream } from './web-stream'
 
 /** Files in a folder on this server, one per key. */
 export function createDiskStorage(folder: string): ObjectStorage {
@@ -27,7 +28,7 @@ export function createDiskStorage(folder: string): ObjectStorage {
       try {
         // Opened first, so a missing file is known before anything is sent.
         const file = await open(at(key))
-        return Readable.toWeb(file.createReadStream(range)) as ReadableStream<Uint8Array>
+        return webStream(file.createReadStream(range))
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
         throw error
