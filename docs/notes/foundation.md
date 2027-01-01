@@ -628,8 +628,8 @@ quietly assert something weaker.
 `Database` type from `src/db/client.ts`; `organizations`, `Organization`,
 and `NewOrganization` from `src/db/schema/organizations.ts` (re-exported
 from `src/db/schema/index.ts`); the migration SQL under
-`src/db/migrations/`; the `db:generate`, `db:migrate`, and `db:studio`
-scripts in `package.json`.
+`src/db/migrations/`; `applyMigrations` from `src/db/apply-migrations.ts`;
+the `db:generate`, `db:migrate`, and `db:studio` scripts in `package.json`.
 **What a reader must understand:** `docker-compose.yml` defines the three
 services a local deployment runs alongside the application: `postgres`
 (the database), `s3` (S3-compatible object storage), and `mailpit` (an
@@ -673,14 +673,18 @@ healthy. When the schema changes, run
 `src/db/migrations/`, review it, commit it alongside the schema change,
 then `pnpm db:migrate` to apply it. `pnpm db:studio` opens Drizzle's own
 browser UI against whatever `DATABASE_URL` is currently set.
+`pnpm db:migrate` is `src/db/migrate.ts`, which hands a connection string and a
+folder of SQL to `applyMigrations`. That runs Drizzle's migrator and, on a
+failure, says what Postgres said and which migration it was. `drizzle-kit
+migrate` is not used, because it exits on a failure without printing the error.
 **Gotchas:** `drizzle.config.ts` reads `process.env.DATABASE_URL` directly
 rather than through the application's environment module — it is a
 command-line tool that runs outside the running application and needs
 only that one variable, not the full schema of email-provider keys and
-the rest that the application's environment validation requires. It picks
-`DATABASE_URL` up automatically from a `.env` file in the project root, so
-`cp .env.example .env` before running any `db:*` script is what makes that
-work; there is nothing to export by hand. `src/db/client.ts` reads
+the rest that the application's environment validation requires.
+`drizzle-kit` and `src/db/migrate.ts` both pick `DATABASE_URL` up from a `.env`
+file in the project root, so `cp .env.example .env` before running a `db:*`
+script is what makes that work; there is nothing to export by hand. `src/db/client.ts` reads
 configuration through `getEnv()`, not a bare import of a parsed value —
 resolving and validating the environment happens the first time `getDb()` is
 called, not merely imported, so nothing that imports this module

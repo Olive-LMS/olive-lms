@@ -196,5 +196,17 @@ inside one.
 
 ## If a migration stops
 
-`pnpm db:migrate` exits with status 1, and may not print why. The Postgres log
-says. After a lock timeout, run it again.
+`pnpm db:migrate` exits with status 1 and prints what Postgres said, on a
+terminal or not:
+
+```text
+Migration 0006_course_language failed.
+canceling statement due to lock timeout
+Code: 55P03
+Statement: ALTER TABLE "courses" ADD COLUMN "language" text;
+```
+
+The detail, hint and context follow the code when Postgres sends them. An error
+raised by the final commit, such as a deferred foreign key, names no migration,
+because it belongs to the transaction they share. After a lock timeout, run it
+again.
