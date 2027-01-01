@@ -524,6 +524,28 @@ the FAB's bottom edge sits a further 20px above the bar's top edge.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## The theme toggle
+
+**Audience:** Contributors touching the application shell or the theme.
+
+**Public surface:** `ThemeToggle` from `src/components/olive/theme-toggle`,
+with `placement` `'page'`, `'rail'` or `'bar'`; `THEME_KEY` and
+`THEME_SCRIPT` from `src/components/olive/theme`.
+
+**What a reader must understand:** The theme is the `.dark` class on `<html>`,
+and every toggle reads it from there, so two toggles on one page agree without
+a provider. A choice is written to `localStorage`; `THEME_SCRIPT`, in the root
+layout's `<head>`, applies it before the page paints. The button is named
+"Dark mode" in both states and `aria-pressed` carries which one is on. Where
+storage is blocked, the choice lasts until the page is reloaded.
+
+**Why it is this way:** The server does not know what a browser has stored, so
+it renders the page light and the script corrects it before anything is drawn.
+`<html>` carries `suppressHydrationWarning` because its class can differ from
+what the server sent.
+
+**Wiki page this feeds:** Design-System.md
+
 ## The compact bottom bar and the responsive header bands
 
 **Audience:** Contributors touching the application shell below 768px, or
@@ -539,7 +561,9 @@ primitives rather than a new overlay mechanism.
 **What a reader must understand:** `MobileNav` maps `mobileNav(nav)`, not
 `nav` itself, so it never shows more than `MOBILE_NAV_LIMIT` (5)
 destinations; on `LEARNER_NAV`'s six items that drops `Settings`, which
-stays reachable from the header's account menu instead. The bar is
+stays reachable from the header's account menu instead. After the
+destinations comes `ThemeToggle`, so a bar with five of them holds six items,
+each 62px wide at 375px. The bar is
 `md:hidden` and the rail's wrapper in `app-shell.tsx` is `hidden
 md:contents` — both switch at Tailwind's default `md` breakpoint (768px):
 the rail is present at 768px and absent at 767px, and the bar is exactly

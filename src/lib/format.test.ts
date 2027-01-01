@@ -86,6 +86,10 @@ describe('formatDurationLabel', () => {
     // 5382s is 89.7 minutes, which rounds to 90 — 1hr 30, not 1hr 29.
     expect(formatDurationLabel(5382)).toBe('1 hr 30 mins')
   })
+
+  it('uses the singular for one minute past the hour', () => {
+    expect(formatDurationLabel(3660)).toBe('1 hr 1 min')
+  })
 })
 
 describe('formatRelative', () => {
@@ -97,8 +101,16 @@ describe('formatRelative', () => {
     expect(formatRelative('2026-05-20T09:55:00.000Z', REFERENCE_NOW)).toBe('5 mins ago')
   })
 
+  it('uses the singular for one minute', () => {
+    expect(formatRelative('2026-05-20T09:59:00.000Z', REFERENCE_NOW)).toBe('1 min ago')
+  })
+
   it('counts hours under a day old', () => {
     expect(formatRelative('2026-05-20T08:00:00.000Z', REFERENCE_NOW)).toBe('2 hours ago')
+  })
+
+  it('uses the singular for one hour', () => {
+    expect(formatRelative('2026-05-20T09:00:00.000Z', REFERENCE_NOW)).toBe('1 hour ago')
   })
 
   it('reads "Yesterday" for the previous calendar day', () => {

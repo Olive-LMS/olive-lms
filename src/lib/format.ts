@@ -46,6 +46,11 @@ export function formatCueTime(seconds: number): string {
     : `${paddedMinutes}:${paddedSeconds}`
 }
 
+/** `1 min`, `2 mins`: the unit is singular for a count of exactly one. */
+function count(n: number, unit: string): string {
+  return `${n} ${unit}${n === 1 ? '' : 's'}`
+}
+
 /** A duration as prose: `40 min`, `1 hr`, `1 hr 30 mins`. */
 export function formatDurationLabel(seconds: number): string {
   const totalMinutes = Math.round(Math.max(0, seconds) / 60)
@@ -53,7 +58,7 @@ export function formatDurationLabel(seconds: number): string {
   const minutes = totalMinutes % 60
   if (hours === 0) return `${minutes} min`
   if (minutes === 0) return `${hours} hr`
-  return `${hours} hr ${minutes} mins`
+  return `${hours} hr ${count(minutes, 'min')}`
 }
 
 /**
@@ -70,10 +75,10 @@ export function formatRelative(iso: string, now: string): string {
   const diffMs = Math.max(0, current.getTime() - then.getTime())
   const diffMinutes = Math.floor(diffMs / MINUTE_MS)
   if (diffMinutes < 1) return 'Just now'
-  if (diffMinutes < 60) return `${diffMinutes} mins ago`
+  if (diffMinutes < 60) return `${count(diffMinutes, 'min')} ago`
 
   const diffHours = Math.floor(diffMs / HOUR_MS)
-  if (diffHours < 24) return `${diffHours} hours ago`
+  if (diffHours < 24) return `${count(diffHours, 'hour')} ago`
 
   const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
   const diffDays = Math.round((utcDay(current) - utcDay(then)) / DAY_MS)

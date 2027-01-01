@@ -84,9 +84,9 @@ export function activeNavId(nav: readonly NavItem[], pathname: string): string |
 }
 
 /**
- * Five is the most destinations that fit a 375px bottom bar at a comfortable
- * touch target; a sixth would put each at 62px. The overflow lives in the
- * avatar menu instead.
+ * The most destinations a 375px bottom bar holds at a comfortable touch target:
+ * with the theme toggle beside them, five make six items of 62px each. The
+ * overflow lives in the avatar menu instead.
  */
 export const MOBILE_NAV_LIMIT = 5
 

@@ -420,6 +420,16 @@ Server actions are reachable by anyone who can send a request, whatever page
 they appear on, so an action needs the same first line. See
 [the write path](#the-write-path).
 
+## Request logs
+
+`src/instrumentation.ts` starts the log in `src/server/request-log.ts` as the
+server starts. It writes one line of JSON for each request it sees from then on:
+a request identifier, the user and institution where `getCurrentUser()` found
+them, the method, the path without its query string, the status and the
+duration. Nothing else about the request is read, so a new field is a decision
+about what may be written down.
+[Getting Started](Getting-Started#request-logs) shows a line.
+
 ## The derivations
 
 Small, pure, and each testable on hand-built inputs.
@@ -581,6 +591,7 @@ drops there and stays reachable from the header's account menu.
 | `src/server/learning/`                                | What a student changes — completion, place, notes, handed-in work — and the checks that it is open to them                                  |
 | `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
+| `src/server/request-log.ts`                           | The one line of JSON written for each request                                                                                               |
 | `src/server/adapters/`                                | External service interfaces; email and file storage have implementations                                                                    |
 | `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
 | `src/test/`                                           | The in-process database for tests                                                                                                           |
@@ -631,7 +642,8 @@ notifications list), the sign-in page in both themes, and six teaching and catal
 widths and themes with every folded form open (twenty-four more), and the
 assignment, hand-in and marking screens. It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
-link by keyboard alone, the absence of horizontal scroll at 375px, whether a
+link by keyboard alone, choosing a theme by keyboard in each workspace and
+keeping it across a reload, the absence of horizontal scroll at 375px, whether a
 fixed bar is hit-testing over a control that looks reachable, and the radii
 and padding in `e2e/geometry.spec.ts`, which need a real browser because
 jsdom applies no stylesheet. See `.github/workflows/ci.yml`.

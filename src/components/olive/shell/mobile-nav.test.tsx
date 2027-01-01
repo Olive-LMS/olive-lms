@@ -29,4 +29,9 @@ describe('MobileNav', () => {
       /\bmd:hidden\b/,
     )
   })
+
+  it('offers the theme toggle alongside the destinations', () => {
+    render(<MobileNav nav={LEARNER_NAV} />)
+    expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+  })
 })
