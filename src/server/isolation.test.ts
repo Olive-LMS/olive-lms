@@ -21,7 +21,8 @@ import * as currentUser from '@/server/auth/current-user'
 import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
-import * as learning from '@/server/learning/access'
+import * as handIns from '@/server/operations/hand-in'
+import * as progress from '@/server/operations/lesson-progress'
 import * as notes from '@/server/operations/notes'
 import * as assessment from '@/server/queries/assessment'
 import * as assignment from '@/server/queries/assignment'
@@ -365,16 +366,44 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       call: (_, input) => files.sweepFiles(input.course!),
     },
   },
-  'src/server/learning/access.ts': {
-    requireOpenLesson: {
+  'src/server/operations/hand-in.ts': {
+    handIn: {
+      as: [STUDENT],
+      sends: (user) => ({ itemId: 'gitm_larch_spare', file: uploadOf(user) }),
+      writes: true,
+      call: (user, input) =>
+        handIns.handIn(
+          user,
+          {
+            itemId: input.itemId!,
+            attempt: 1,
+            body: JSON.parse(doc),
+            link: null,
+            fileIds: [input.file!],
+          },
+          NOW,
+        ),
+    },
+  },
+  'src/server/operations/lesson-progress.ts': {
+    completeLesson: {
       as: [STUDENT, EDUCATOR],
       sends: { lessonId },
-      call: (_, input) => learning.requireOpenLesson(input.lessonId!),
+      writes: true,
+      call: (user, input) => progress.completeLesson(user, { lessonId: input.lessonId! }, NOW),
     },
-    requireOpenAssignment: {
+    reopenLesson: {
+      as: [STUDENT],
+      sends: { lessonId },
+      writes: true,
+      call: (user, input) => progress.reopenLesson(user, { lessonId: input.lessonId! }, NOW),
+    },
+    savePosition: {
       as: [STUDENT, EDUCATOR],
-      sends: { itemId },
-      call: (_, input) => learning.requireOpenAssignment(input.itemId!),
+      sends: { lessonId },
+      writes: true,
+      call: (user, input) =>
+        progress.savePosition(user, { lessonId: input.lessonId!, seconds: 120 }, NOW),
     },
   },
   'src/server/operations/notes.ts': {
@@ -384,6 +413,24 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       writes: true,
       call: (user, input) =>
         notes.addNote(user, { lessonId: input.lessonId!, body: 'New', atSeconds: 3 }, NOW),
+    },
+    updateNote: {
+      as: [STUDENT],
+      sends: { lessonId, noteId: 'note_larch' },
+      writes: true,
+      call: (user, input) =>
+        notes.updateNote(
+          user,
+          { lessonId: input.lessonId!, noteId: input.noteId!, body: 'New' },
+          NOW,
+        ),
+    },
+    deleteNote: {
+      as: [STUDENT],
+      sends: { lessonId, noteId: 'note_larch' },
+      writes: true,
+      call: (user, input) =>
+        notes.deleteNote(user, { lessonId: input.lessonId!, noteId: input.noteId! }, NOW),
     },
   },
   'src/server/queries/assessment.ts': {
@@ -414,6 +461,11 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       as: [STUDENT, EDUCATOR],
       sends: { course, itemId },
       call: (user, input) => assignment.getAssignment(user.id, input.course!, input.itemId!, NOW),
+    },
+    openAssignment: {
+      as: [STUDENT, EDUCATOR],
+      sends: { itemId },
+      call: (user, input) => assignment.openAssignment(user, input.itemId!),
     },
   },
   'src/server/queries/course-detail.ts': {

@@ -72,8 +72,7 @@ The rest of ADR 1 stands.
   language. A caller that wants its own words has only the code to go by.
 - A refusal reports the first thing wrong, not everything.
 - `addNote` is the pattern to copy. An action that still holds its own rules
-  opens with a gate that looks up the course, lesson or assignment, or checks the
-  person's role.
+  opens with a gate that looks up the course, or checks the person's role.
   `src/server/action-access.test.ts` accepts an action that asks only who is
   signed in when it hands that person to an operation and does not use the
   database itself.
