@@ -11,6 +11,7 @@ through, rather than a list of files and due dates.
 - **[Getting Started](Getting-Started)** — run Olive locally
 - **[Architecture Overview](Architecture-Overview)** — how the pieces fit
 - **[Architecture Map](Architecture-Map)** — every part and every arrow, drawn
+- **[Database Migrations](Database-Migrations)** — changing the database while people use it
 - **[Design System](Design-System)** — tokens, components, icons
 - **[Adapters](Adapters)** — swapping email and other external services
 

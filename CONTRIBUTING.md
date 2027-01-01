@@ -32,6 +32,19 @@ pnpm test:e2e     # the same browser tests the pull request runs
 - External services sit behind an adapter in `src/server/adapters/`.
   Application code must not import a vendor SDK directly.
 
+## Migrations
+
+A migration runs while people are using the installation. Put
+`SET lock_timeout = '5s';` at the top of every new one. `pnpm check` refuses a
+change that would lock a table for long or remove something the running release
+uses, and says what to write instead. `docs/wiki/Database-Migrations.md` has an
+example of each. If a change is safe for a reason the check cannot see, say so
+above the statement:
+
+```sql
+-- migration-check: allow table-rewrite because varchar to text rewrites nothing
+```
+
 ## The architecture map
 
 `docs/architecture/model.c4` names every part of the code and every arrow

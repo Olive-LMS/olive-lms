@@ -2,5 +2,6 @@
 - [Getting Started](Getting-Started)
 - [Architecture Overview](Architecture-Overview)
 - [Architecture Map](Architecture-Map)
+- [Database Migrations](Database-Migrations)
 - [Design System](Design-System)
 - [Adapters](Adapters)

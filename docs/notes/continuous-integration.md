@@ -36,6 +36,41 @@ source, and a test nobody ran looks the same as one that passed.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Migrations that would block an installation
+
+**Audience:** Contributors writing a migration, and anyone changing the rules.
+
+**Public surface:** `checkMigrations`, `describeFinding` and
+`LAST_UNCHECKED_MIGRATION` from `src/db/migration-check.ts`; the comment
+`-- migration-check: allow <rule> because <reason>`.
+
+**What a reader must understand:** `src/db/migration-check.test.ts` reads the
+migrations in Drizzle's journal, so the check runs with the unit tests, under
+`pnpm check` and in the `unit` job. It works from the SQL text alone. Where the
+text cannot answer, as with a change of type or whether a release still reads a
+column, it refuses, and the author answers in a comment above the statement.
+
+Drizzle runs all the missing migrations in one transaction. That decides several
+rules: nothing concurrent works unless the migration opens with `COMMIT`, and
+validating a constraint in a second migration helps only if that one starts with
+`COMMIT` too.
+
+**Gotchas:** A migration on `main` cannot be edited, so tightening a rule must
+not refuse one that is already there. Move `LAST_UNCHECKED_MIGRATION` forward
+when it would. The examples in the wiki page are run by the test, in order,
+through Drizzle's migrator, on the small `courses` table the test sets up. The
+test database is a newer Postgres than the one deployments use, so check a claim
+about locking on `postgres:16`: with `client_min_messages` at `debug1`, it says
+when it rewrites a table or reads all of one.
+
+**Why it is this way:** Squawk is a maintained linter for the same purpose, and
+is not used because it treats each file as its own transaction. It passes a
+`VALIDATE CONSTRAINT` that shares Drizzle's transaction with the statement that
+added the constraint, and refuses the `COMMIT` that makes a concurrent index
+possible here. It also accepts an exception with no reason given.
+
+**Wiki page this feeds:** Database-Migrations.md
+
 ## Merging
 
 **Audience:** Maintainers.
