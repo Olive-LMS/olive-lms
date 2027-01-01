@@ -76,6 +76,18 @@ describe('the request log', () => {
     expect(first.requestId).not.toBe(second.requestId)
   })
 
+  it('writes one line when a second copy of this module starts it again', async () => {
+    vi.resetModules()
+    const copy = await import('./request-log')
+    expect(copy.logRequests).not.toBe(logRequests)
+    copy.logRequests({ now: () => clock, write: (line) => lines.push(line) })
+
+    await send({ path: '/first' })
+    await send({ path: '/second' })
+    await vi.waitFor(() => expect(lines.at(-1)).toContain('/second'))
+    expect(lines.map((line) => JSON.parse(line).path)).toEqual(['/first', '/second'])
+  })
+
   it('keeps query strings, headers and bodies out of the line', async () => {
     answer = (request, response) => {
       request.resume()

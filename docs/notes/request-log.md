@@ -6,7 +6,8 @@
 what is logged.
 
 **Public surface:** `logRequests({ now, write })` and `identify(user)` from
-`src/server/request-log.ts`; `register()` in `src/instrumentation.ts`.
+`src/server/request-log.ts`; `src/server/start-request-log.ts`, which starts the
+log when it is loaded; `register()` in `src/instrumentation.ts`.
 
 **What a reader must understand:** The server writes one line of JSON to stdout
 for every request, when its response closes:
@@ -28,10 +29,16 @@ go through `getCurrentUser()` has to call `identify` itself.
 strings or bodies to it: sessions, tokens and what people type travel there. The
 path is logged, so never put a secret in one. Duration comes from the `now`
 passed in, a monotonic count, and not from the application's clock, which
-`OLIVE_NOW` holds still. Next runs `register()` once the port is already
-open, so a request that arrives while the server is starting is answered and
-has no line. Other things Next prints share stdout, so a collector
+`OLIVE_NOW` holds still. Other things Next prints share stdout, so a collector
 should expect lines that are not JSON.
+
+Next runs `register()` once the port is already open. The production image
+therefore loads `src/server/start-request-log.ts` with Node's `--import`, before
+the server, and a request that arrives while it is starting has its line. With
+`pnpm start` and `pnpm dev` such a request is answered and has none. In the image
+both start the log, and the second does nothing. Node runs the two files as they
+are, removing the types and compiling nothing, so they use only syntax that
+disappears with the types, and import by full file name.
 
 **Why it is this way:** Next's middleware runs before a page is rendered and
 sees neither the status nor how long the answer took, and a custom server would

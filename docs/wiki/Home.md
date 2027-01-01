@@ -6,6 +6,10 @@ Olive is a self-hostable LMS built around a learner experience that makes
 progress legible: a course journey students can see themselves moving
 through, rather than a list of files and due dates.
 
+## For self-hosters
+
+- **[Production Image](Production-Image)** — build Olive as a container and run it
+
 ## For contributors
 
 - **[Getting Started](Getting-Started)** — run Olive locally

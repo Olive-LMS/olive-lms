@@ -443,7 +443,8 @@ they appear on, so an action needs the same first line. See
 ## Request logs
 
 `src/instrumentation.ts` starts the log in `src/server/request-log.ts` as the
-server starts. It writes one line of JSON for each request it sees from then on:
+server starts, and the [production image](Production-Image) starts it just
+before. It writes one line of JSON for each request it sees from then on:
 a request identifier, the user and institution where `getCurrentUser()` found
 them, the method, the path without its query string, the status and the
 duration. Nothing else about the request is read, so a new field is a decision

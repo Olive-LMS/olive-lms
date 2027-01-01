@@ -25,6 +25,9 @@ Open http://localhost:3000 and sign in as `donna.l@olivelx.edu` with the passwor
 `olive-demo-password`. The [Getting Started](docs/wiki/Getting-Started.md) page
 lists the other demo accounts, and how to start an institution of your own.
 
+`docker build -t olive .` makes a production image;
+[Production Image](docs/wiki/Production-Image.md) says how to run it.
+
 ## Stack
 
 Next.js 15, TypeScript, Tailwind CSS v4, shadcn/ui, PostgreSQL, Drizzle ORM, Better Auth.

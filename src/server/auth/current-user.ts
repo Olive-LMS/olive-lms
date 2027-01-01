@@ -17,7 +17,10 @@ export type CurrentUser = {
 
 /** Whoever this request's session cookie belongs to. Looked up once per request. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await getAuth().api.getSession({ headers: await headers() })
+  // Before `getAuth`, which reads the environment. Asking for the request is what
+  // tells Next not to render the page while it builds, when there is none to read.
+  const request = await headers()
+  const session = await getAuth().api.getSession({ headers: request })
   if (!session) return null
   identify(session.user)
   const { id, orgId, name, initials, email, program, role } = session.user

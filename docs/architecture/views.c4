@@ -147,7 +147,7 @@ views 'What happens when' {
 
 deployment {
   machine selfHosted 'The institution’s server' {
-    process app 'pnpm start' {
+    process app 'The production image, or pnpm start' {
       instanceOf olive
     }
     process database 'PostgreSQL 16' {
