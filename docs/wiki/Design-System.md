@@ -444,6 +444,21 @@ from its trigger, and fades and shrinks as it closes. Radix keeps either one in
 the page until its closing animation ends. `e2e/design-system.spec.ts` checks
 both directions of each.
 
+## Reduced motion
+
+When the device asks for reduced motion, `src/app/globals.css` sets `animation`
+and `transition` to `none` on every element and pseudo-element. A sheet, a menu
+and an accordion section open and close at once, hover lifts jump into place, a
+change of theme switches colours in one step, and the loading placeholder and
+spinner stand still. The rule is `!important` in the base layer, so a utility
+class cannot override it. Toasts are also stilled by Sonner's own stylesheet.
+
+Because it removes animations rather than shortening them, no `animationend` or
+`transitionend` event fires under it: code must not wait for one. Radix allows
+for this and removes a closed sheet or menu straight away.
+`e2e/design-system.spec.ts` opens and closes a sheet and a menu with reduced
+motion emulated.
+
 ## Components
 
 Fifteen primitive families live in `src/components/ui/`: `Accordion`,

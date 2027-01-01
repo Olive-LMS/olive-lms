@@ -124,5 +124,23 @@ test.describe('panel and menu motion', () => {
       expect(opening.from).not.toBe(opening.to)
       expect(closing?.from).not.toBe(closing?.to)
     })
+
+    test(`${surface.label} opens without animating when reduced motion is asked for`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const trigger = page.getByRole('button', { name: surface.trigger })
+      await trigger.click()
+      await expect(page.getByRole(surface.role)).toBeVisible()
+      await expect(page.getByRole(surface.role)).toHaveCSS('animation-name', 'none')
+      // The whole page, so the shade behind a sheet counts as well.
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole(surface.role)).toBeHidden()
+      expect(await motionOf(page, surface.slot)).toEqual([])
+      // Hover and colour changes are instant too.
+      await expect(trigger).toHaveCSS('transition-duration', '0s')
+    })
   }
 })
