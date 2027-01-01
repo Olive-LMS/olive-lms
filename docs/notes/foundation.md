@@ -519,7 +519,8 @@ Application code depends on the interface, never on a vendor SDK. For email,
 `Env` and returns an `EmailTransport` backed by the matching
 implementation in `src/server/adapters/email/` — `resend.ts`,
 `sendgrid.ts`, or `smtp.ts`. `ObjectStorage` is covered in
-`docs/notes/assignments.md`. `IdentityProvider`, `VideoHost`, and
+`docs/notes/assignments.md`, and `JobQueue` in `docs/notes/jobs.md`.
+`IdentityProvider`, `VideoHost`, and
 `SearchIndex` are declared in the same file with no
 implementation yet; that is intentional, not an oversight — it means
 nothing can be written against a specific identity, video, or

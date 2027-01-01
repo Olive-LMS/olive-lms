@@ -154,6 +154,7 @@ export const larch: Institution = {
       },
     ]),
     rows(t.notifications, [notification('ntf_larch', 'usr_larch_student', '2026-05-18')]),
+    rows(t.jobs, [sweep('job_larch', 'usr_larch_student', 'crs_larch', NOW)]),
   ],
 }
 
@@ -323,6 +324,11 @@ export const birchAndWillow: Institution = {
       { ...notification('ntf_birch_read', 'usr_birch_student', '2026-05-04'), readAt: NOW },
       notification('ntf_willow', 'usr_willow_student', '2026-05-20'),
     ]),
+    // Not due yet: doing these would rightly change what is theirs.
+    rows(t.jobs, [
+      sweep('job_birch', 'usr_birch_student', 'crs_birch', '2026-05-20T10:05:00.000Z'),
+      sweep('job_willow', 'usr_willow_student', 'crs_willow', '2026-05-21T03:00:00.000Z'),
+    ]),
   ],
 }
 
@@ -433,6 +439,9 @@ function activity(
 function notification(id: string, userId: string, day: string) {
   const occurredAt = `${day}T08:00:00.000Z`
   return { id, userId, kind: 'grade' as const, body: `Body of ${id}`, href: `/${id}`, occurredAt }
+}
+function sweep(id: string, actorId: string, courseId: string, dueAt: string) {
+  return { id, actorId, kind: 'sweepFiles', input: { courseId }, dueAt }
 }
 
 /** Writes an institution's rows, each one owned by it where its table says who owns a row. */

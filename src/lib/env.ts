@@ -50,6 +50,8 @@ const schema = z
     S3_SECRET_ACCESS_KEY: z.string().optional(),
     /** The largest file anyone can upload, in megabytes. */
     UPLOAD_MAX_MB: z.coerce.number().int().min(1).max(2000).default(100),
+    /** What runs background jobs: the web server, or only `pnpm worker`. */
+    JOB_WORKER: z.enum(['in-process', 'separate']).default('in-process'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.AUTH_SECRET === EXAMPLE_AUTH_SECRET) {

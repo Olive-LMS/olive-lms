@@ -1,9 +1,8 @@
 import { getTranslations } from 'next-intl/server'
-import { after } from 'next/server'
 import { getEnv } from '@/lib/env'
 import type { FileView } from '@/lib/files'
 import { getCurrentUser } from '@/server/auth/current-user'
-import { mayUpload, storeFile, sweepFiles } from '@/server/files/files'
+import { mayUpload, storeFile } from '@/server/files/files'
 
 const refuse = (status: number, error: string) => Response.json({ error }, { status })
 
@@ -44,6 +43,5 @@ export async function POST(request: Request): Promise<Response> {
   })
   if (!file) return refuse(429, t('tooManyWaiting'))
 
-  after(() => sweepFiles(courseId))
   return Response.json({ id: file.id, name: file.name, size: file.size } satisfies FileView)
 }

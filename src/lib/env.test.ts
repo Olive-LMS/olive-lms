@@ -87,6 +87,12 @@ describe('parseEnv', () => {
     }
   })
 
+  it('runs jobs in the web server unless told otherwise, and knows no third place', () => {
+    expect(parseEnv(valid).JOB_WORKER).toBe('in-process')
+    expect(parseEnv({ ...valid, JOB_WORKER: 'separate' }).JOB_WORKER).toBe('separate')
+    expect(() => parseEnv({ ...valid, JOB_WORKER: 'off' })).toThrow(/JOB_WORKER/)
+  })
+
   it('takes a fixed clock only as a full instant', () => {
     expect(() => parseEnv({ ...valid, OLIVE_NOW: '2026-05-20' })).toThrow(/OLIVE_NOW/)
     expect(parseEnv({ ...valid, OLIVE_NOW: '2026-05-20T10:00:00.000Z' }).OLIVE_NOW).toBe(
