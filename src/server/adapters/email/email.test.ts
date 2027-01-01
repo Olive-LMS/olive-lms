@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { parseEnv } from '@/lib/env'
 import type { EmailTransport } from '../types'
+import { createEmailTransport } from './index'
 
 const sendMock = vi.fn()
 
@@ -69,11 +71,10 @@ describe.each(cases)(
   ({ name, env, successResponse, expectedId, simulateFailure }) => {
     let transport: EmailTransport
 
-    beforeEach(async () => {
+    beforeEach(() => {
       sendMock.mockReset()
       sendMock.mockResolvedValue(successResponse)
-      const { createEmailTransport } = await import('./index')
-      transport = createEmailTransport(env as never)
+      transport = createEmailTransport(env as never)!
     })
 
     it('sends a message and returns the provider-issued id', async () => {
@@ -107,3 +108,34 @@ describe.each(cases)(
     })
   },
 )
+
+describe('createEmailTransport', () => {
+  it('reports that email is not configured when no email variable is set', () => {
+    const env = parseEnv({
+      DATABASE_URL: base.DATABASE_URL,
+      APP_URL: base.APP_URL,
+      AUTH_SECRET: 'a-secret-of-at-least-32-characters',
+    })
+    expect(createEmailTransport(env)).toBeNull()
+  })
+})
+
+describe('SendGrid text body', () => {
+  const message = { to: 'student@olive.test', subject: 'x', html: '<p>x</p>' }
+  const env = { ...base, EMAIL_PROVIDER: 'sendgrid', SENDGRID_API_KEY: 'SG.x' }
+
+  beforeEach(() => {
+    sendMock.mockReset()
+    sendMock.mockResolvedValue([{ headers: { 'x-message-id': 'sg_1' } }, {}])
+  })
+
+  it('is left out when the message has none', async () => {
+    await createEmailTransport(env as never)!.send(message)
+    expect(sendMock.mock.calls[0][1]).not.toHaveProperty('text')
+  })
+
+  it('is sent when the message has one', async () => {
+    await createEmailTransport(env as never)!.send({ ...message, text: 'See you there.' })
+    expect(sendMock.mock.calls[0][1]).toMatchObject({ text: 'See you there.' })
+  })
+})

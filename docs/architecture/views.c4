@@ -54,7 +54,7 @@ views 'Inside the application' {
 
   view server {
     title 'The server'
-    description 'Which part calls which. A new arrow here is a design decision. Dashed parts are not in use yet: email is built, and the others are only an interface.'
+    description 'Which part calls which. A new arrow here is a design decision. Dashed parts are only an interface so far.'
     include olive.server.*, olive.server.adapters.*, postgres, fileStore, mail
     exclude element.tag = #shared
     style element.tag = #declared, element.tag = #unused { opacity 40%; border dashed }

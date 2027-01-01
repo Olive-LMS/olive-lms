@@ -10,19 +10,23 @@ infrastructure instead of a fixed set of SaaS providers.
 `EmailTransport` has three implementations: `resend.ts`, `sendgrid.ts`, and `smtp.ts` under
 `src/server/adapters/email/`. `createEmailTransport(getEnv())` reads
 `EMAIL_PROVIDER` from your validated environment and returns the matching
-one.
+one, or `null` when email is not configured.
+
+Email is optional. Olive starts with no email variables set, and the
+administrator's Operations screen says that email is not configured. To send
+email, set:
 
 ```bash
-EMAIL_PROVIDER=smtp          # resend | sendgrid | smtp
+EMAIL_PROVIDER=smtp          # resend | sendgrid | smtp; smtp unless set
 EMAIL_FROM="Olive <no-reply@your-institution.edu>"
 SMTP_URL=smtp://relay.internal:25
 ```
 
-`EMAIL_FROM` is required for every provider. The key matching whichever
-provider you choose — `RESEND_API_KEY`, `SENDGRID_API_KEY`, or `SMTP_URL`
-— is required only for that provider; the other two stay optional. Olive
-validates this at startup, so a misconfigured deployment fails immediately
-with the name of the missing variable, rather than at the first send.
+Setting any email variable requires `EMAIL_FROM` and the key matching the
+provider: `SMTP_URL`, `RESEND_API_KEY` or `SENDGRID_API_KEY`. The other two
+stay optional. Olive validates this at startup, so a partly configured
+deployment fails immediately with the name of the missing variable, rather
+than at the first send.
 
 SMTP is a first-class transport here, not a fallback — institutions
 frequently mandate an internal relay and cannot send through a

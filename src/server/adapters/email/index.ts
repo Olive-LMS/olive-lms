@@ -23,7 +23,11 @@ function guarded(transport: EmailTransport): EmailTransport {
   }
 }
 
-export function createEmailTransport(env: Env): EmailTransport {
+/** The configured transport, or null when email is not configured. */
+export function createEmailTransport(env: Env): EmailTransport | null {
+  // A validated Env without a sender has no email variables set at all.
+  if (!env.EMAIL_FROM) return null
+
   // The provider's key is looked up through the same registry `src/lib/env.ts`
   // builds its schema from, so there is no second copy of the mapping to keep
   // in step, and reading it back out here is what lets this switch avoid

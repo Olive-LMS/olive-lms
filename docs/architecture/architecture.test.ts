@@ -221,7 +221,6 @@ describe('the parts nobody uses yet', () => {
 
   it('are reached only by shared code when unused', () => {
     const unused = [...model.elements()].filter((e) => e.tags.includes('unused'))
-    expect(unused.length).toBeGreaterThan(0)
     const users = unused.flatMap((element) =>
       [...element.incoming()]
         .filter((r) => !r.source.tags.includes('shared') && !r.source.tags.includes('unused'))

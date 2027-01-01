@@ -10,7 +10,8 @@ export function createSendgridTransport(apiKey: string, from: string): EmailTran
         to: message.to,
         subject: message.subject,
         html: message.html,
-        text: message.text ?? '',
+        // SendGrid rejects a content part with an empty value.
+        ...(message.text ? { text: message.text } : {}),
       })
       // SendGrid's Mail Send API returns the accepted message's id in
       // the `x-message-id` response header, not in the response body.
