@@ -16,10 +16,10 @@
  * anywhere on the screen, so hiding it would remove a fact from the page,
  * not just a decoration.
  *
- * `left-2`/`right-2` (8px) is the design's own `.now-line` inset; the dot
+ * `start-2`/`end-2` (8px) is the design's own `.now-line` inset; the dot
  * (`h-2.5 w-2.5` = 10px) and the dashed rule (`border-t border-dashed`, 1px)
  * are its `.dot`/`.ln` values too. The 8px gap between the pill and the dot
- * (`mr-2`) has no design rule to take a number from — the mock never nests
+ * (`me-2`) has no design rule to take a number from — the mock never nests
  * the time label inside `.now-line` at all; see the deviation entry in
  * `docs/notes/planner-grades-notifications.md`. It reuses the row's own
  * 8px inset rather than inventing an unrelated figure.
@@ -33,10 +33,10 @@
 export function NowLine({ topPx, timeLabel }: { topPx: number; timeLabel: string }) {
   return (
     <div
-      className="pointer-events-none absolute left-2 right-2 flex items-center"
+      className="pointer-events-none absolute start-2 end-2 flex items-center"
       style={{ top: topPx }}
     >
-      <span className="mr-2 shrink-0 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-bold text-destructive-foreground">
+      <span className="me-2 shrink-0 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-bold text-destructive-foreground">
         {timeLabel}
       </span>
       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive" />

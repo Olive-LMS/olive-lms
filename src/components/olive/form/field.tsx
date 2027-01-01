@@ -85,7 +85,7 @@ export function SelectField({
         <div className="relative">
           <select
             required
-            className={cn(CONTROL_CLASS, 'h-10 appearance-none rounded-full pr-10')}
+            className={cn(CONTROL_CLASS, 'h-10 appearance-none rounded-full pe-10')}
             {...ids}
             {...props}
           >
@@ -98,7 +98,7 @@ export function SelectField({
           <Icon
             name="caret-down"
             size={16}
-            className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 end-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
         </div>

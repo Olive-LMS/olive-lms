@@ -111,9 +111,10 @@ progress bars, upload indicators, placeholder content while a fetch resolves.
 **What a reader must understand:** Both are surface treatments over
 `--muted`, but only `Skeleton` is single-element. `Progress` renders two:
 a `bg-muted` `Root` rail and a `bg-primary` `Indicator` that fills from the
-left inside it, its width driven by an inline `translateX(-${100 -
+start of the line inside it, its width driven by an inline `translateX(-${100 -
 value}%)` rather than a class, since the fill amount is arbitrary and not
-enumerable as Tailwind utilities. `Skeleton` is a plain `div` with
+enumerable as Tailwind utilities. A transform knows nothing of direction, so
+the rail is turned over whole with `rtl:-scale-x-100`. `Skeleton` is a plain `div` with
 `animate-pulse rounded-xl bg-muted`; it carries `aria-hidden="true"`
 by default, but that attribute sits before the `{...props}` spread, so a
 caller who genuinely needs the placeholder announced can still override it.
@@ -173,7 +174,7 @@ or a `Switch`'s track does.
 other surface that needs to raise a toast.
 
 **Public surface:** `Sheet`, `SheetTrigger`, `SheetClose`, `SheetContent`
-(`side?: 'top' | 'right' | 'bottom' | 'left'`, defaulting to `right`;
+(`side?: 'top' | 'end' | 'bottom' | 'start'`, defaulting to `end`;
 `showCloseButton?: boolean`, defaulting to `true`), `SheetHeader`,
 `SheetFooter`, `SheetTitle`, `SheetDescription` from
 `src/components/ui/sheet`; `Toaster` and `toast` from
@@ -429,7 +430,7 @@ four separate ways at once — an overhanging tab painted in `--card`, the
 label's own shift from `--muted-foreground-subtle` to `--card-foreground`,
 `aria-current="page"`, and a yellow icon colour — not just one. The tab is a
 `::before` pseudo-element on each nav `Link` that extends 16px past the
-rail's own right edge (`-right-4`) so it reads as punched out of the rounded
+rail's own inner edge (`-end-4`) so it reads as punched out of the rounded
 corner of the content canvas beside it. Two structural properties keep that
 illusion intact and both are easy to break without any test noticing: first,
 any `overflow-hidden` on the `aside`, the `nav`, or a link clips the
@@ -585,8 +586,8 @@ an overhanging punched-out tab, the label's own shift to `--card-foreground`,
 a label colour that changes, so
 only `aria-current` and the icon colour carry the active state here, and the
 colour has to clear real contrast on its own: `text-primary-strong`
-measures 6.56:1 against `--card`. The content canvas's rounded top-left
-corner (`md:rounded-tl-xl` in `app-shell.tsx`) computes to
+measures 6.56:1 against `--card`. The content canvas's rounded corner
+beside the rail (`md:rounded-ss-xl` in `app-shell.tsx`) computes to
 `border-top-left-radius: 24px` at 768px and `0px` at 375px, the literal
 value the source design's own `.canvas` uses. `Fab`
 clears the bar with a `bottom-[84px]` offset below `md:`,
@@ -688,5 +689,43 @@ matrix is deliberately three shells, not one: `AppHeader`, `SidebarRail`,
 each persona's `nav-config` entry renders different labels and
 destinations, and a regression scoped to a single persona's content would
 never show up scanning `/dashboard` alone.
+
+**Wiki page this feeds:** Design-System.md
+
+## Right to left
+
+**Audience:** Contributors laying out any screen, and anyone changing the lint rule
+or the browser test that guard it.
+
+**Public surface:** `DirectionProvider` and `useDirection` from
+`src/components/ui/direction.tsx`; `MIRRORED` in `src/components/olive/icon.tsx`;
+`eslint-rules/no-physical-direction.mjs`; `e2e/right-to-left.spec.ts`.
+
+**What a reader must understand:** A class or a style names the start or the end of
+the line, and the browser works out which side that is from `dir` on `<html>`. Three
+kinds of thing do not follow `dir` by themselves. A transform moves along the screen,
+so it is paired with its opposite under `rtl:`. Radix, `sonner` and react-day-picker
+compute sides in code, and are told through `DirectionProvider`. An icon is a picture,
+and `Icon` turns over the ones in `MIRRORED`.
+
+**How to use it:** Write `ps-4` for `pl-4` and so on; the message from `pnpm lint` says
+what to write. Add a new screen to `SCREENS` in the browser test.
+
+**Gotchas:** `start-1/2` with `-translate-x-1/2` looks like centring and is, one way
+round only. Centre with `inset-x-0 mx-auto`. The browser test compares a page with
+itself turned round by changing `dir` on every element that has `rtl`, and leaves out
+anything inside `dir="ltr"`, such as the controls of a video. It compares boxes and not
+the words inside a line, because Latin letters keep their own order inside an Arabic
+sentence. `tailwind-merge` does not see `ps-4` and `pl-4` as the same property, so a
+class passed in to replace one has to be written the same way.
+
+A value that ends in a sign, such as the grade `B+`, needs `dir="auto"` around it: on its
+own in a line that reads from right to left it is drawn as `+B`.
+
+**Why it is this way:** One set of classes serves both directions, so nobody has to
+remember the second. A stylesheet that swaps left for right after the fact, as RTLCSS
+does, was not used: it cannot see inline styles, and a person reading the class would
+not know which side it lands on. Comparing boxes was chosen over a list of things that
+ought to be on the right, because a list only holds what somebody thought of.
 
 **Wiki page this feeds:** Design-System.md

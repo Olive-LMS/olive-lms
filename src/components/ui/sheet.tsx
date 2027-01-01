@@ -58,12 +58,12 @@ const sheetVariants = cva(
   {
     variants: {
       side: {
-        right:
-          'inset-y-0 right-0 h-full w-3/4 border-l ' +
-          'data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right sm:max-w-sm',
-        left:
-          'inset-y-0 left-0 h-full w-3/4 border-r ' +
-          'data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left sm:max-w-sm',
+        end:
+          'inset-y-0 end-0 h-full w-3/4 border-s ' +
+          'data-[state=open]:slide-in-from-end data-[state=closed]:slide-out-to-end sm:max-w-sm',
+        start:
+          'inset-y-0 start-0 h-full w-3/4 border-e ' +
+          'data-[state=open]:slide-in-from-start data-[state=closed]:slide-out-to-start sm:max-w-sm',
         top:
           'inset-x-0 top-0 h-auto border-b ' +
           'data-[state=open]:slide-in-from-top data-[state=closed]:slide-out-to-top',
@@ -72,7 +72,7 @@ const sheetVariants = cva(
           'data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom',
       },
     },
-    defaultVariants: { side: 'right' },
+    defaultVariants: { side: 'end' },
   },
 )
 
@@ -105,7 +105,7 @@ SheetContent.displayName = 'SheetContent'
 function CloseButton() {
   const t = useTranslations('common')
   return (
-    <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
+    <SheetPrimitive.Close className="absolute top-4 end-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
       <XIcon className="size-4" />
       <span className="sr-only">{t('close')}</span>
     </SheetPrimitive.Close>

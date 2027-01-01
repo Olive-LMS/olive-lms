@@ -13,7 +13,7 @@ import { activeNavId, type NavItem } from './nav-config'
 /**
  * The 88px navigation rail.
  *
- * The active item renders a `--card` tab that overhangs the rail's right edge
+ * The active item renders a `--card` tab that overhangs the rail's inner edge
  * by 16px, so it reads as punched out of the canvas's rounded corner. White
  * in the light theme, and `.dark`'s own card colour in the dark one — the
  * label above it takes `--card-foreground` for that reason. Two things
@@ -60,12 +60,12 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'relative flex w-full flex-col items-center gap-1.5 py-2.5 text-[10px] font-semibold tracking-[0.2px] transition-colors',
-                // The overhanging tab. `-right-4` is the 16px overhang; -z-10
+                // The overhanging tab. `-end-4` is the 16px overhang; -z-10
                 // resolves inside the aside's own stacking context (formed by
                 // its `sticky` + `z-5`, see the comment above) and paints
                 // behind the icon and label there.
-                'before:absolute before:top-0.5 before:bottom-0.5 before:left-1.5 before:-right-4',
-                'before:rounded-l-[14px] before:bg-card before:shadow-card before:-z-10 before:content-[""]',
+                'before:absolute before:top-0.5 before:bottom-0.5 before:start-1.5 before:-end-4',
+                'before:rounded-s-[14px] before:bg-card before:shadow-card before:-z-10 before:content-[""]',
                 // The active label is `--card-foreground`, not the design's
                 // own `--accent-navy`. The two are near-identical dark inks
                 // in the light theme, but only one of them moves with the

@@ -97,5 +97,6 @@ region. One whose language has no catalogue gets English, with English plurals a
 numbers.
 
 The `lang` and `dir` of the page come from the institution's locale either way, so
-Arabic, Hebrew, Persian and Urdu read from right to left. The layout does not
-mirror itself, and dates are written in English in UTC.
+Arabic, Hebrew, Persian and Urdu read from right to left, and the layout is mirrored
+for them. The Design System page says how to keep it that way. Dates are written in
+English in UTC.

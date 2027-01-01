@@ -17,7 +17,7 @@ before you go looking for a token that is not there:
 
 - **A radius the ladder has no rung for** is written as an arbitrary value
   rather than rounded to the nearest step: `rounded-[14px]` on the quick-add
-  button, the continue strip and the course list row, `rounded-l-[14px]` on
+  button, the continue strip and the course list row, `rounded-s-[14px]` on
   the sidebar rail's active tab, and `rounded-[3px]` on the video seek rail.
   See [the radius ladder](#the-radius-ladder) for why
   matching the number beats matching the name.
@@ -50,7 +50,7 @@ full set.
 
 ## The short version
 
-If you are about to add a component, these are the eight rules that will
+If you are about to add a component, these are the nine rules that will
 bite you. Each has a section below with the reasoning and the measured
 figures.
 
@@ -73,6 +73,8 @@ figures.
    Composites under `src/components/olive/` carry none.
 8. **Icons come from `@/components/olive/icon`**, never from `lucide-react`
    directly.
+9. **Write start and end, never left and right.** `pnpm lint` fails on `pl-4` and
+   asks for `ps-4`.
 
 ## Surfaces and ink tiers
 
@@ -317,7 +319,7 @@ cannot see a computed style at all.
 
 Values with no rung on this ladder are written as arbitrary values rather
 than rounded to the nearest step: `rounded-[14px]` on the quick-add button,
-the continue strip and the course list row, and `rounded-l-[14px]` on the
+the continue strip and the course list row, and `rounded-s-[14px]` on the
 sidebar rail's active tab — all of which the design specifies as a literal
 14px — and `rounded-[3px]` on the video seek rail.
 
@@ -394,7 +396,8 @@ trust a green build:
   scans), the four learner screens at two widths in both themes (sixteen
   more), and the planner, gradebook and notifications screens at 1280px in
   both themes (twelve more: three planner views, two gradebook states, and
-  the notifications list). Not one of them checks a focus indicator, a
+  the notifications list), and eight screens from right to left in
+  both themes (thirty more: seven at two widths, and the gradebook at 1280px). Not one of them checks a focus indicator, a
   control boundary, or a state indicator. WCAG 1.4.11 passes straight through a browser scan whatever
   colour those are. That gap is the entire reason the unit-level suite
   exists.
@@ -429,6 +432,50 @@ does not identify the control or its state — the olive fill (5.31:1 /
 4.21:1) and the white-ringed yellow thumb (8.57:1 / 6.80:1) both do, both
 clear 3:1, and the rail is bracketed by its elapsed and total time labels at
 full AA. Revisit the figure if that composition changes.
+
+## Right to left
+
+The direction of a page comes from its institution's locale; the Interface Text
+page says how. Everything on it is then the mirror image of the same page in English,
+because nothing is laid out by left and right.
+
+| Instead of                               | Write                                      |
+| ---------------------------------------- | ------------------------------------------ |
+| `ml-` `mr-` `pl-` `pr-`                  | `ms-` `me-` `ps-` `pe-`                    |
+| `left-` `right-`                         | `start-` `end-`                            |
+| `border-l` `border-r`                    | `border-s` `border-e`                      |
+| `rounded-l` `rounded-r`                  | `rounded-s` `rounded-e`                    |
+| `rounded-tl` `-tr` `-bl` `-br`           | `rounded-ss` `-se` `-es` `-ee`             |
+| `text-left` `text-right`                 | `text-start` `text-end`                    |
+| `slide-in-from-left` `slide-out-to-left` | `slide-in-from-start` `slide-out-to-start` |
+| `left` `paddingLeft` in a `style`        | `insetInlineStart` `paddingInlineStart`    |
+
+`olive/no-physical-direction`, in `eslint-rules/`, refuses the first column in
+`src/app/` and `src/components/` and names the second. It reads every string, so it
+finds a class in a constant or a `cva` variant too. One use of a side passes:
+`data-[side=left]:`, which Radix writes on a menu to say where on the screen it
+opened. A test in `src/app/theme.test.ts` keeps `globals.css` the same way.
+
+Some things have no logical form, and carry a class for the other direction:
+
+- **`translate-x-`.** `Switch` pairs `translate-x-5` with `-translate-x-5` under
+  `rtl:`. `Progress` is turned over whole with `rtl:-scale-x-100`, which takes its
+  animation with it.
+- **Components that compute a side.** Radix and `sonner` place menus and toasts, and
+  react-day-picker and Radix's tabs answer the arrow keys. `DirectionProvider` in the
+  root layout tells them which way the page reads. Without it a menu inside an Arabic
+  page is laid out from left to right.
+- **Icons.** `Icon` turns over the names in `MIRRORED`. See [Icons](#icons).
+
+The controls of a video stay from left to right, inside `dir="ltr"`. A recording is
+played in one direction whatever language it is in, and the right arrow key goes on.
+
+`e2e/right-to-left.spec.ts` opens the three shells, and the course, lesson, planner
+and gradebook screens, in the `ar-XB` pseudo-locale at 1280px and 375px, except the
+gradebook, which it opens at 1280px only. It turns each page round in the browser and
+compares where every box is before and after, which finds anything that stayed behind.
+It also fails on anything wider than the screen, on a control that something covers
+from right to left and not from left to right, and on what axe finds in either theme.
 
 ## Panel and menu motion
 
@@ -523,6 +570,14 @@ so no call site carries its own size/stroke pair to keep in sync with the
 other 49. An icon with no accessible name renders `aria-hidden="true"`;
 naming it with `aria-label` drops that and adds `role="img"` instead.
 
+Where a page reads from right to left, ten icons are turned over. Seven point back or
+on along the line: `caret-left`, `caret-right`, `reply`, `send`, `undo`, `redo` and
+`logout`. Three draw lines of text from the edge they start at: `list`, `bullets` and
+`quote`. The rest stay as they are. Play, pause and volume belong to a recording, a
+clock goes round the same way everywhere, a check and the logo are marks rather than
+directions, and digits or letters, as in `numbers` and `heading`, would be back to
+front.
+
 ## Logo
 
 The Olive wordmark is `public/olive-logo.svg`, served at `/olive-logo.svg`.
@@ -600,7 +655,7 @@ no text of its own to fail a floor over, so every state here is a plain
 fill instead. Every node shows its own ordinal in every state, `done`
 included — the one place this chain does not mirror the journey's
 check/lock glyphs, matching the source design's own markup rather than a
-CSS reading of it. A connector is solid when the node to its left is
+CSS reading of it. A connector is solid when the node before it is
 `done`, dashed otherwise, read off the design's actual rendered markup
 rather than inferred from its CSS class rules alone. `ScoreRing`'s dashed
 border substitutes `--secondary` for the design's literal `--olive-mint`
@@ -630,7 +685,7 @@ single verdict, indistinguishable at a glance or by screen reader from it.
 
 **Planner event card and the now-line.** `PlannerEventCard`
 (`src/components/olive/planner/`) does exactly one piece of arithmetic —
-turning `column`/`columnCount` into a percentage `left`/`width` — everything
+turning `column`/`columnCount` into a percentage `insetInlineStart`/`width` — everything
 else it paints is handed to it by `getPlanner`/`layoutDayEvents`. Every
 event kind reaches for one of `Badge`'s audited pairs rather than a raw
 token: `lecture` → `pill-blue`, `lab` → `primary`, `exam` → `destructive`,
@@ -649,7 +704,8 @@ the only place the current time is drawn anywhere on the screen.
 cards, the now-line — by an explicit pixel or percentage offset, never by a
 parent's own CSS padding: an absolutely-positioned descendant's containing
 block is its nearest positioned ancestor's _padding box_, so a parent's
-`padding-left` does nothing to a child positioned with `left: 0`. The day
+`padding-inline-start` does nothing to a child positioned with
+`inset-inline-start: 0`. The day
 grid paints `--planner-stripe`'s hatch as an inline `backgroundImage`
 rather than a Tailwind `bg-[...]` class, because `background` is a
 shorthand — a class built from it would reset `background-color` to its

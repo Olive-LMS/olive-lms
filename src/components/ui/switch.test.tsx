@@ -22,10 +22,18 @@ describe('Switch', () => {
     expect(screen.getByRole('switch')).toHaveClass('data-[state=unchecked]:bg-input')
   })
 
+  it('moves its thumb to the other side where text reads from right to left', () => {
+    render(<Switch aria-label="Weekly digest" defaultChecked />)
+    expect(screen.getByRole('switch').firstElementChild).toHaveClass(
+      'data-[state=checked]:translate-x-5',
+      'rtl:data-[state=checked]:-translate-x-5',
+    )
+  })
+
   it('forwards ref and merges className', () => {
     const ref = createRef<HTMLButtonElement>()
-    render(<Switch aria-label="Weekly digest" ref={ref} className="ml-2" />)
+    render(<Switch aria-label="Weekly digest" ref={ref} className="ms-2" />)
     expect(ref.current).toBeInstanceOf(HTMLButtonElement)
-    expect(ref.current).toHaveClass('ml-2')
+    expect(ref.current).toHaveClass('ms-2')
   })
 })

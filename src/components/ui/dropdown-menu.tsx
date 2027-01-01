@@ -86,7 +86,7 @@ const DropdownMenuItem = React.forwardRef<
       'relative flex cursor-default select-none items-center gap-2',
       'rounded-xl px-3 py-2 text-sm focus:bg-muted focus:text-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-      'data-[inset]:pl-8',
+      'data-[inset]:ps-8',
       // destructive/10 composited over --popover measured 4.28:1 in the
       // light theme (#D32F2F text on rgb(251,234,234)) — under the 4.5:1 AA
       // text needs; the dark theme cleared it at 4.69:1. destructive/5
@@ -113,7 +113,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     data-slot="dropdown-menu-checkbox-item"
     checked={checked}
     className={cn(
-      'relative flex cursor-default select-none items-center gap-2 rounded-xl py-2 pr-3 pl-8 text-sm',
+      'relative flex cursor-default select-none items-center gap-2 rounded-xl py-2 pe-3 ps-8 text-sm',
       'focus:bg-muted focus:text-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
@@ -121,7 +121,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     )}
     {...props}
   >
-    <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+    <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
         <CheckIcon className="size-4" />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -139,7 +139,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     ref={ref}
     data-slot="dropdown-menu-radio-item"
     className={cn(
-      'relative flex cursor-default select-none items-center gap-2 rounded-xl py-2 pr-3 pl-8 text-sm',
+      'relative flex cursor-default select-none items-center gap-2 rounded-xl py-2 pe-3 ps-8 text-sm',
       'focus:bg-muted focus:text-foreground',
       'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       '[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
@@ -147,7 +147,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     )}
     {...props}
   >
-    <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+    <span className="pointer-events-none absolute start-2 flex size-3.5 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
         <CircleIcon className="size-2 fill-current" />
       </DropdownMenuPrimitive.ItemIndicator>
@@ -171,7 +171,7 @@ const DropdownMenuLabel = React.forwardRef<
     ref={ref}
     data-slot="dropdown-menu-label"
     data-inset={inset}
-    className={cn('px-3 py-2 text-sm font-bold data-[inset]:pl-8', className)}
+    className={cn('px-3 py-2 text-sm font-bold data-[inset]:ps-8', className)}
     {...props}
   />
 ))
@@ -195,7 +195,7 @@ const DropdownMenuShortcut = React.forwardRef<HTMLSpanElement, React.ComponentPr
     <span
       ref={ref}
       data-slot="dropdown-menu-shortcut"
-      className={cn('ml-auto text-xs tracking-widest text-muted-foreground', className)}
+      className={cn('ms-auto text-xs tracking-widest text-muted-foreground', className)}
       {...props}
     />
   ),
@@ -219,13 +219,13 @@ const DropdownMenuSubTrigger = React.forwardRef<
     className={cn(
       'flex cursor-default select-none items-center gap-2 rounded-xl px-3 py-2 text-sm',
       'focus:bg-muted focus:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground',
-      'data-[inset]:pl-8',
+      'data-[inset]:ps-8',
       className,
     )}
     {...props}
   >
     {children}
-    <ChevronRightIcon className="ml-auto size-4" />
+    <ChevronRightIcon className="ms-auto size-4 rtl:-scale-x-100" />
   </DropdownMenuPrimitive.SubTrigger>
 ))
 DropdownMenuSubTrigger.displayName = 'DropdownMenuSubTrigger'

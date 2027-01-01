@@ -31,13 +31,14 @@ import { resolve } from 'node:path'
  * that out: a nested child's differently-named slot can no longer stand in
  * for the component's own.
  *
- * One component is deliberately exempt: `Toaster` in `sonner.tsx` wraps
+ * Two components are deliberately exempt. `Toaster` in `sonner.tsx` wraps
  * `sonner`'s own `Toaster`, whose `ToasterProps` type destructures a closed,
  * explicit set of props with no rest-spread onto its root element — an extra
  * prop passed in is silently dropped at render, never reaching the DOM. A
  * `data-slot` there would be worse than absent: a selector written against
  * it would compile and then never match anything. Upstream shadcn's own
- * `sonner.tsx` registry carries no `data-slot` for the same reason. Every
+ * `sonner.tsx` registry carries no `data-slot` for the same reason.
+ * `DirectionProvider` is exempt too, because it renders no element at all. Every
  * other exported component in this directory renders a plain HTML element or
  * a Radix `Primitive`, both of which forward arbitrary props onto their DOM
  * node, so `data-slot` on those is real, not decorative.
@@ -45,7 +46,7 @@ import { resolve } from 'node:path'
 
 const UI_DIR = resolve(process.cwd(), 'src/components/ui')
 
-const THIRD_PARTY_ROOT_EXCEPTIONS = new Set(['Toaster'])
+const THIRD_PARTY_ROOT_EXCEPTIONS = new Set(['Toaster', 'DirectionProvider'])
 
 function componentFiles(): string[] {
   return readdirSync(UI_DIR).filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))

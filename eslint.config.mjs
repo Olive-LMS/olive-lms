@@ -1,7 +1,12 @@
 import { FlatCompat } from '@eslint/eslintrc'
 import noLiteralText from './eslint-rules/no-literal-text.mjs'
+import noPhysicalDirection from './eslint-rules/no-physical-direction.mjs'
 
 const compat = new FlatCompat({ baseDirectory: import.meta.dirname })
+
+const olive = {
+  rules: { 'no-literal-text': noLiteralText, 'no-physical-direction': noPhysicalDirection },
+}
 
 export default [
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
@@ -57,8 +62,15 @@ export default [
       // Writes its dates in English for every institution.
       'src/lib/format.ts',
     ],
-    plugins: { olive: { rules: { 'no-literal-text': noLiteralText } } },
+    plugins: { olive },
     rules: { 'olive/no-literal-text': 'error' },
+  },
+  {
+    // Everything that draws a screen. A page reads from right to left for some institutions.
+    files: ['src/app/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    plugins: { olive },
+    rules: { 'olive/no-physical-direction': 'error' },
   },
   {
     // These are plain build-tool config files, not app source; the anonymous

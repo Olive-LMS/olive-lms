@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { THEME_SCRIPT } from '@/components/olive/theme'
+import { DirectionProvider } from '@/components/ui/direction'
 import { ClientMessages } from '@/i18n/client-messages'
 import { currentInstitution } from '@/i18n/institution'
 import { directionOf } from '@/lib/locale'
@@ -14,13 +15,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { locale } = await currentInstitution()
+  const dir = directionOf(locale)
   return (
-    <html lang={locale} dir={directionOf(locale)} className={FONTS} suppressHydrationWarning>
+    <html lang={locale} dir={dir} className={FONTS} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <ClientMessages>{children}</ClientMessages>
+        <DirectionProvider dir={dir}>
+          <ClientMessages>{children}</ClientMessages>
+        </DirectionProvider>
       </body>
     </html>
   )

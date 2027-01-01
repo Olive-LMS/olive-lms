@@ -180,7 +180,13 @@ export function VideoStage({
               <Icon name={playing ? 'pause' : 'play'} size={24} aria-hidden />
             </button>
 
-            <div className="absolute inset-x-3 bottom-3 z-[2] flex items-center gap-2 rounded-full bg-video-scrim sm:gap-3 px-3 py-2 text-video-scrim-foreground">
+            {/* A recording plays from left to right in every language, and so do
+            the controls of one. The arrow keys and the click on the rail
+            count on it. */}
+            <div
+              dir="ltr"
+              className="absolute inset-x-3 bottom-3 z-[2] flex items-center gap-2 rounded-full bg-video-scrim sm:gap-3 px-3 py-2 text-video-scrim-foreground"
+            >
               <button
                 type="button"
                 aria-label={t(playing ? 'pause' : 'play')}
@@ -210,12 +216,12 @@ export function VideoStage({
                 className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15 focus-visible:outline-video-scrim-foreground"
               >
                 <div
-                  className="absolute inset-y-0 left-0 rounded-[3px] bg-olive"
+                  className="absolute inset-y-0 start-0 rounded-[3px] bg-olive"
                   style={{ width: `${percent}%` }}
                 />
                 <div
                   className="absolute top-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent-yellow"
-                  style={{ left: `${percent}%` }}
+                  style={{ insetInlineStart: `${percent}%` }}
                 />
               </div>
 

@@ -29,7 +29,7 @@ const percent = (format: ReturnType<typeof useFormatter>, outOf100: number) =>
  * `last:` key off DOM position among siblings, so this one class works for
  * both the mapped header row and the hand-written data row below it.
  */
-const CELL_PAD = 'py-2.5 px-2 first:pl-3.5 last:pr-3.5'
+const CELL_PAD = 'py-2.5 px-2 first:ps-3.5 last:pe-3.5'
 
 const TH_CLASS = cn(CELL_PAD, 'h-auto bg-muted text-[11px] font-bold text-muted-foreground')
 const TD_CLASS = cn(CELL_PAD, 'bg-card text-xs text-foreground')
@@ -225,7 +225,7 @@ export function GradeWeek({
     >
       <AccordionTrigger className="gap-2.5 py-0 text-sm font-bold text-foreground [&>svg]:order-first">
         <span>{t('title', { number: week.weekNumber })}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-3.5">
+        <span className="ms-auto flex shrink-0 items-center gap-3.5">
           <span className="text-[13px] font-bold text-foreground">
             {week.percent === null ? EM_DASH : percent(format, week.percent)}
           </span>

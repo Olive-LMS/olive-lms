@@ -64,7 +64,7 @@ export function LessonProgressStepper({
   const t = useTranslations('lesson.stepper')
   return (
     <div className="mt-4 flex flex-col gap-3 rounded-lg bg-card px-[18px] py-3 shadow-card-lg sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:py-2.5">
-      <div className="flex shrink-0 items-center gap-2.5 border-border sm:border-r sm:pr-3.5">
+      <div className="flex shrink-0 items-center gap-2.5 border-border sm:border-e sm:pe-3.5">
         <Icon name="clock" size={20} aria-hidden />
         <p className="text-xs font-bold leading-snug text-foreground">
           {t('remaining', { duration: common('duration', durationParts(remainingSeconds)) })}

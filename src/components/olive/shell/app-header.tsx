@@ -44,18 +44,18 @@ export function AppHeader({
           <Icon
             name="search"
             size={18}
-            className="pointer-events-none absolute left-4 text-primary"
+            className="pointer-events-none absolute start-4 text-primary"
           />
           <Input
             type="search"
             aria-label={t('search')}
             placeholder={t('searchPlaceholder')}
-            className="bg-muted pl-10"
+            className="bg-muted ps-10"
           />
         </div>
       </form>
 
-      <div className="absolute right-6 top-1/2 flex -translate-y-1/2 items-center gap-2">
+      <div className="absolute end-6 top-1/2 flex -translate-y-1/2 items-center gap-2">
         <Sheet>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" aria-label={t('openSearch')} className="md:hidden">
@@ -68,13 +68,13 @@ export function AppHeader({
               <Icon
                 name="search"
                 size={18}
-                className="pointer-events-none absolute left-4 text-primary"
+                className="pointer-events-none absolute start-4 text-primary"
               />
               <Input
                 type="search"
                 aria-label={t('search')}
                 placeholder={t('searchPlaceholder')}
-                className="bg-muted pl-10"
+                className="bg-muted ps-10"
               />
             </div>
           </SheetContent>
@@ -93,7 +93,7 @@ export function AppHeader({
               <span
                 aria-hidden="true"
                 data-unread
-                className="absolute right-1 top-1 size-2 rounded-full bg-destructive"
+                className="absolute end-1 top-1 size-2 rounded-full bg-destructive"
               />
             )}
           </Link>

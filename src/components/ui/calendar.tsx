@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { DayFlag, DayPicker, SelectionState, UI, type DayProps } from 'react-day-picker'
+import { useDirection } from './direction'
 
 /**
  * Modifier keys react-day-picker resolves and styles on its own — never a
@@ -79,8 +80,10 @@ export function Calendar({
   timeZone = 'utc',
   ...props
 }: React.ComponentProps<typeof DayPicker>) {
+  const dir = useDirection()
   return (
     <DayPicker
+      dir={dir}
       data-slot="calendar"
       showOutsideDays={showOutsideDays}
       weekStartsOn={weekStartsOn}

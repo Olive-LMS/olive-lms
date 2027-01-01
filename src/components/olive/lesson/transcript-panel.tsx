@@ -32,7 +32,7 @@ export function TranscriptPanel({ cues }: { cues: readonly CueView[] }) {
             >
               <SeekButton
                 seconds={cue.atSeconds}
-                className="self-start text-left text-xs font-semibold text-muted-foreground-subtle underline-offset-2 hover:underline"
+                className="self-start text-start text-xs font-semibold text-muted-foreground-subtle underline-offset-2 hover:underline"
               >
                 {cue.timeLabel}
               </SeekButton>

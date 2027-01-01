@@ -59,7 +59,7 @@ export default async function RosterPage({
                   <TableCell className="font-semibold">{person.name}</TableCell>
                   <TableCell>{person.email}</TableCell>
                   <TableCell>{ROLE_LABEL[person.role]}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <ActionButton
                       action={removePerson}
                       values={{ courseId: course.id, userId: person.userId }}

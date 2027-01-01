@@ -27,14 +27,14 @@ const HATCH_BACKGROUND_IMAGE =
   'repeating-linear-gradient(135deg, var(--planner-stripe) 0, var(--planner-stripe) 1px, transparent 1px, transparent 11px)'
 
 /**
- * The day grid: an hour gutter down the left and a column of event cards
+ * The day grid: an hour gutter at the start of the line and a column of event cards
  * beside it, both read straight off `PlannerView` — no arithmetic of its
  * own beyond the one CSS inset every absolutely-positioned child needs to
  * agree on.
  *
  * `data-day-events` carries the design's own `.day-events` padding, `6px
  * 8px 16px 52px` (`screens.css`), but that padding does nothing for any
- * child positioned with `top`/`left` in pixels or percent: a CSS
+ * child positioned with `top`/`insetInlineStart` in pixels or percent: a CSS
  * containing block for an absolutely-positioned descendant is the
  * ancestor's *padding* box, so percentage and pixel offsets on that
  * descendant are already measured from the padding edge — the same edge
@@ -50,11 +50,12 @@ const HATCH_BACKGROUND_IMAGE =
  * the container's own `6`/`16` padding — nothing pins an event's `topPx` to
  * the padding box's padding-top, and `PlannerEvent.topPx` already carries
  * `layoutDayEvents`' own half-gap offset (5px on this grid's 10px gap), not
- * a second, independent one. Every `PlannerEventCard`'s `left`/`width` is a
+ * a second, independent one. Every `PlannerEventCard`'s
+ * `insetInlineStart`/`width` is a
  * percentage of *this* box, which is what makes `.event`'s fixed-pixel
  * inset and `PlannerEventCard`'s percentage split agree: the lane's own
  * width, not the day column's full width, is the 100% a percentage divides.
- * `NowLine` is not inside this lane — it renders its own `left-2 right-2`
+ * `NowLine` is not inside this lane — it renders its own `start-2 end-2`
  * inset (8px each side) as a sibling of the lane, spanning past the hour
  * gutter the way the design's `.now-line` (`left: 8px; right: 8px`,
  * relative to `.day-events` itself) does.
@@ -76,20 +77,24 @@ export function PlannerDayGrid({ view }: { view: PlannerView }) {
           className="relative rounded-md"
           style={{
             height: gridHeightPx,
-            padding: '6px 8px 16px 52px',
+            paddingBlock: '6px 16px',
+            paddingInline: '52px 8px',
             backgroundImage: HATCH_BACKGROUND_IMAGE,
           }}
         >
           {hours.map((hour) => (
             <div
               key={hour.hour}
-              className="absolute text-right text-[10px] font-bold tracking-[0.3px] text-accent-blue-strong"
-              style={{ top: hour.topPx + 4, left: 4, width: 44 }}
+              className="absolute text-end text-[10px] font-bold tracking-[0.3px] text-accent-blue-strong"
+              style={{ top: hour.topPx + 4, insetInlineStart: 4, width: 44 }}
             >
               {hour.label}
             </div>
           ))}
-          <div className="absolute" style={{ top: 0, bottom: 0, left: 52, right: 10 }}>
+          <div
+            className="absolute"
+            style={{ top: 0, bottom: 0, insetInlineStart: 52, insetInlineEnd: 10 }}
+          >
             {dayEvents.map((event) => (
               <PlannerEventCard key={event.id} event={event} />
             ))}

@@ -103,8 +103,9 @@ ignore would also hide an English word that happens to be on it.
 **What a reader must understand:** `lang` and `dir` on `<html>` come from
 `organizations.locale`. `directionOf` asks the runtime's own locale data, so
 Arabic, Hebrew, Persian and Urdu read from right to left, and so does any other
-language whose script does. Only the attributes are set: the layout itself is
-written with left and right.
+language whose script does. The layout is written with start and end, so `dir` is
+all it needs to turn round. `DirectionProvider` in the root layout hands the same
+answer to the components that work out a side in code.
 
 The words come from `catalogueFor`, which may answer with English for a locale
 that has no catalogue, and always answers with the locale to format them in.
@@ -114,7 +115,6 @@ that has no catalogue, and always answers with the locale to format them in.
 database, rather than failing where nothing could be shown.
 
 **Why it is this way:** `lang` is a fact about the institution and decides the
-reading direction, which the next person to work on the layout needs to be able to
-see before there is a translation.
+reading direction, and both hold whether or not there is a translation.
 
 **Wiki page this feeds:** Interface-Text.md

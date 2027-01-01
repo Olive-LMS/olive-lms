@@ -102,7 +102,11 @@ export default async function CourseDetailPage({
                 ? t.rich('standingWithGrade', {
                     progress: view.progress / 100,
                     letter: view.grade.letter,
-                    b: (letter) => <b className="text-foreground">{letter}</b>,
+                    b: (letter) => (
+                      <b dir="auto" className="text-foreground">
+                        {letter}
+                      </b>
+                    ),
                   })
                 : t('standing', { progress: view.progress / 100 })}
             </span>

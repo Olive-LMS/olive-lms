@@ -8,6 +8,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { useDirection } from './direction'
 
 // Re-exported so call sites import both `Toaster` and `toast` from this
 // wrapper and never reach for `sonner` directly — that's what lets the
@@ -22,8 +23,11 @@ export { toast } from 'sonner'
 // same tokens as everything else, so they follow the `.dark` class
 // correctly without needing sonner to know which theme is active.
 const Toaster = ({ ...props }: ToasterProps) => {
+  const dir = useDirection()
   return (
     <Sonner
+      dir={dir}
+      position={dir === 'rtl' ? 'bottom-left' : 'bottom-right'}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

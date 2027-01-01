@@ -13,7 +13,7 @@ import type { JourneyUnit } from '@/server/queries/course-detail'
 /**
  * Every row shares this geometry: a 44px node column and a 1fr label column
  * with an 18px gap between them, so the node's centre lands at a fixed 21px
- * from the row's left edge — the line the dashed track is drawn along below.
+ * from the row's leading edge — the line the dashed track is drawn along below.
  */
 const ROW_GRID = 'grid grid-cols-[44px_minmax(0,1fr)] items-center gap-[18px]'
 
@@ -221,7 +221,7 @@ export function CourseJourney({
       <div
         data-track
         aria-hidden="true"
-        className="absolute left-[21px] top-3 bottom-3 z-0 border-l-2 border-dashed border-olive-mint"
+        className="absolute start-[21px] top-3 bottom-3 z-0 border-s-2 border-dashed border-olive-mint"
       />
 
       <JourneyCap
@@ -251,7 +251,7 @@ export function CourseJourney({
               >
                 {unit.title}
                 {unit.state === 'current' && (
-                  <Badge variant="yellow" className="ml-2.5 align-middle">
+                  <Badge variant="yellow" className="ms-2.5 align-middle">
                     {common('unitState.current')}
                   </Badge>
                 )}

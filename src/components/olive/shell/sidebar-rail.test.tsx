@@ -55,7 +55,7 @@ describe('SidebarRail', () => {
   })
 
   it('never clips the tab that overhangs the rail', () => {
-    // The active tab is a ::before extending 16px past the rail's right edge.
+    // The active tab is a ::before extending 16px past the rail's inner edge.
     // Any overflow-hidden on the rail or the nav stack silently erases it,
     // and nothing else in the suite would notice.
     mockPathname.mockReturnValue('/dashboard')

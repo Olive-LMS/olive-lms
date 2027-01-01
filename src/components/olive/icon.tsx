@@ -140,6 +140,25 @@ export type IconName = keyof typeof ICONS
 
 export const ICON_NAMES = Object.keys(ICONS) as readonly IconName[]
 
+/**
+ * Names that are turned over where text reads from right to left: those that
+ * point back or on along the line, and those that draw lines of text from the
+ * edge it starts at. Every other icon is the same both ways, `play` and `volume`
+ * among them, and so is `numbers`, whose digits would be back to front.
+ */
+const MIRRORED = new Set<IconName>([
+  'caret-left',
+  'caret-right',
+  'logout',
+  'reply',
+  'send',
+  'undo',
+  'redo',
+  'list',
+  'bullets',
+  'quote',
+])
+
 /** Names that render as a solid glyph rather than an outline. */
 const FILLED = new Set<IconName>(['star-f'])
 
@@ -169,7 +188,7 @@ export function Icon({ name, size = 20, strokeWidth = 1.8, className, ...props }
       height={size}
       strokeWidth={strokeWidth}
       fill={FILLED.has(name) ? 'currentColor' : 'none'}
-      className={cn('shrink-0', className)}
+      className={cn('shrink-0', MIRRORED.has(name) && 'rtl:-scale-x-100', className)}
       aria-hidden={labelled ? undefined : 'true'}
       role={labelled ? 'img' : undefined}
       {...props}

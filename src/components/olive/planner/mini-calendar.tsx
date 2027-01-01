@@ -19,10 +19,11 @@ function dateFromIso(iso: string): Date {
 }
 
 /**
- * The dot itself: `.mini-cal td.has-event::after` verbatim (`content: "";
+ * The dot itself: `.mini-cal td.has-event::after` (`content: "";
  * position: absolute; left: 50%; transform: translateX(-50%); bottom: 2px;
  * width: 4px; height: 4px; border-radius: 50%; background: var(--olive)`),
- * as a Tailwind pseudo-element utility on the day cell — the same
+ * as a Tailwind pseudo-element utility on the day cell, centred by its margins
+ * so that no side is named — the same
  * `after:content-['']` idiom `sidebar-rail.tsx`'s own overhanging tab
  * already uses, not a fresh one. `relative` lives on this same string
  * rather than on every day cell (via `Calendar`'s own `classNames[UI.Day]`,
@@ -42,8 +43,8 @@ function dateFromIso(iso: string): Date {
  * substituting one.
  */
 const HAS_EVENT_CLASS =
-  'relative after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-1 ' +
-  'after:-translate-x-1/2 after:rounded-full after:bg-olive after:content-[""]'
+  'relative after:absolute after:bottom-0.5 after:inset-x-0 after:mx-auto after:h-1 after:w-1 ' +
+  'after:rounded-full after:bg-olive after:content-[""]'
 
 /**
  * The planner's right-rail month calendar: `Calendar`

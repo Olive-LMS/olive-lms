@@ -424,7 +424,9 @@ future contributor has to reconcile against the handoff — so the map only
 carries names a screen uses or the design specifies; a screen that needs
 something new adds it, and the count in the icon test's length assertion,
 when it changes, is a signal to re-check the map against the handoff rather
-than a number to bump blind.
+than a number to bump blind. An icon that points back or on along the line, or draws
+lines of text from their edge, is also in `MIRRORED`, which turns it over where the
+page reads from right to left.
 **Why it is this way:** Routing every icon through one module means a
 future icon-library change is a rewrite of `icon.tsx`, not a search-and-
 replace across every screen that renders an icon. Correcting lucide's

@@ -77,7 +77,7 @@ const TableHead = React.forwardRef<
     ref={ref}
     data-slot="table-head"
     className={cn(
-      'h-11 px-4 text-left align-middle text-xs font-bold text-muted-foreground-subtle',
+      'h-11 px-4 text-start align-middle text-xs font-bold text-muted-foreground-subtle',
       className,
     )}
     {...props}

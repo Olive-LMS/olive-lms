@@ -14,6 +14,11 @@ describe('Progress', () => {
     expect(screen.getByTestId('p')).toHaveClass('rounded-full', 'bg-muted')
   })
 
+  it('is turned over, fill and all, where text reads from right to left', () => {
+    render(<Progress value={70} aria-label="Course progress" data-testid="p" />)
+    expect(screen.getByTestId('p')).toHaveClass('rtl:-scale-x-100')
+  })
+
   it('fills from the left in proportion to the value', () => {
     render(<Progress value={70} aria-label="Course progress" data-testid="p" />)
     const fill = screen.getByTestId('p').firstElementChild as HTMLElement
