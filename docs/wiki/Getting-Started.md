@@ -73,13 +73,18 @@ Everything is read from the environment, or from `.env`.
 | `APP_URL`          | Always        | The address people open. Cookies are HTTPS-only when it starts `https://`          |
 | `AUTH_SECRET`      | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`           |
 | `DATABASE_URL`     | Always        | Postgres                                                                           |
-| `EMAIL_PROVIDER`   | Always        | `smtp`, `resend` or `sendgrid`, plus that provider's key                           |
-| `EMAIL_FROM`       | Always        | The address mail comes from                                                        |
+| `EMAIL_PROVIDER`   | No            | `smtp` (the default), `resend` or `sendgrid`                                       |
+| `EMAIL_FROM`       | For email     | The address mail comes from                                                        |
+| `SMTP_URL`         | For email     | The relay for `smtp`; `RESEND_API_KEY` or `SENDGRID_API_KEY` for the others        |
 | `SETUP_TOKEN`      | In production | Asked for at `/setup`, so only whoever runs the server can claim it                |
 | `STORAGE_PROVIDER` | No            | `disk` (the default) or `s3`: where uploaded files go. See [Adapters](Adapters)    |
 | `STORAGE_DIR`      | No            | The folder for `disk`, `./storage` unless you set it. Back it up with the database |
 | `UPLOAD_MAX_MB`    | No            | The largest file anyone can upload, 100 unless you set it                          |
 | `OLIVE_NOW`        | Never         | Holds the date still, for tests                                                    |
+
+Email is optional: with no email variable set, Olive starts and the
+administrator's Operations screen says that email is not configured. See
+[Adapters](Adapters).
 
 The `AUTH_SECRET` in `.env.example` is public, and anyone who knows the secret
 can sign in as anybody. A production process refuses to start a session with
