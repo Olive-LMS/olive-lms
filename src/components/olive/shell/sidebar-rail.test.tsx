@@ -70,4 +70,9 @@ describe('SidebarRail', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(signOut).toHaveBeenCalledOnce()
   })
+
+  it('offers the theme toggle', () => {
+    render(<SidebarRail nav={LEARNER_NAV} />)
+    expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+  })
 })

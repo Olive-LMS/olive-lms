@@ -26,7 +26,7 @@ test.describe('design system', () => {
   test('switches to a dark surface when dark mode is toggled', async ({ page }) => {
     const body = page.locator('body')
     await expect(body).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-    await page.getByRole('button', { name: 'Toggle dark mode' }).click()
+    await page.getByRole('button', { name: 'Dark mode' }).click()
     await expect(body).toHaveCSS('background-color', 'rgb(15, 17, 23)')
   })
 
@@ -54,7 +54,7 @@ test.describe('design system', () => {
     const light = await new AxeBuilder({ page }).analyze()
     expect(light.violations).toEqual([])
 
-    await page.getByRole('button', { name: 'Toggle dark mode' }).click()
+    await page.getByRole('button', { name: 'Dark mode' }).click()
     const dark = await new AxeBuilder({ page }).analyze()
     expect(dark.violations).toEqual([])
   })

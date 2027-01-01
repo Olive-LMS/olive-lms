@@ -63,6 +63,40 @@ for (const shell of SHELLS) {
   })
 }
 
+for (const shell of SHELLS) {
+  test.describe(`the theme toggle at ${shell.path}`, () => {
+    test.use({ storageState: stateFor(shell.account) })
+
+    for (const size of WIDTHS) {
+      test(`is reached by keyboard and the choice outlasts a reload — ${size.name}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: size.width, height: size.height })
+        await page.goto(shell.path)
+        // Only the toggle of the navigation on screen is in the accessibility tree.
+        const toggle = page.getByRole('button', { name: 'Dark mode' })
+        const html = page.locator('html')
+
+        await expect(async () => {
+          await page.keyboard.press('Tab')
+          await expect(toggle).toBeFocused({ timeout: 100 })
+        }).toPass({ intervals: [0] })
+        await page.keyboard.press('Enter')
+        await expect(html).toHaveClass(/(^| )dark( |$)/)
+
+        await page.reload()
+        await expect(html).toHaveClass(/(^| )dark( |$)/)
+        await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+        await toggle.press('Space')
+        await page.reload()
+        await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+        await expect(html).not.toHaveClass(/(^| )dark( |$)/)
+      })
+    }
+  })
+}
+
 test.describe('application shell', () => {
   test('redirects the root to the learner dashboard', async ({ page }) => {
     await page.goto('/')

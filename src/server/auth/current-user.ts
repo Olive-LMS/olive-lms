@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import type { Role } from '@/lib/roles'
+import { identify } from '@/server/request-log'
 import { getAuth } from './auth'
 
 export type CurrentUser = {
@@ -18,6 +19,7 @@ export type CurrentUser = {
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await getAuth().api.getSession({ headers: await headers() })
   if (!session) return null
+  identify(session.user)
   const { id, orgId, name, initials, email, program, role } = session.user
   return { id, orgId, name, initials, email, program, role: role as Role }
 })

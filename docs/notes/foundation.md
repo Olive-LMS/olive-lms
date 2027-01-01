@@ -716,10 +716,11 @@ each derived directly from their source and are exhaustive; the colour
 strip is the one exception, so it should never be read as covering every
 token. The icon gallery iterates
 `ICON_NAMES` rather than a list maintained on the page, so it always reflects
-the current icon map with no separate count to keep in sync. `ThemeToggle` is a client component that flips dark mode by toggling
-the `dark` class on `<html>`; it holds no preference in storage and does
-not read the system colour scheme, because that is a deliberate later
-step, not an oversight. The Playwright suite exercises the route in a real
+the current icon map with no separate count to keep in sync. `ThemeToggle` is a client component that toggles the `dark` class on `<html>`
+and keeps the choice in `localStorage` under `olive-theme`. A script in the
+root layout's `<head>` (`THEME_SCRIPT`, `src/components/olive/theme.ts`) puts
+the stored class back before the page paints. The choice belongs to one
+browser, not to an account, and the system colour scheme is not read. The Playwright suite exercises the route in a real
 Chromium browser against a real production build (`pnpm build && pnpm
 start`, driven by `playwright.config.ts`'s `webServer`, not `pnpm dev`) and
 runs an `@axe-core/playwright` scan against the page in both light and dark
