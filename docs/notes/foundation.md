@@ -52,15 +52,13 @@ at all.
 **What a reader must understand:** Olive is licensed AGPL-3.0. Every change
 lands on `main` through a pull request; `.github/CODEOWNERS` requires
 `@fsader` and `@kpatel513` to review by default. The PR template asks
-authors to confirm `pnpm typecheck && pnpm lint && pnpm test` passes and,
-for UI changes, that the change was verified in the browser with
-screenshots in both light and dark.
-**How to use it:** Before opening a pull request, run
-`pnpm typecheck && pnpm lint && pnpm test` locally — the same gate the PR
-template asks reviewers to check. `CONTRIBUTING.md` documents Conventional
-Commits, the strict-TypeScript/no-`any` rule, the token-only rule for brand
-colors, `lucide-react` as the only icon source, and the adapter boundary
-for external services.
+authors to confirm `pnpm check` passes, for UI changes that the change was
+verified in the browser with screenshots in both light and dark, and for
+structural changes that the architecture model is updated.
+**How to use it:** Before opening a pull request, run `pnpm check` locally.
+`CONTRIBUTING.md` documents Conventional Commits, the strict-TypeScript/no-`any`
+rule, the token-only rule for brand colors, `lucide-react` as the only icon
+source, and the adapter boundary for external services.
 **Gotchas:** `src/lib/governance.test.ts` asserts these files exist with
 specific content — it fails with `ENOENT` if `LICENSE`, `AUTHORS`, or
 `.github/CODEOWNERS` are ever deleted, and it fails an assertion if
@@ -83,6 +81,25 @@ reporters at maintainer GitHub profiles as an interim path.
 **Wiki page this feeds:** none — the contribution workflow lives in
 `CONTRIBUTING.md` at the repository root, which the wiki links to rather
 than restating; there is no wiki page for it.
+
+## Issue forms and labels
+
+**Audience:** contributor, maintainer
+**Public surface:** `.github/ISSUE_TEMPLATE/`, `.github/labels.json`;
+`pnpm labels`, `syncLabels()` in `scripts/labels.ts`
+**What a reader must understand:** There is one form for each of the
+organisation's issue types, Feature, Bug and Task, and a form sets the type and
+no label. `labels.json` is the list of labels; nothing applies it until someone
+runs `pnpm labels`.
+**Gotchas:** The script leaves alone a label that is on GitHub and not in the
+file. GitHub reads forms from the default branch, so a change to one shows in the
+chooser only after it is merged. `scripts/issue-forms.test.ts` checks the fields
+a form needs, not GitHub's whole schema.
+**Why it is this way:** The type already says what kind of work an issue is, so a
+label saying it again could only disagree with it. The labels are JSON, which
+Node reads without a library, and the script only creates and updates, because
+deleting a label takes it off every issue that carries it.
+**Wiki page this feeds:** none
 
 ## Environment configuration
 

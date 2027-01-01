@@ -1,0 +1,33 @@
+name: Bug
+description: Something Olive does wrong
+type: Bug
+body:
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: What you saw, including any error message. Remove passwords, tokens and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a signed-in role, such as student or educator, and a page.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit the installation was built from.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device

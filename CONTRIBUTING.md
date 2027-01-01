@@ -45,6 +45,15 @@ above the statement:
 -- migration-check: allow table-rewrite because varchar to text rewrites nothing
 ```
 
+## Issues and labels
+
+Open an issue with the feature, bug or task form; each sets the issue type of
+the same name. The labels are listed in `.github/labels.json`. After changing
+it, run `pnpm labels --dry-run` to see the `gh` commands, then `pnpm labels` to
+run them; this needs the GitHub CLI, signed in with write access. The script
+creates and updates labels and never deletes one, so renaming a label in the file
+adds a new one. An empty description leaves the one on GitHub as it is.
+
 ## The architecture map
 
 `docs/architecture/model.c4` names every part of the code and every arrow
