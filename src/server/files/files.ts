@@ -84,11 +84,14 @@ export async function readableFile(
   now: string,
 ): Promise<StoredFile | null> {
   const db = getDb()
-  const [file] = await db.select().from(files).where(eq(files.id, fileId))
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.id, fileId), eq(files.orgId, user.orgId)))
   if (!file) return null
   if (file.uploadedBy === user.id || (await teaches(user, file.courseId))) return file
   const [block] = await db.select().from(lessonBlocks).where(eq(lessonBlocks.fileId, fileId))
-  return block && (await openLesson(user.id, block.lessonId, now)) ? file : null
+  return block && (await openLesson(user, block.lessonId, now)) ? file : null
 }
 
 /**
