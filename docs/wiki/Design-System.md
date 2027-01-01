@@ -185,6 +185,12 @@ component resolves in both themes either through a semantic token `.dark`
 redefines or through a brand-fixed pair like the pills above. Keep it that
 way — a `dark:` override is a second place for a colour decision to live.
 
+The theme is that `.dark` class on `<html>`. `ThemeToggle` switches it from the
+foot of the navigation rail, from the compact bottom bar and from
+`/design-system`, and the choice is kept in the browser's `localStorage`. The
+root layout applies it before the page paints. A browser with no stored choice
+gets the light theme.
+
 ## De-emphasis comes from the surface
 
 The source design fades things to make them recede. This codebase does not,
