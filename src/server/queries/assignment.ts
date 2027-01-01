@@ -22,6 +22,7 @@ import {
   type HandInStatus,
   type HandInWindow,
 } from '@/server/derive/hand-in'
+import type { CurrentUser } from '@/server/auth/current-user'
 import { isEnrolled } from './enrollment'
 
 export type AssignmentRow = {
@@ -127,6 +128,22 @@ export type AssignmentView = {
   isStudent: boolean
   attempts: AttemptView[]
   mark: { points: number; feedback: string } | null
+}
+
+export type OpenAssignment = typeof assignments.$inferSelect & { item: GradeItem }
+
+/** The assignment, if it is in a course this person can open. */
+export async function openAssignment(
+  user: Pick<CurrentUser, 'id' | 'orgId'>,
+  itemId: string,
+): Promise<OpenAssignment | null> {
+  const [found] = await getDb()
+    .select({ assignment: assignments, item: gradeItems })
+    .from(assignments)
+    .innerJoin(gradeItems, eq(gradeItems.id, assignments.gradeItemId))
+    .where(and(eq(assignments.gradeItemId, itemId), eq(assignments.orgId, user.orgId)))
+  if (!found || !(await isEnrolled(user.id, found.item.courseId))) return null
+  return { ...found.assignment, item: found.item }
 }
 
 /** One assignment as a student sees it, or null when it is not in a course they can open. */

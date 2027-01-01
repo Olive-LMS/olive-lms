@@ -10,8 +10,7 @@ const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
   .filter((f) => /^'use server'/m.test(readFileSync(`src/${f}`, 'utf8')))
   .filter((f) => f !== 'server/auth/actions.ts') // signing in, which nobody has done yet
 
-const GUARD =
-  /^\s*const (user|\{ (user, )?(course|lesson|assignment) \}) = await (requireTaughtCourse|requireRole|requireOpenLesson|requireOpenAssignment)\(/
+const GUARD = /^\s*const (user|\{ (user, )?course \}) = await (requireTaughtCourse|requireRole)\(/
 
 /** Asks only who it is, which is enough when an operation decides the rest. */
 const SIGNED_IN = 'const user = await requireUser()'

@@ -123,7 +123,7 @@ model {
         metadata { path 'src/server/operations' }
       }
       learning = writes 'Learning actions' {
-        description 'Completion, notes, place in a video, handing in. Refuses a lesson or assignment that is not open to this student.'
+        description 'Completion, notes, place in a video, handing in. Reads the form, and hands over to an operation.'
         metadata { path 'src/server/learning' }
       }
       teaching = writes 'Teaching actions' {
@@ -323,14 +323,12 @@ model {
   olive.server.queries -[uses]-> olive.server.grading 'works out grades'
 
   olive.server.operations -[uses]-> olive.server.queries 'is this open to them?'
+  olive.server.operations -[uses]-> olive.server.derive 'is it still open?'
+  olive.server.operations -[uses]-> olive.server.files 'claims uploads'
   olive.server.operations -[uses]-> olive.server.db 'writes'
 
   olive.server.learning -[uses]-> olive.server.auth
-  olive.server.learning -[uses]-> olive.server.operations 'adds notes'
-  olive.server.learning -[uses]-> olive.server.queries 'is this open to them?'
-  olive.server.learning -[uses]-> olive.server.derive 'is it still open?'
-  olive.server.learning -[uses]-> olive.server.files 'claims uploads'
-  olive.server.learning -[uses]-> olive.server.db 'writes'
+  olive.server.learning -[uses]-> olive.server.operations 'completes, saves notes, hands in'
 
   olive.server.teaching -[uses]-> olive.server.auth
   olive.server.teaching -[uses]-> olive.server.files 'claims uploads'

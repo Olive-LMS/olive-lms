@@ -100,7 +100,7 @@ export async function readableFile(
  */
 export async function claimFiles(
   tx: Database,
-  user: CurrentUser,
+  user: Pick<CurrentUser, 'id'>,
   courseId: string,
   ids: readonly string[],
 ): Promise<StoredFile[] | null> {

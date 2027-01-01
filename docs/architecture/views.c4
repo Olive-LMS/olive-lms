@@ -99,9 +99,12 @@ views 'What happens when' {
     olive.server.adapters.storage -> fileStore 'keeps them'
     student -> olive.parts.assignment 'presses Hand in'
     olive.parts.assignment -> olive.server.learning 'sends the file’s id' { technology 'handIn' }
-    olive.server.learning -> olive.server.derive 'is there still time, and an attempt left?' { technology 'handInWindow' }
-    olive.server.learning -> olive.server.files 'claims the file, once' { technology 'claimFiles' }
-    olive.server.learning -> olive.server.db 'adds an attempt, never changes one' { technology 'submissions' }
+    olive.server.learning -> olive.server.auth 'who is this?' { technology 'requireUser' }
+    olive.server.learning -> olive.server.operations 'hands over what was sent, and who sent it' { technology 'handIn' }
+    olive.server.operations -> olive.server.queries 'can they open this assignment?' { technology 'openAssignment' }
+    olive.server.operations -> olive.server.derive 'is there still time, and an attempt left?' { technology 'handInWindow' }
+    olive.server.operations -> olive.server.files 'claims the file, once' { technology 'claimFiles' }
+    olive.server.operations -> olive.server.db 'adds an attempt, never changes one' { technology 'submissions' }
     student <- olive.parts.assignment 'a receipt'
   }
 
