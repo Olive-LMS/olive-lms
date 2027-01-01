@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { teachingHref } from '@/lib/routes'
-import type { TaughtCourse } from '@/server/teaching/access'
+import type { TaughtCourse } from '@/server/queries/taught-courses'
 
 /** A teaching screen's title, and a way to the same screen for another course. */
 export function CourseHeader({

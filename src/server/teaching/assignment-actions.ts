@@ -8,7 +8,8 @@ import type { FormState } from '@/lib/form-state'
 import { parseRichText } from '@/lib/rich-text'
 import { day, endOf, field, refuse, saved } from '../form'
 import { requireTaughtCourse } from './access'
-import { GONE } from './outline'
+
+const GONE = 'That is no longer in this course. Reload the page.'
 
 const itemIn = (courseId: string, form: FormData) =>
   and(eq(gradeItems.id, field(form, 'itemId')), eq(gradeItems.courseId, courseId))

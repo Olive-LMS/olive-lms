@@ -82,6 +82,7 @@ flowchart TB
   olive_server_admin -->|"writes"| olive_server_db
   olive_server_files -->|"records"| olive_server_db
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
+  olive_server_teaching -->|"changes the outline and material"| olive_server_operations
   olive_server_files -->|"keeps, deletes"| olive_server_adapters_storage
   olive_screens_signIn -->|"asks if setup is needed"| olive_server_auth
   classDef slate fill:#475569,stroke:#475569,color:#fff
@@ -146,15 +147,15 @@ flowchart TB
   olive_server_queries -->|"works out progress"| olive_server_derive
   olive_server_queries -->|"works out grades"| olive_server_grading
   olive_server_queries -->|"reads rows"| olive_server_db
-  olive_server_operations -->|"is this open to them?"| olive_server_queries
-  olive_server_files -->|"enrolled? lesson open?"| olive_server_queries
+  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
+  olive_server_teaching -->|"which courses?"| olive_server_queries
+  olive_server_files -->|"enrolled? lesson open? teaches it?"| olive_server_queries
   olive_server_operations -->|"claims uploads"| olive_server_files
   olive_server_operations -->|"is it still open?"| olive_server_derive
   olive_server_operations -->|"writes"| olive_server_db
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
-  olive_server_teaching -->|"claims uploads"| olive_server_files
+  olive_server_teaching -->|"changes the outline and material"| olive_server_operations
   olive_server_teaching -->|"writes"| olive_server_db
-  olive_server_files -->|"teaches it?"| olive_server_teaching
   olive_server_admin -->|"writes"| olive_server_db
   olive_server_files -->|"records"| olive_server_db
   olive_server_files -->|"keeps, deletes"| olive_server_adapters_storage
@@ -228,7 +229,7 @@ flowchart LR
   olive_parts_lesson -->|"completes, saves notes"| olive_server_learning
   olive_parts_assignment -->|"hands in"| olive_server_learning
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
-  olive_server_operations -->|"is this open to them?"| olive_server_queries
+  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
   olive_screens_learn -->|"who is this?"| olive_server_auth
   olive_parts_shell -->|"signs out"| olive_server_auth
   olive_server_learning --> olive_server_auth
@@ -269,10 +270,11 @@ flowchart LR
       olive_parts_forms["Forms"]
     end
     subgraph olive_server["Server"]
-      olive_server_queries["Queries"]
       olive_server_teaching["Teaching actions"]
       olive_server_admin["Admin actions"]
+      olive_server_operations["Operations"]
       olive_server_auth["Identity and roles"]
+      olive_server_queries["Queries"]
     end
   end
   educator -->|"teaches"| olive_screens_teach
@@ -288,8 +290,11 @@ flowchart LR
   olive_parts_assignment --> olive_parts_lesson
   olive_screens_teach -->|"reads its view model"| olive_server_queries
   olive_screens_admin -->|"reads terms"| olive_server_queries
-  olive_screens_teach -->|"which courses?"| olive_server_teaching
+  olive_screens_teach -->|"which course is shown?"| olive_server_teaching
   olive_parts_teaching -->|"saves changes"| olive_server_teaching
+  olive_server_teaching -->|"which courses?"| olive_server_queries
+  olive_server_teaching -->|"changes the outline and material"| olive_server_operations
+  olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
   olive_screens_admin -->|"saves terms"| olive_server_admin
   olive_screens_teach -->|"an educator?"| olive_server_auth
   olive_screens_admin -->|"an administrator?"| olive_server_auth
@@ -301,12 +306,12 @@ flowchart LR
   class olive_screens_teach,olive_screens_admin indigo
   classDef sky fill:#0369a1,stroke:#0369a1,color:#fff
   class olive_parts_teaching,olive_parts_assignment,olive_parts_lesson,olive_parts_forms sky
-  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
-  class olive_server_queries blue
   classDef amber fill:#92400e,stroke:#92400e,color:#fff
-  class olive_server_teaching,olive_server_admin amber
+  class olive_server_teaching,olive_server_admin,olive_server_operations amber
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
   class olive_server_auth red
+  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
+  class olive_server_queries blue
   classDef group fill:transparent,stroke:#64748b
   class olive_screens,olive_parts,olive_server,olive group
 ```
@@ -416,13 +421,12 @@ sequenceDiagram
   participant olive_screens_filesApi as File routes
   participant olive_server_auth as Identity and roles
   participant olive_server_files as Files
-  participant olive_server_teaching as Teaching actions
   participant olive_server_queries as Queries
   participant olive_server_adapters_storage as File storage
   student->>olive_screens_filesApi: follows the link (GET)
   olive_screens_filesApi->>olive_server_auth: who is this? (getCurrentUser)
   olive_screens_filesApi->>olive_server_files: may they read it? (readableFile)
-  olive_server_files->>olive_server_teaching: do they run the course? (taughtCourses)
+  olive_server_files->>olive_server_queries: do they run the course? (taughtCourses)
   olive_server_files->>olive_server_queries: or can they open its lesson now? (openLesson)
   alt yes
     olive_screens_filesApi->>olive_server_adapters_storage: streams the bytes (getStorage)
@@ -519,7 +523,7 @@ flowchart TB
 | Server: Queries                      | `src/server/queries`                                                                     | One view model for each screen, already limited to what this person may see                         |
 | Server: Operations                   | `src/server/operations`                                                                  | Changes that need no form or request. Each checks first, and answers with what it wrote or why not. |
 | Server: Learning actions             | `src/server/learning`                                                                    | Completion, notes, place in a video, handing in. Reads the form, and hands over to an operation.    |
-| Server: Teaching actions             | `src/server/teaching`                                                                    | Everything that changes a course. Opens with a check that this person teaches it.                   |
+| Server: Teaching actions             | `src/server/teaching`                                                                    | Everything that changes a course. Checks that this person teaches it, or has an operation do so.    |
 | Server: Admin actions                | `src/server/admin`                                                                       | Terms                                                                                               |
 | Server: Files                        | `src/server/files`                                                                       | Keeps an upload, decides who may read it, clears up what nothing uses                               |
 | Server: Progress and deadlines       | `src/server/derive`                                                                      | Percentages, locked units, late and missing. Worked out each time, never stored.                    |

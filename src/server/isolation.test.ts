@@ -26,7 +26,11 @@ import * as files from '@/server/files/files'
 import * as accountOperations from '@/server/operations/accounts'
 import * as handIns from '@/server/operations/hand-in'
 import * as progress from '@/server/operations/lesson-progress'
+import * as lessonOperations from '@/server/operations/lessons'
+import * as material from '@/server/operations/material'
 import * as notes from '@/server/operations/notes'
+import * as outline from '@/server/operations/outline'
+import * as unitOperations from '@/server/operations/units'
 import * as accountQueries from '@/server/queries/accounts'
 import * as assessment from '@/server/queries/assessment'
 import * as assignment from '@/server/queries/assignment'
@@ -39,11 +43,10 @@ import * as institution from '@/server/queries/institution'
 import * as lesson from '@/server/queries/lesson'
 import * as notifications from '@/server/queries/notifications'
 import * as planner from '@/server/queries/planner'
+import * as taughtCourses from '@/server/queries/taught-courses'
 import * as teachingQueries from '@/server/queries/teaching'
 import * as termQueries from '@/server/queries/terms'
 import * as teaching from '@/server/teaching/access'
-import * as material from '@/server/teaching/material'
-import * as outline from '@/server/teaching/outline'
 import {
   crossings,
   foreignVersions,
@@ -154,6 +157,13 @@ const taught = (fields: Input | ((user: { id: string }) => Input)): Submission =
 const learnt = (fields: Input): Submission => ({ as: [STUDENT], fields })
 
 const newLesson = { title: 'New', subtitle: '', kind: 'reading', length: '5' }
+const DETAILS = {
+  title: 'New',
+  subtitle: '',
+  kind: 'reading',
+  durationSeconds: 300,
+  required: true,
+} as const
 const newItem = { name: 'New', points: '10', due: '2026-06-20', categoryId: 'gcat_larch' }
 const newTerm = { name: 'New', startsOn: '2026-08-01', endsOn: '2026-12-01' }
 const newCourse = { code: 'NEW1', name: 'New', termId: 'trm_larch' }
@@ -440,6 +450,124 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
         accountOperations.reactivateAccount(user, { userId: input.userId! }, NOW),
     },
   },
+  'src/server/operations/lessons.ts': {
+    addLesson: {
+      as: TEACHING,
+      sends: { course, unit },
+      writes: true,
+      call: (user, input) =>
+        lessonOperations.addLesson(
+          user,
+          { courseId: input.course!, unitId: input.unit!, details: DETAILS },
+          NOW,
+        ),
+    },
+    updateLesson: {
+      as: TEACHING,
+      sends: { course, lessonId },
+      writes: true,
+      call: (user, input) =>
+        lessonOperations.updateLesson(
+          user,
+          { courseId: input.course!, lessonId: input.lessonId!, details: DETAILS },
+          NOW,
+        ),
+    },
+    moveLesson: {
+      as: TEACHING,
+      sends: { course, lessonId },
+      writes: true,
+      call: (user, input) =>
+        lessonOperations.moveLesson(
+          user,
+          { courseId: input.course!, lessonId: input.lessonId!, direction: 'down' },
+          NOW,
+        ),
+    },
+    deleteLesson: {
+      as: TEACHING,
+      sends: { course, lessonId: 'lsn_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        lessonOperations.deleteLesson(
+          user,
+          { courseId: input.course!, lessonId: input.lessonId! },
+          NOW,
+        ),
+    },
+  },
+  'src/server/operations/material.ts': {
+    addBlock: {
+      as: TEACHING,
+      sends: (user) => ({ course, lessonId, file: uploadOf(user) }),
+      writes: true,
+      call: (user, input) =>
+        material.addBlock(
+          user,
+          {
+            courseId: input.course!,
+            lessonId: input.lessonId!,
+            block: { kind: 'file', fileId: input.file!, title: 'New' },
+          },
+          NOW,
+        ),
+    },
+    updateBlock: {
+      as: TEACHING,
+      sends: (user) => ({ course, lessonId, blockId: 'blk_larch_file', file: uploadOf(user) }),
+      writes: true,
+      call: (user, input) =>
+        material.updateBlock(
+          user,
+          {
+            courseId: input.course!,
+            lessonId: input.lessonId!,
+            blockId: input.blockId!,
+            version: 1,
+            block: { kind: 'file', fileId: input.file!, title: 'New' },
+          },
+          NOW,
+        ),
+    },
+    moveBlock: {
+      as: TEACHING,
+      sends: { course, lessonId, blockId: 'blk_larch' },
+      writes: true,
+      call: (user, input) =>
+        material.moveBlock(
+          user,
+          {
+            courseId: input.course!,
+            lessonId: input.lessonId!,
+            blockId: input.blockId!,
+            direction: 'down',
+          },
+          NOW,
+        ),
+    },
+    deleteBlock: {
+      as: TEACHING,
+      sends: { course, lessonId, blockId: 'blk_larch' },
+      writes: true,
+      call: (user, input) =>
+        material.deleteBlock(
+          user,
+          { courseId: input.course!, lessonId: input.lessonId!, blockId: input.blockId! },
+          NOW,
+        ),
+    },
+    saveTranscript: {
+      as: TEACHING,
+      sends: { course, lessonId },
+      writes: true,
+      call: (user, input) =>
+        material.saveTranscript(
+          user,
+          { courseId: input.course!, lessonId: input.lessonId!, transcript: '0:03 New' },
+          NOW,
+        ),
+    },
+  },
   'src/server/operations/notes.ts': {
     addNote: {
       as: [STUDENT, EDUCATOR],
@@ -465,6 +593,92 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       writes: true,
       call: (user, input) =>
         notes.deleteNote(user, { lessonId: input.lessonId!, noteId: input.noteId! }, NOW),
+    },
+  },
+  'src/server/operations/outline.ts': {
+    editOutline: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => outline.editOutline(input.course!, async () => 'edited'),
+    },
+    unitsOf: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => outline.unitsOf(getDb(), input.course!),
+    },
+    lessonsOf: {
+      as: TEACHING,
+      given: { unit },
+      call: (_, input) => outline.lessonsOf(getDb(), input.unit!),
+    },
+    number: {
+      as: TEACHING,
+      given: { first: 'blk_larch_file', second: 'blk_larch' },
+      writes: true,
+      call: (_, input) => outline.number(getDb(), lessonBlocks, [input.first!, input.second!]),
+    },
+    lessonIn: {
+      as: TEACHING,
+      given: { course },
+      sends: { lessonId },
+      call: async (_, input) =>
+        (await outline.lessonIn(getDb(), input.course!, input.lessonId!)) ?? null,
+    },
+    hasStudentWork: {
+      as: TEACHING,
+      given: { lessonId },
+      call: (_, input) => outline.hasStudentWork(getDb(), input.lessonId!),
+    },
+  },
+  'src/server/operations/units.ts': {
+    addUnit: {
+      as: TEACHING,
+      sends: { course, after: unit },
+      writes: true,
+      call: (user, input) =>
+        unitOperations.addUnit(
+          user,
+          {
+            courseId: input.course!,
+            title: 'New',
+            release: { kind: 'afterUnit', unitId: input.after! },
+          },
+          NOW,
+        ),
+    },
+    updateUnit: {
+      as: TEACHING,
+      sends: { course, unit: 'unit_larch_spare', after: unit },
+      writes: true,
+      call: (user, input) =>
+        unitOperations.updateUnit(
+          user,
+          {
+            courseId: input.course!,
+            unitId: input.unit!,
+            title: 'New',
+            release: { kind: 'afterUnit', unitId: input.after! },
+          },
+          NOW,
+        ),
+    },
+    moveUnit: {
+      as: TEACHING,
+      sends: { course, unit },
+      writes: true,
+      call: (user, input) =>
+        unitOperations.moveUnit(
+          user,
+          { courseId: input.course!, unitId: input.unit!, direction: 'down' },
+          NOW,
+        ),
+    },
+    deleteUnit: {
+      as: TEACHING,
+      sends: { course, unit: 'unit_larch_spare' },
+      writes: true,
+      call: (user, input) =>
+        unitOperations.deleteUnit(user, { courseId: input.course!, unitId: input.unit! }, NOW),
     },
   },
   'src/server/queries/accounts.ts': {
@@ -637,59 +851,19 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       call: async (_, input) => termQueries.currentTerm([await theCourse(input.course)], NOW),
     },
   },
+  'src/server/queries/taught-courses.ts': {
+    taughtCourses: { as: TEACHING, call: (user) => taughtCourses.taughtCourses(user) },
+    taughtCourse: {
+      as: TEACHING,
+      sends: { course },
+      call: (user, input) => taughtCourses.taughtCourse(user, input.course!),
+    },
+  },
   'src/server/teaching/access.ts': {
-    taughtCourses: { as: TEACHING, call: (user) => teaching.taughtCourses(user) },
     requireTaughtCourse: {
       as: TEACHING,
       sends: { course },
       call: (_, input) => teaching.requireTaughtCourse(input.course!),
-    },
-  },
-  'src/server/teaching/material.ts': {
-    blocksOf: {
-      as: TEACHING,
-      given: { lessonId },
-      call: (_, input) => material.blocksOf(getDb(), input.lessonId!),
-    },
-    fileProblem: {
-      as: TEACHING,
-      given: { course },
-      sends: (user) => ({ file: uploadOf(user) }),
-      // Null is the answer when there is no problem.
-      call: async (user, input) => {
-        const content = { kind: 'file', fileId: input.file!, data: { title: 'New' } } as const
-        return (await material.fileProblem(getDb(), user, input.course!, content)) ?? 'no problem'
-      },
-    },
-  },
-  'src/server/teaching/outline.ts': {
-    editOutline: {
-      as: TEACHING,
-      given: { course },
-      call: (_, input) => outline.editOutline(input.course!, async () => 'edited'),
-    },
-    unitsOf: {
-      as: TEACHING,
-      given: { course },
-      call: (_, input) => outline.unitsOf(getDb(), input.course!),
-    },
-    lessonsOf: {
-      as: TEACHING,
-      given: { unit },
-      call: (_, input) => outline.lessonsOf(getDb(), input.unit!),
-    },
-    number: {
-      as: TEACHING,
-      given: { first: 'blk_larch_file', second: 'blk_larch' },
-      writes: true,
-      call: (_, input) => outline.number(getDb(), lessonBlocks, [input.first!, input.second!]),
-    },
-    lessonIn: {
-      as: TEACHING,
-      given: { course },
-      sends: { lessonId },
-      call: async (_, input) =>
-        (await outline.lessonIn(getDb(), input.course!, input.lessonId!)) ?? null,
     },
   },
 }

@@ -12,7 +12,8 @@ import {
 } from '@/components/ui/table'
 import { requireRole } from '@/server/auth/current-user'
 import { getRoster } from '@/server/queries/teaching'
-import { chosenCourse, taughtCourses } from '@/server/teaching/access'
+import { taughtCourses } from '@/server/queries/taught-courses'
+import { chosenCourse } from '@/server/teaching/access'
 import { enrollPeople, removePerson } from '@/server/teaching/roster-actions'
 
 const ROLE_LABEL = {

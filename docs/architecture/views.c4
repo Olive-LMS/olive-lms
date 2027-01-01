@@ -48,7 +48,7 @@ views 'Inside the application' {
     include educator, administrator
     include olive.screens.teach, olive.screens.admin
     include olive.parts.teaching, olive.parts.forms, olive.parts.lesson, olive.parts.assignment
-    include olive.server.queries, olive.server.teaching, olive.server.admin, olive.server.auth
+    include olive.server.queries, olive.server.teaching, olive.server.operations, olive.server.admin, olive.server.auth
     autoLayout LeftRight
   }
 
@@ -114,7 +114,7 @@ views 'What happens when' {
     student -> olive.screens.filesApi 'follows the link' { technology 'GET' }
     olive.screens.filesApi -> olive.server.auth 'who is this?' { technology 'getCurrentUser' }
     olive.screens.filesApi -> olive.server.files 'may they read it?' { technology 'readableFile' }
-    olive.server.files -> olive.server.teaching 'do they run the course?' { technology 'taughtCourses' }
+    olive.server.files -> olive.server.queries 'do they run the course?' { technology 'taughtCourses' }
     olive.server.files -> olive.server.queries 'or can they open its lesson now?' { technology 'openLesson' }
     alt {
       when 'yes' {

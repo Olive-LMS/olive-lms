@@ -7,6 +7,7 @@ import type { Result } from '@/server/operations/operation'
 
 export const field = (form: FormData, name: string): string => String(form.get(name) ?? '').trim()
 
+/** For an action that writes its own sentence. An operation has one that names messages. */
 export const requiredText = (message: string) => z.string().min(1, message).max(200)
 
 /** A calendar day as a date input sends it. Rejects a day the month does not have. */

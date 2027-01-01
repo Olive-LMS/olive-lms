@@ -6,7 +6,8 @@ import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
 import { getAttempts } from '@/server/queries/assignment'
 import { getMarkbook } from '@/server/queries/teaching'
-import { chosenCourse, taughtCourses } from '@/server/teaching/access'
+import { taughtCourses } from '@/server/queries/taught-courses'
+import { chosenCourse } from '@/server/teaching/access'
 
 /** One student's work for one assignment, and a place to mark it. */
 export default async function StudentWorkPage({

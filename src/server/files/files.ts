@@ -4,7 +4,7 @@ import { files, lessonBlocks, submissionFiles } from '@/db/schema'
 import { getStorage } from '@/server/adapters/storage'
 import type { CurrentUser } from '@/server/auth/current-user'
 import { isEnrolled, openLesson } from '@/server/queries/enrollment'
-import { taughtCourses } from '@/server/teaching/access'
+import { taughtCourses } from '@/server/queries/taught-courses'
 
 export type StoredFile = typeof files.$inferSelect
 
