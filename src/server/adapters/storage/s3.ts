@@ -46,9 +46,10 @@ export function createS3Storage(settings: S3Settings): ObjectStorage {
         abortSignal: stop.signal,
       })
     },
-    async get(Key) {
+    async get(Key, range) {
+      const Range = range && `bytes=${range.start}-${range.end}`
       try {
-        const { Body } = await client.send(new GetObjectCommand({ Bucket, Key }))
+        const { Body } = await client.send(new GetObjectCommand({ Bucket, Key, Range }))
         return Body!.transformToWebStream() as ReadableStream<Uint8Array>
       } catch (error) {
         if (error instanceof NoSuchKey) return null
