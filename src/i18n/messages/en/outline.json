@@ -1,0 +1,24 @@
+{
+  "gone": "That is no longer in this course. Reload the page.",
+  "whichWay": "Say whether to move it up or down.",
+  "unit": {
+    "titleBlank": "Enter a unit title.",
+    "titleTooLong": "Keep the title to {maximum, number} characters.",
+    "release": "Choose when it opens.",
+    "releaseDate": "Choose the date it opens.",
+    "waitsForItself": "That unit already waits for this one, so neither would ever open.",
+    "atTheEnd": "That unit can’t move any further.",
+    "waitedFor": "“{title}” opens after this unit. Change that first.",
+    "workedOn": "Students have already worked on “{title}”, so this unit has to stay."
+  },
+  "lesson": {
+    "titleBlank": "Enter a lesson title.",
+    "titleTooLong": "Keep the title to {maximum, number} characters.",
+    "subtitleTooLong": "Keep the subtitle to {maximum, number} characters.",
+    "kind": "Choose what kind of lesson it is.",
+    "length": "Enter the length in minutes, like 12, or as 12:30.",
+    "lengthTooLong": "A lesson can be at most 24 hours long.",
+    "atTheEnd": "That lesson can’t move any further.",
+    "workedOn": "Students have already worked on this lesson, so it has to stay."
+  }
+}

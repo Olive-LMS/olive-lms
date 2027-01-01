@@ -7,13 +7,15 @@ than a form.
 
 **Public surface:** `Actor`, `Result`, `Refusal`, `ok`, `refused` and `invalid`
 from `src/server/operations/operation.ts`; `answer` from `src/server/form.ts`;
+`openLesson`, `openAssignment` and `taughtCourse` from `src/server/queries/`;
 `addNote` from `src/server/operations/notes.ts`, which is the one to copy.
 
 **What a reader must understand:** An operation takes `(actor, input, now)` and
 returns a `Result`. Its first statement looks up what the input names as the
 actor and refuses with `not_found` when there is nothing, before the rest of the
 input is looked at. Then it parses the input with its own schema, refuses what
-the stored rows do not allow, and writes.
+the stored rows do not allow, and writes. One with no use for the time names it
+`_now`, and is called the same way.
 
 The action in front of it starts with `requireUser()`, reads the fields, and
 returns `answer(result, (value) => t('…'))`. Reading a field means giving it its
@@ -21,7 +23,9 @@ type, such as an empty box becoming `null`; whether the value is acceptable is
 the operation's question. The message for a success belongs to the action, and the
 message for a refusal to the operation. Both name one in the catalogue: an operation
 gives its key, such as `lesson.notes.blank`, as does its schema for each thing that
-can be wrong, and `answer` puts it into the institution's language.
+can be wrong, which for a line of text is `requiredText` from
+`src/server/operations/text.ts`, and `answer` puts it into the institution's language.
+The actions in `src/server/teaching/` write out what they say after a success instead.
 
 **How to use it:** Test an operation with plain values, against the in-process
 database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing

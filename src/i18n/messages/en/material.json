@@ -1,0 +1,31 @@
+{
+  "kind": "Choose what to add.",
+  "atTheEnd": "That can’t move any further.",
+  "whichVersion": "Say which version this changes, counting from 1.",
+  "changedSince": "Someone else has changed this since you opened it. Copy your text, then reload.",
+  "uploadGone": "That upload is no longer here. Choose the file again.",
+  "label": "Say what it is, in at most 200 characters.",
+  "text": {
+    "blank": "Write something first."
+  },
+  "video": {
+    "badLink": "Paste a YouTube or Vimeo link, or an https:// link that ends in .mp4 or .webm.",
+    "onlyOne": "This lesson already has a video. Put this one in another."
+  },
+  "embed": {
+    "badAddress": "Paste the address of the page, starting with https://.",
+    "ownSite": "Embed a page from another site."
+  },
+  "image": {
+    "required": "Choose a picture.",
+    "description": "Describe the picture for someone who can’t see it, in at most 500 characters.",
+    "notShown": "That isn’t a picture Olive can show. Use a PNG, JPEG, GIF, WebP or AVIF file."
+  },
+  "file": {
+    "required": "Choose a file."
+  },
+  "transcript": {
+    "tooLong": "That transcript is too long.",
+    "noTimes": "Begin each line with a time, like 1:05, or paste a caption file."
+  }
+}

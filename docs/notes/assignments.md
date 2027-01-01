@@ -49,7 +49,7 @@ and when.
 
 **What a reader must understand:** A file is uploaded as soon as it is chosen,
 before the form it is part of is sent. The form then sends only its id. Until
-an action or an operation claims it, the file belongs to nothing.
+an operation claims it, the file belongs to nothing.
 
 Files are taken with `claimFiles`, inside the transaction that records
 what they are now part of. It returns null unless this person uploaded every

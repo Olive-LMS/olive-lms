@@ -16,9 +16,9 @@ import { formatClock, formatDeadline } from '@/lib/format'
 import { formatTranscript } from '@/lib/transcript'
 import { isLate } from '@/server/derive/hand-in'
 import { computeCourseGrade } from '@/server/grading/compute'
-import type { TaughtCourse } from '@/server/teaching/access'
 import { classAssessment } from './assessment'
 import { getBlocks, type BlockView } from './lesson'
+import type { TaughtCourse } from './taught-courses'
 
 export type TeachingCourse = {
   id: string

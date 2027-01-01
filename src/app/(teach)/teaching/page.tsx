@@ -4,8 +4,8 @@ import { CourseFields } from '@/components/olive/teaching/course-fields'
 import { PublishedBadge } from '@/components/olive/teaching/course-header'
 import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
+import { taughtCourses } from '@/server/queries/taught-courses'
 import { getTeachingOverview, getTerms } from '@/server/queries/teaching'
-import { taughtCourses } from '@/server/teaching/access'
 import { createCourse } from '@/server/teaching/course-actions'
 
 const SCREENS = [

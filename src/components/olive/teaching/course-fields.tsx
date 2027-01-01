@@ -1,6 +1,6 @@
 import { Field, SelectField } from '@/components/olive/form/field'
 import type { Term } from '@/fixtures/types'
-import type { TaughtCourse } from '@/server/teaching/access'
+import type { TaughtCourse } from '@/server/queries/taught-courses'
 
 /** What there is to say about a course itself, for creating one or changing it. */
 export function CourseFields({ terms, course }: { terms: readonly Term[]; course?: TaughtCourse }) {

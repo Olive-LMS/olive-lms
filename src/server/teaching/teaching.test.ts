@@ -17,10 +17,10 @@ import {
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { enrolledCourses, isEnrolled } from '@/server/queries/enrollment'
 import { getDashboard } from '@/server/queries/dashboard'
+import { taughtCourses } from '@/server/queries/taught-courses'
 import { getMarkbook, getOutline, getRoster } from '@/server/queries/teaching'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import { addTerm, updateTerm } from '../admin/term-actions'
-import { taughtCourses } from './access'
 import * as content from './content-actions'
 import * as course from './course-actions'
 import * as grading from './grading-actions'
@@ -43,9 +43,12 @@ const who = vi.hoisted(() => ({ id: 'usr_maya' }))
 vi.mock('@/server/auth/current-user', async () => {
   const { eq: is } = await import('drizzle-orm')
   const { users: people } = await import('@/db/schema')
+  const requireUser = async () =>
+    (await getDb().select().from(people).where(is(people.id, who.id)))[0]
   return {
+    requireUser,
     requireRole: async (...roles: string[]) => {
-      const [user] = await getDb().select().from(people).where(is(people.id, who.id))
+      const user = await requireUser()
       if (!roles.includes(user!.role)) throw new Error('not found')
       return user
     },
@@ -297,6 +300,34 @@ describe('the outline', () => {
     expect((await getOutline(id))[0]).toMatchObject({ release: 'immediate', releaseOn: '' })
     const undated = await run(content.updateUnit, { ...fields, release: 'onDate', releaseOn: '' })
     expect(undated.error).toMatch(/date/)
+  })
+
+  it('refuses a choice of release that the form does not offer', async () => {
+    const fields = { courseId: PSY, title: 'New', releaseOn: '2026-06-01' }
+    for (const [release, error] of [
+      ['never', 'Choose when it opens.'],
+      ['after:', 'That is no longer in this course. Reload the page.'],
+    ] as const) {
+      expect(await run(content.addUnit, { ...fields, release })).toEqual({ error })
+    }
+  })
+
+  it('reads what is typed about a lesson', async () => {
+    const LESSON = 'lsn_psy101_7_2'
+    const typed = { courseId: PSY, lessonId: LESSON, title: 'Dreams', kind: 'quiz' }
+    const kept = async () => (await getDb().select().from(lessons).where(eq(lessons.id, LESSON)))[0]
+    await run(content.updateLesson, { ...typed, subtitle: 'Or not', length: '12:34' })
+    const read = { title: 'Dreams', subtitle: 'Or not', kind: 'quiz', durationSeconds: 754 }
+    // A box that is not ticked sends nothing.
+    expect(await kept()).toMatchObject({ ...read, required: false })
+    await run(content.updateLesson, { ...typed, length: '7', required: 'on' })
+    expect(await kept()).toMatchObject({ subtitle: '', durationSeconds: 420, required: true })
+    const wordy = await run(content.updateLesson, { ...typed, length: '7', title: 'x'.repeat(201) })
+    expect(wordy.error).toBe('Keep the title to 200 characters.')
+    for (const length of ['', 'an hour']) {
+      const { error } = await run(content.updateLesson, { ...typed, length })
+      expect(error).toBe('Enter the length in minutes, like 12, or as 12:30.')
+    }
   })
 
   it('will not delete what a student has worked on', async () => {

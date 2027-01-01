@@ -76,7 +76,7 @@ export const lessons = pgTable(
 
 /**
  * What a lesson is made of, in order. `data` is checked where it is written,
- * by `readBlock` in `src/server/teaching/material.ts`.
+ * by `readBlock` in `src/server/operations/material.ts`.
  *
  * A lesson has one video at most, because a transcript, a note's timestamp and
  * the place a student got to are all a number of seconds into _the_ video.

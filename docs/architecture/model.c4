@@ -127,7 +127,7 @@ model {
         metadata { path 'src/server/learning' }
       }
       teaching = writes 'Teaching actions' {
-        description 'Everything that changes a course. Opens with a check that this person teaches it.'
+        description 'Everything that changes a course. Checks that this person teaches it, or has an operation do so.'
         metadata { path 'src/server/teaching' }
       }
       admin = writes 'Admin actions' {
@@ -287,7 +287,7 @@ model {
 
   olive.screens.teach -[uses]-> olive.server.auth 'an educator?'
   olive.screens.teach -[uses]-> olive.server.queries 'reads its view model'
-  olive.screens.teach -[uses]-> olive.server.teaching 'which courses?'
+  olive.screens.teach -[uses]-> olive.server.teaching 'which course is shown?'
   olive.screens.teach -[uses]-> olive.parts.shell
   olive.screens.teach -[uses]-> olive.parts.teaching
   olive.screens.teach -[uses]-> olive.parts.forms
@@ -328,7 +328,7 @@ model {
   olive.server.queries -[uses]-> olive.server.derive 'works out progress'
   olive.server.queries -[uses]-> olive.server.grading 'works out grades'
 
-  olive.server.operations -[uses]-> olive.server.queries 'is this open to them?'
+  olive.server.operations -[uses]-> olive.server.queries 'open to them? taught by them?'
   olive.server.operations -[uses]-> olive.server.derive 'is it still open?'
   olive.server.operations -[uses]-> olive.server.files 'claims uploads'
   olive.server.operations -[uses]-> olive.server.db 'writes'
@@ -337,7 +337,8 @@ model {
   olive.server.learning -[uses]-> olive.server.operations 'completes, saves notes, hands in'
 
   olive.server.teaching -[uses]-> olive.server.auth
-  olive.server.teaching -[uses]-> olive.server.files 'claims uploads'
+  olive.server.teaching -[uses]-> olive.server.queries 'which courses?'
+  olive.server.teaching -[uses]-> olive.server.operations 'changes the outline and material'
   olive.server.teaching -[uses]-> olive.server.db 'writes'
 
   olive.server.admin -[uses]-> olive.server.auth
@@ -345,8 +346,7 @@ model {
 
   olive.server.files -[uses]-> olive.server.db 'records'
   olive.server.files -[uses]-> olive.server.adapters.storage 'keeps, deletes'
-  olive.server.files -[uses]-> olive.server.queries 'enrolled? lesson open?'
-  olive.server.files -[uses]-> olive.server.teaching 'teaches it?'
+  olive.server.files -[uses]-> olive.server.queries 'enrolled? lesson open? teaches it?'
 
   olive.server.db -[uses]-> postgres 'SQL'
   olive.server.adapters.storage -[uses]-> fileStore 'puts, gets, deletes'
