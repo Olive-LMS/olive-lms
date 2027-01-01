@@ -9,8 +9,9 @@
 `handInStatus` from `src/server/derive/hand-in.ts`; `openAssignment` from
 `src/server/queries/assignment.ts`; the `handIn` operation in
 `src/server/operations/hand-in.ts`, and the action of the same name in
-`src/server/learning/assignment-actions.ts`; `saveAssignment` and
-`stopCollecting` from `src/server/teaching/assignment-actions.ts`.
+`src/server/learning/assignment-actions.ts`; the `saveAssignment` and
+`stopCollecting` operations in `src/server/operations/assignment-settings.ts`, and
+their actions in `src/server/teaching/assignment-actions.ts`.
 
 **What a reader must understand:** An assignment is not a thing of its own. It
 is a row beside a grade item saying that students hand something in for it: which

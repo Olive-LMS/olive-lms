@@ -2,14 +2,14 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { enrollments, submissionFiles, submissions } from '@/db/schema'
-import type { RichText } from '@/fixtures/types'
 import { MAX_FILES } from '@/lib/files'
-import { readRichText, type RichTextProblem } from '@/lib/rich-text'
+import type { RichTextProblem } from '@/lib/rich-text'
 import { webAddress } from '@/lib/video-link'
 import { handInWindow } from '@/server/derive/hand-in'
 import { claimFiles } from '@/server/files/files'
 import { openAssignment } from '@/server/queries/assignment'
 import { invalid, ok, refused, type Actor, type MessageKey, type Result } from './operation'
+import { richText } from './text'
 
 export type Submission = typeof submissions.$inferSelect
 
@@ -29,17 +29,7 @@ const WHICH_ATTEMPT = 'assignment.handIn.whichAttempt' satisfies MessageKey
 const work = z
   .object({
     itemId: z.string(),
-    /** Formatted text, as a document or as the JSON an editor sends for one, or null. */
-    body: z
-      .custom<RichText | string>()
-      .nullable()
-      .transform((typed, context) => {
-        if (typed === null) return null
-        const read = readRichText(typed)
-        if (read.ok) return read.doc
-        context.addIssue(UNREADABLE[read.problem])
-        return null
-      }),
+    body: richText(UNREADABLE),
     /** A web address, or null when there is none. */
     link: z
       .string()

@@ -50,3 +50,9 @@ export function invalid(error: z.ZodError) {
     values: issue.code === 'too_big' ? { maximum: Number(issue.maximum) } : undefined,
   })
 }
+
+/** For an id that leads to nothing in a course the actor teaches. */
+export const NOT_IN_COURSE: Refusal = {
+  code: 'not_found',
+  message: 'teaching.gone' satisfies MessageKey,
+}

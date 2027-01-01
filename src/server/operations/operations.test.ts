@@ -20,9 +20,12 @@ const operations = files.flatMap((file) =>
 const SIGNATURE =
   /^\w+\(\s*actor: Actor,\s*input: [^\n]+,\s*_?now: string,?\s*\): Promise<Result<.+>> \{\n/
 
-/** Looks up what the input names, as this actor, and stops when there is nothing. */
+/**
+ * Looks up what the input names, as this actor, and stops when there is
+ * nothing. What belongs to the whole institution is for its administrators.
+ */
 const CHECK =
-  /^ {2}const (\w+) = await (openLesson|openAssignment|taughtCourse|managedAccount)\(actor[.,][^\n]*\n {2}if \(!\1\) return refused\(/
+  /^ {2}(const (\w+) = await (openLesson|openAssignment|managedAccount|taughtCourse)\(actor[.,][^\n]*\n {2}if \(!\2\)|if \(actor\.role !== 'admin'\)) return refused\(/
 
 /** What only exists while a request is being answered. */
 const REQUEST =

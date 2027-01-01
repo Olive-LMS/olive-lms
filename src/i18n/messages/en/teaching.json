@@ -1,0 +1,52 @@
+{
+  "gone": "That is no longer in this course. Reload the page.",
+  "roster": {
+    "role": "Choose a role.",
+    "nobody": "Enter at least one email address.",
+    "tooMany": "Enroll at most {maximum, number} people at a time.",
+    "learner": "{name} is a learner, and only educators can teach a course.",
+    "unknown": "No account for {emails}.",
+    "already": "Everyone you listed is already in this course.",
+    "lastInstructor": "Add another instructor before removing the only one."
+  },
+  "marks": {
+    "notNumber": "Give each mark as a number.",
+    "changed": "Someone else has changed {name}’s mark. Reload to see it.",
+    "feedbackAlone": "Give {name} a mark to go with the feedback.",
+    "outOfRange": "{name}’s mark has to be from 0 to {possible, number}.",
+    "feedbackTooLong": "Shorten the feedback for {name}.",
+    "unchanged": "Nothing has changed."
+  },
+  "gradeSetup": {
+    "nameTooLong": "Use a name of at most {maximum, number} characters.",
+    "category": {
+      "name": "Enter a category name.",
+      "weight": "Enter the weight as a percentage, like 40.",
+      "weightTooHigh": "A weight is at most 100%.",
+      "inUse": "Move or delete the items in this category first."
+    },
+    "item": {
+      "name": "Enter a name.",
+      "points": "Enter the points it is worth, like 20.",
+      "noPoints": "It has to be worth more than 0 points.",
+      "due": "Choose a due date.",
+      "category": "Choose a category.",
+      "higherMark": "Someone already has a higher mark than that. Change the mark first.",
+      "marked": "This has marks. Clear them before deleting it.",
+      "handedIn": "Students have handed work in for this, so it has to stay."
+    }
+  },
+  "assignment": {
+    "accepts": "Choose at least one way to hand in.",
+    "late": "Choose what happens to late work.",
+    "lateUntil": "Choose the last day for late work.",
+    "lateBeforeDue": "The last day for late work has to be after the due date.",
+    "attempts": "Enter how many times, from 1 to 99, or leave it empty for no limit.",
+    "instructions": {
+      "tooLong": "The text is too long. Shorten it and try again.",
+      "badLink": "A link in the text has to lead to a web page or an email address. Change or remove it.",
+      "unreadable": "The text could not be read. Write it again."
+    },
+    "handedIn": "Students have already handed work in, so this has to stay."
+  }
+}
