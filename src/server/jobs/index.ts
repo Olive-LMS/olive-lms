@@ -5,7 +5,8 @@ import { sweepFiles } from '@/server/files/files'
 
 /** What each kind of job does. */
 const HANDLERS: { [Kind in keyof JobKinds]: JobHandler<JobKinds[Kind]> } = {
-  sweepFiles: (actor, { courseId }) => sweepFiles(actor, courseId),
+  sweepFiles: (actor, input, now) =>
+    sweepFiles(actor, 'ownerKind' in input ? input : { ownerKind: 'course', ...input }, now),
 }
 
 /** Runs the jobs of every institution in this process, each as whoever it is for. */

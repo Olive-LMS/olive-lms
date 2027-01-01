@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, not, sql } from 'drizzle-orm'
+import { and, eq, exists, inArray, lt, not } from 'drizzle-orm'
 import { getDb, type Database } from '@/db/client'
 import { files, lessonBlocks, submissionFiles } from '@/db/schema'
 import { getJobQueue } from '@/server/adapters/jobs'
@@ -9,8 +9,18 @@ import { taughtCourses } from '@/server/queries/taught-courses'
 
 export type StoredFile = typeof files.$inferSelect
 
+/** What a file belongs to, under the names of its columns. */
+export type FileOwner =
+  | { ownerKind: 'course'; courseId: string }
+  | { ownerKind: 'person'; personId: string }
+  /** The institution of whoever is asking. */
+  | { ownerKind: 'institution' }
+
 /** How many uploads someone may have waiting that are not part of anything yet. */
 const MAX_WAITING = 50
+
+/** How long a file may be part of nothing: enough to finish the form it was uploaded for. */
+const WAITING_MS = 24 * 60 * 60 * 1000
 
 /** A file nothing refers to: its form was never sent, or what it was in is gone. */
 const unclaimed = () => {
@@ -21,12 +31,26 @@ const unclaimed = () => {
   )
 }
 
-const teaches = async (user: CurrentUser, courseId: string) =>
+const teaches = async (user: Asker, courseId: string) =>
   (await taughtCourses(user)).some((c) => c.id === courseId)
 
-/** Whether someone may put a file in a course: the people in it, and whoever runs it. */
-export const mayUpload = async (user: CurrentUser, courseId: string): Promise<boolean> =>
-  (await isEnrolled(user.id, courseId)) || (await teaches(user, courseId))
+type Asker = Pick<CurrentUser, 'id' | 'orgId' | 'role'>
+
+/**
+ * Whether someone may upload a file for this owner. For a course, the people in
+ * it and whoever runs it; for a person, only themselves; for the institution, an
+ * administrator.
+ */
+export async function mayUpload(user: Asker, owner: FileOwner): Promise<boolean> {
+  switch (owner.ownerKind) {
+    case 'course':
+      return (await isEnrolled(user.id, owner.courseId)) || (await teaches(user, owner.courseId))
+    case 'person':
+      return owner.personId === user.id
+    case 'institution':
+      return user.role === 'admin'
+  }
+}
 
 /**
  * The name a file is offered under. Only the last part of a path, without the
@@ -43,31 +67,44 @@ export function cleanName(typed: string): string {
   return name.slice(0, 200 - extension.length) + extension
 }
 
-/** Keeps an upload, or returns null when this person has too many waiting already. */
+/**
+ * Keeps an upload, or returns null when this person has too many waiting
+ * already. Whoever calls this has asked `mayUpload` about the owner.
+ */
 export async function storeFile(
-  user: CurrentUser,
+  user: Pick<CurrentUser, 'id' | 'orgId'>,
   upload: {
-    courseId: string
+    owner: FileOwner
     name: string
     contentType: string
     size: number
     body: ReadableStream<Uint8Array>
   },
+  now: string,
 ): Promise<StoredFile | null> {
   const db = getDb()
   const waiting = await db.$count(files, and(eq(files.uploadedBy, user.id), unclaimed()))
   if (waiting >= MAX_WAITING) return null
 
-  const { body, name, ...facts } = upload
+  const { owner, body, name, ...facts } = upload
   // Recorded first. A file with no record would never be found again, while a
   // record whose upload failed is removed here or by the next sweep.
   const file = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(files)
-      .values({ orgId: user.orgId, uploadedBy: user.id, name: cleanName(name), ...facts })
+      .values({
+        ...owner,
+        ...facts,
+        orgId: user.orgId,
+        uploadedBy: user.id,
+        name: cleanName(name),
+        createdAt: now,
+      })
       .returning()
-    const { courseId } = upload
-    await getJobQueue().enqueue(tx, { kind: 'sweepFiles', actor: user, input: { courseId } })
+    // People are swept together, because somebody who uploads one picture may
+    // never upload again.
+    const input = owner.ownerKind === 'person' ? ({ ownerKind: 'person' } as const) : owner
+    await getJobQueue().enqueue(tx, { kind: 'sweepFiles', actor: user, input })
     return row!
   })
   try {
@@ -80,9 +117,13 @@ export async function storeFile(
 }
 
 /**
- * A file this person may read, or null. That is whoever uploaded it, the
- * people running its course, and for a file in a lesson, anyone who could
- * open that lesson at `now`.
+ * A file this person may read, or null. Whoever uploaded it always may. Beyond
+ * that it depends on what the file belongs to:
+ *
+ * - a course: the people running it, and for a file in a lesson, anyone who
+ *   could open that lesson at `now`;
+ * - a person: that person, and nobody else, administrators included;
+ * - the institution: everyone who is signed in there.
  */
 export async function readableFile(
   user: CurrentUser,
@@ -95,19 +136,30 @@ export async function readableFile(
     .from(files)
     .where(and(eq(files.id, fileId), eq(files.orgId, user.orgId)))
   if (!file) return null
-  if (file.uploadedBy === user.id || (await teaches(user, file.courseId))) return file
+  if (file.uploadedBy === user.id || file.ownerKind === 'institution') return file
+  if (file.ownerKind === 'person') return file.personId === user.id ? file : null
+  if (await teaches(user, file.courseId!)) return file
   const [block] = await db.select().from(lessonBlocks).where(eq(lessonBlocks.fileId, fileId))
   return block && (await openLesson(user, block.lessonId, now)) ? file : null
 }
 
+/** The files of one owner, or of every person when none is named. */
+const ownedBy = (orgId: string, owner: FileOwner | { ownerKind: 'person' }) =>
+  and(
+    eq(files.orgId, orgId),
+    eq(files.ownerKind, owner.ownerKind),
+    'courseId' in owner ? eq(files.courseId, owner.courseId) : undefined,
+    'personId' in owner ? eq(files.personId, owner.personId) : undefined,
+  )
+
 /**
- * The files a form names, provided this person uploaded every one of them to
- * this course and none is part of anything yet. Null otherwise.
+ * The files a form names, provided this person uploaded every one of them for
+ * this owner and none is part of anything yet. Null otherwise.
  */
 export async function claimFiles(
   tx: Database,
-  user: Pick<CurrentUser, 'id'>,
-  courseId: string,
+  user: Pick<CurrentUser, 'id' | 'orgId'>,
+  owner: FileOwner,
   ids: readonly string[],
 ): Promise<StoredFile[] | null> {
   if (ids.length === 0) return []
@@ -118,7 +170,7 @@ export async function claimFiles(
       and(
         inArray(files.id, [...ids]),
         eq(files.uploadedBy, user.id),
-        eq(files.courseId, courseId),
+        ownedBy(user.orgId, owner),
         unclaimed(),
       ),
     )
@@ -128,19 +180,20 @@ export async function claimFiles(
 }
 
 /**
- * Removes a course's files that have belonged to nothing for a day, which is
- * long enough to finish the form they were uploaded for.
+ * Removes this owner's files that have been part of nothing for a day, or those
+ * of every person in the institution when `owner` names none.
  */
 export async function sweepFiles(
-  actor: Pick<CurrentUser, 'orgId'>,
-  courseId: string,
+  user: Pick<CurrentUser, 'orgId'>,
+  owner: FileOwner | { ownerKind: 'person' },
+  now: string,
 ): Promise<void> {
   const db = getDb()
-  const old = sql`${files.createdAt} < now() - interval '1 day'`
+  const old = lt(files.createdAt, new Date(Date.parse(now) - WAITING_MS).toISOString())
   const stale = await db
     .select({ id: files.id })
     .from(files)
-    .where(and(eq(files.orgId, actor.orgId), eq(files.courseId, courseId), old, unclaimed()))
+    .where(and(ownedBy(user.orgId, owner), old, unclaimed()))
   for (const { id } of stale) {
     const gone = await db.transaction(async (tx) => {
       // Held first and asked about second, so a form claiming this file at the

@@ -154,7 +154,7 @@ flowchart TB
   olive_server_operations -->|"open to them? taught by them?"| olive_server_queries
   olive_server_teaching -->|"which courses?"| olive_server_queries
   olive_server_files -->|"enrolled? lesson open? teaches it?"| olive_server_queries
-  olive_server_operations -->|"claims uploads"| olive_server_files
+  olive_server_operations -->|"keeps and claims uploads"| olive_server_files
   olive_server_operations -->|"is it still open?"| olive_server_derive
   olive_server_operations -->|"writes"| olive_server_db
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
@@ -346,12 +346,12 @@ flowchart BT
   postgres_catalog -->|"enrolls"| postgres_identity
   postgres_progress --> postgres_identity
   postgres_assessment -->|"a student’s"| postgres_identity
-  postgres_files -->|"uploaded by"| postgres_identity
+  postgres_files -->|"uploaded by, may belong to"| postgres_identity
   postgres_activity --> postgres_identity
   postgres_jobs -->|"done as"| postgres_identity
   postgres_content -->|"belongs to a course"| postgres_catalog
   postgres_assessment -->|"belongs to a course"| postgres_catalog
-  postgres_files -->|"uploaded to a course"| postgres_catalog
+  postgres_files -->|"may belong to a course"| postgres_catalog
   postgres_activity --> postgres_catalog
   postgres_content -->|"shows"| postgres_files
   postgres_progress -->|"about a lesson"| postgres_content
@@ -410,7 +410,7 @@ sequenceDiagram
   olive_parts_forms->>olive_screens_filesApi: sends it straight away (POST)
   olive_screens_filesApi->>olive_server_auth: who is this? (getCurrentUser)
   olive_screens_filesApi->>olive_server_files: may they upload here? (mayUpload)
-  olive_server_files->>olive_server_db: records it, belonging to nothing yet (files)
+  olive_server_files->>olive_server_db: records it, part of nothing yet (files)
   olive_server_files->>olive_server_adapters_storage: streams the bytes (getStorage)
   olive_server_adapters_storage->>fileStore: keeps them
   student->>olive_parts_assignment: presses Hand in

@@ -7,7 +7,13 @@ import { createPostgresQueue } from './postgres'
  * each one does, and does not compile until it covers them all.
  */
 export type JobKinds = {
-  sweepFiles: { courseId: string }
+  sweepFiles:
+    | { ownerKind: 'course'; courseId: string }
+    /** Those of every person in the institution. */
+    | { ownerKind: 'person' }
+    | { ownerKind: 'institution' }
+    /** A course, as a job that is still waiting may name it. */
+    | { courseId: string }
 }
 
 const queue = createPostgresQueue<JobKinds>(getDb)

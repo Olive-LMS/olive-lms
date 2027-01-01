@@ -25,7 +25,7 @@ const SIGNATURE =
  * nothing. What belongs to the whole institution is for its administrators.
  */
 const CHECK =
-  /^ {2}(const (\w+) = await (openLesson|openAssignment|managedAccount|taughtCourse)\(actor[.,][^\n]*\n {2}if \(!\2\)|if \(actor\.role !== 'admin'\)) return refused\(/
+  /^ {2}(const (\w+) = await (openLesson|openAssignment|managedAccount|taughtCourse|mayUpload)\(actor[.,][^\n]*\n {2}if \(!\2\)|if \(actor\.role !== 'admin'\)) return refused\(/
 
 /** What only exists while a request is being answered. */
 const REQUEST =
