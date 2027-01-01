@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 
 // Every date this app renders is an instant at UTC midnight, and a component
@@ -23,6 +24,10 @@ export default defineConfig({
     // Query tests start Postgres in process before their first test. That takes
     // about a second, and many times that when every core is starting one.
     hookTimeout: 60_000,
+    // Left to itself a run takes every core but one, and several runs on one
+    // machine then starve each other until tests time out. The cap only ever
+    // lowers that number. `VITEST_MAX_WORKERS` replaces it.
+    maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),
     // `.claude/` can hold other checkouts of this repository.
     exclude: ['**/node_modules/**', '**/e2e/**', '.claude/**'],
     env: { TZ: 'America/Los_Angeles' },

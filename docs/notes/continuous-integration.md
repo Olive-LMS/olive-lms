@@ -46,8 +46,9 @@ source, and a test nobody ran looks the same as one that passed.
 
 **Audience:** Contributors writing a test, or reading one that timed out.
 
-**Public surface:** Vitest's 5 second default for a test; `hookTimeout` in
-`vitest.config.ts`; a `timeout` on a `describe` or a test.
+**Public surface:** Vitest's 5 second default for a test; `hookTimeout` and
+`maxWorkers` in `vitest.config.ts`; `VITEST_MAX_WORKERS`; a `timeout` on a
+`describe` or a test.
 
 **What a reader must understand:** A test that is comfortable on an idle machine
 can be many times slower when other test runs hold every core. These are the
@@ -58,17 +59,27 @@ costs that reach the default, and what each test does about its own:
 - Hashing a password is slow on purpose, and so is checking one. The test of the
   sign-in limit counts all but the last allowed attempt with `allowAttempt`, and
   sends only that one and the refused one through the form.
+- The date check parses only the files that name a local-timezone accessor,
+  since a call has to name the one it calls.
 - The architecture checks read and parse the source. Each file is parsed once,
   in `beforeAll`, and which part owns it is worked out once.
 - The tests in `src/db/demo.test.ts` that load and clear the demo have a 30
   second timeout. Filling the in-process Postgres, and hashing and checking the
   password, are what they test, so there is nothing to leave out.
 
+One run uses at most four workers, and never more than one fewer than the
+machine has cores, which is what Vitest would take by itself. So the cap changes
+nothing on a machine with five cores or fewer. `VITEST_MAX_WORKERS=7 pnpm test`
+sets the number instead. The browser tests need no cap: Playwright takes half the
+cores unless told otherwise.
+
 **Gotchas:** Time a test while other runs are going, not only alone.
 `--reporter=verbose` prints how long each one took. Preparation belongs in
 `beforeAll` or `beforeEach`, which have the longer `hookTimeout`.
 
-**Why it is this way:** A higher default would let every test grow slow without
+**Why it is this way:** Without a cap, each run on a machine takes nearly every
+core, and a few at once leave each test a small share of one. A higher default
+timeout would let every test grow slow without
 anybody noticing, and would make a test that hangs take longer to say so. A
 timeout beside the tests that need it says which they are and why.
 

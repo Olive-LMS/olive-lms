@@ -33,6 +33,9 @@ const LOCAL_ACCESSORS = new Set([
   'getSeconds',
 ])
 
+/** A call has to name its accessor, so a file that names none is not worth parsing. */
+const NAMES_ONE = new RegExp(`\\b(${[...LOCAL_ACCESSORS].join('|')})\\b`)
+
 /**
  * Every local-timezone accessor called in `source`, as the bare accessor
  * name (e.g. `getMonth`), one entry per call site. Walks a real AST rather
@@ -48,6 +51,7 @@ const LOCAL_ACCESSORS = new Set([
  * pass the real path so the extension carries that decision.
  */
 function localAccessorsIn(source: string, fileName = 'probe.tsx'): string[] {
+  if (!NAMES_ONE.test(source)) return []
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
   const found: string[] = []
 

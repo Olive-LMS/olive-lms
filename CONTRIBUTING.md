@@ -18,6 +18,13 @@ pnpm test:e2e     # the same browser tests the pull request runs
 pnpm check:image  # after a change to how Olive is built or started; needs Docker
 ```
 
+A test run uses at most four workers, so that several runs on one machine do not
+starve each other. To give one run more, set `VITEST_MAX_WORKERS`:
+
+```bash
+VITEST_MAX_WORKERS=7 pnpm test
+```
+
 ## Conventions
 
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
