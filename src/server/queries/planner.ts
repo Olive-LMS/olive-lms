@@ -1,13 +1,14 @@
 import { asc, inArray } from 'drizzle-orm'
+import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { calendarEvents } from '@/db/schema'
 import type { CalendarEvent, CalendarEventKind } from '@/fixtures/types'
-import { formatEventTime } from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
+import { addDays, dayOf, hourOf, mondayOf, startOf } from '@/lib/zoned-time'
 import { deriveNowLine, layoutDayEvents, type DayWindow } from '@/server/derive/day-layout'
 import { enrolledCourses } from './enrollment'
 
-const DAY_MS = 86_400_000
+const HOUR_MS = 3_600_000
 
 /** The grid the design draws: 8am through 6pm inclusive, 80px an hour. */
 export const DAY_WINDOW = { startHour: 8, endHour: 18, hourPx: 80, gapPx: 10 } as const
@@ -39,7 +40,7 @@ export type PlannerEvent = {
   id: string
   title: string
   kind: CalendarEventKind
-  timeLabel: string
+  startsAt: string
   courseCode: string
   href: string
   topPx: number
@@ -50,77 +51,34 @@ export type PlannerEvent = {
 
 export type PlannerWeekDay = {
   dateIso: string
-  dayLabel: string
-  dayOfMonth: number
+  /** The moment the day begins, to write it out from. */
+  startsAt: string
   events: PlannerEvent[]
 }
 
 export type PlannerView = {
   view: 'day' | 'week'
   dateIso: string
-  dayHeading: string
-  /** The first and last day the week view shows, written out. */
+  /** The moment the day being viewed begins. */
+  startsAt: string
+  /** When the first and the last day of the week view begin. */
   week: { start: string; end: string }
-  hours: { hour: number; label: string; topPx: number }[]
+  hours: { at: string; topPx: number }[]
   dayEvents: PlannerEvent[]
   weekDays: PlannerWeekDay[]
-  nowLine: { topPx: number; timeLabel: string } | null
+  /** The height of `now`, when it is on the grid. */
+  nowLine: { at: string; topPx: number } | null
   /** Bare dates holding at least one event, for the calendar's dots. */
   eventDates: string[]
   gridHeightPx: number
 }
 
-/** The bare date an instant falls on, in UTC. Never local — see `formatEventTime`. */
-const dateKey = (iso: string): string => iso.slice(0, 10)
-
 /**
- * Whether `date` names a real calendar day rather than one `Date.parse`
- * silently rewrote. A NaN check alone is not enough: `Date.parse` never
- * throws on `'2026-02-30'` — it rolls forward to 2026-03-02, a real day
- * that simply isn't the one the string names — or on `'2026-05'`/`'2026'`,
- * where it fills in the missing day or month rather than rejecting the
- * omission. Each of those would pass a NaN-only guard and reach every
- * downstream consumer of `dateIso` — the heading, the grid, every link in
- * the view — built for a different day than the one the string claims.
- * Formatting the parsed instant back to a bare date and requiring it to
- * equal the string that arrived is what catches this: only a string that
- * already names the day it parses to survives the round trip, and a
- * genuine calendar day — 2028-02-29 included — always does.
+ * Whether `date` names a real calendar day, in full. `Date.parse` alone would
+ * not say: it reads `'2026-02-30'` as 2 March and `'2026-05'` as the first, so
+ * the grid would be built for another day than the one the address names.
  */
-function isCalendarDate(date: string): boolean {
-  const ms = Date.parse(`${date}T00:00:00.000Z`)
-  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === date
-}
-
-/**
- * `12pm`, `01pm`, `08am`. Zero-padded because the gutter is a column of
- * times and a ragged edge reads as a defect — the same reason
- * `formatCueTime` pads and `formatClock` does not.
- */
-function hourLabel(hour: number): string {
-  const period = hour < 12 ? 'am' : 'pm'
-  return `${String(hour % 12 || 12).padStart(2, '0')}${period}`
-}
-
-/** `Wednesday, 20 May 2026`, every field read in UTC. */
-function dayHeadingFor(dateIso: string): string {
-  const d = new Date(`${dateIso}T00:00:00.000Z`)
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(d)
-}
-
-/** The Monday of the week `dateIso` falls in. */
-function mondayOf(dateIso: string): Date {
-  const d = new Date(`${dateIso}T00:00:00.000Z`)
-  const weekday = d.getUTCDay() // 0 = Sunday
-  const back = weekday === 0 ? 6 : weekday - 1
-  return new Date(d.getTime() - back * DAY_MS)
-}
+const isCalendarDate = (date: string): boolean => z.iso.date().safeParse(date).success
 
 /**
  * A learner's planner: the day or week the design draws, filtered to at
@@ -146,15 +104,17 @@ function mondayOf(dateIso: string): Date {
 export async function getPlanner(
   userId: string,
   now: string,
+  timeZone: string,
   options: { view?: string; date?: string; kind?: string },
 ): Promise<PlannerView> {
   const view = options.view === 'week' ? 'week' : 'day'
   const kind = normalizePlannerKind(options.kind)
 
-  // No further trimming: `isCalendarDate` only accepts a string that equals
-  // its own bare-date round trip, which is exactly ten characters, and
-  // `dateKey` produces ten by construction.
-  const dateIso = options.date && isCalendarDate(options.date) ? options.date : dateKey(now)
+  const dateIso = options.date && isCalendarDate(options.date) ? options.date : dayOf(now, timeZone)
+  const windowOn = (day: string): DayWindow => ({
+    ...DAY_WINDOW,
+    opensAt: hourOf(day, DAY_WINDOW.startHour, timeZone),
+  })
 
   const codeByCourse = new Map((await enrolledCourses(userId)).map((c) => [c.id, c.code]))
   const mine = await getDb()
@@ -162,12 +122,12 @@ export async function getPlanner(
     .from(calendarEvents)
     .where(inArray(calendarEvents.courseId, [...codeByCourse.keys()]))
     .orderBy(asc(calendarEvents.startsAt), asc(calendarEvents.id))
+  const dayOfEvent = new Map(mine.map((e) => [e.id, dayOf(e.startsAt, timeZone)]))
   const filtered = kind === 'all' ? mine : mine.filter((e) => e.kind === kind)
 
   const toPlannerEvents = (events: readonly CalendarEvent[], forDate: string): PlannerEvent[] => {
-    const grid: DayWindow = { ...DAY_WINDOW, dayStartsAt: `${forDate}T00:00:00.000Z` }
-    const onDay = events.filter((e) => dateKey(e.startsAt) === forDate)
-    const positioned = new Map(layoutDayEvents(onDay, grid).map((p) => [p.id, p]))
+    const onDay = events.filter((e) => dayOfEvent.get(e.id) === forDate)
+    const positioned = new Map(layoutDayEvents(onDay, windowOn(forDate)).map((p) => [p.id, p]))
     return onDay
       .filter((e) => positioned.has(e.id))
       .map((e) => {
@@ -176,7 +136,7 @@ export async function getPlanner(
           id: e.id,
           title: e.title,
           kind: e.kind,
-          timeLabel: formatEventTime(e.startsAt),
+          startsAt: e.startsAt,
           courseCode: codeByCourse.get(e.courseId) ?? '',
           href:
             e.unitId && e.lessonId
@@ -193,43 +153,39 @@ export async function getPlanner(
 
   const monday = mondayOf(dateIso)
   const weekDays: PlannerWeekDay[] = Array.from({ length: SCHOOL_DAYS }, (_, i) => {
-    const d = new Date(monday.getTime() + i * DAY_MS)
-    const iso = d.toISOString().slice(0, 10)
+    const iso = addDays(monday, i)
     return {
       dateIso: iso,
-      dayLabel: d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
-      dayOfMonth: d.getUTCDate(),
+      startsAt: startOf(iso, timeZone),
       events: toPlannerEvents(filtered, iso),
     }
   })
 
   const hourCount = DAY_WINDOW.endHour - DAY_WINDOW.startHour + 1
-  const hours = Array.from({ length: hourCount }, (_, i) => {
-    const hour = DAY_WINDOW.startHour + i
-    return { hour, label: hourLabel(hour), topPx: i * DAY_WINDOW.hourPx }
-  })
-
-  const weekEnd = new Date(monday.getTime() + (SCHOOL_DAYS - 1) * DAY_MS)
-  const dayWindow: DayWindow = { ...DAY_WINDOW, dayStartsAt: `${dateIso}T00:00:00.000Z` }
+  const grid = windowOn(dateIso)
+  const hours = Array.from({ length: hourCount }, (_, i) => ({
+    at: new Date(Date.parse(grid.opensAt) + i * HOUR_MS).toISOString(),
+    topPx: i * DAY_WINDOW.hourPx,
+  }))
 
   return {
     view,
     dateIso,
-    dayHeading: dayHeadingFor(dateIso),
+    startsAt: startOf(dateIso, timeZone),
     week: {
-      start: dayHeadingFor(monday.toISOString().slice(0, 10)),
-      end: dayHeadingFor(weekEnd.toISOString().slice(0, 10)),
+      start: startOf(monday, timeZone),
+      end: startOf(addDays(monday, SCHOOL_DAYS - 1), timeZone),
     },
     hours,
     dayEvents: toPlannerEvents(filtered, dateIso),
     weekDays,
-    nowLine: deriveNowLine(now, dayWindow),
+    nowLine: deriveNowLine(now, grid),
     // Reads `mine`, not `filtered`: a calendar dot answers "is anything
     // scheduled on this day", not "does anything survive the currently
     // selected kind chip" — those are different questions, and answering
     // the second one here would make a day with events look empty the
     // moment a filter hides all of them.
-    eventDates: [...new Set(mine.map((e) => dateKey(e.startsAt)))].sort(),
+    eventDates: [...new Set(dayOfEvent.values())].sort(),
     gridHeightPx: hourCount * DAY_WINDOW.hourPx,
   }
 }

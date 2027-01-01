@@ -2,7 +2,9 @@ import { and, eq, gt } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { assignments, gradeCategories, gradeItems, grades, submissions } from '@/db/schema'
-import { day, endOf } from '@/lib/day'
+import { day } from '@/lib/day'
+import { endOf, movedTo } from '@/lib/zoned-time'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { taughtCourse } from '@/server/queries/taught-courses'
 import {
   invalid,
@@ -128,9 +130,10 @@ export async function addItem(
   if (!(await db.$count(gradeCategories, categoryIn(course.id, values.categoryId)))) {
     return refused(NO_CATEGORY)
   }
+  const { timeZone } = await getInstitutionSettings(actor.orgId)
   const [item] = await db
     .insert(gradeItems)
-    .values({ orgId: course.orgId, ...values, dueAt: endOf(due), createdAt: now })
+    .values({ orgId: course.orgId, ...values, dueAt: endOf(due, timeZone), createdAt: now })
     .returning()
   return ok(item!)
 }
@@ -151,6 +154,7 @@ export async function updateItem(
   const parsed = changedItem.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
   const { itemId, name, categoryId, pointsPossible, due } = parsed.data
+  const { timeZone } = await getInstitutionSettings(actor.orgId)
   return getDb().transaction(async (tx): Promise<Result<GradeItem>> => {
     if (!(await tx.$count(gradeCategories, categoryIn(course.id, categoryId)))) {
       return refused(NO_CATEGORY)
@@ -163,8 +167,7 @@ export async function updateItem(
       const message = 'teaching.gradeSetup.item.higherMark' satisfies MessageKey
       return refused({ code: 'conflict', message })
     }
-    // The input names a day. The day it is due already keeps whatever time it had.
-    const dueAt = current.dueAt.slice(0, 10) === due ? current.dueAt : endOf(due)
+    const dueAt = movedTo(due, endOf, current.dueAt, timeZone)
     const [item] = await tx
       .update(gradeItems)
       .set({ name, categoryId, pointsPossible, dueAt })

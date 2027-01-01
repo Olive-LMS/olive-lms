@@ -32,6 +32,10 @@ each rule is in one place:
 common('duration', durationParts(lesson.durationSeconds))
 ```
 
+A date is passed as a `Date` to a message that says `{date, date, deadline}`, or to
+`format.dateTime(date, 'event')` when it stands alone. `deadline` and `event` are two of
+the names in `src/i18n/formats.ts`. Never give either a time zone: the request has it.
+
 A percentage is passed as a fraction to a message that says `{progress, number,
 percent}`.
 
@@ -79,8 +83,9 @@ institution has the locale `ar-XB`, where the catalogue is accented and the demo
 names and lessons are written in Greek letters. A plain letter on a screen, or in
 a label that is read out, came from the code.
 
-**Gotchas:** The browser test passes over the names of months and days, hours with
-`am` or `pm`, `UTC`, the ids of receipts, links to `example.com`, and the shortcut
+**Gotchas:** The browser test passes over the names of months and days, `AM`, `PM` and
+`UTC`, because dates are written by `Intl` and not by the catalogue. It also passes over
+the ids of receipts, links to `example.com`, and the shortcut
 the toast library adds to its own label. A new table or column that people write in
 has to be added to `WRITTEN` in `e2e/pseudo-locale.ts`, or its English content fails
 the test.
@@ -98,7 +103,8 @@ ignore would also hide an English word that happens to be on it.
 
 **Public surface:** `currentInstitution` from `src/i18n/institution.ts`;
 `directionOf` from `src/lib/locale.ts`; `catalogueFor` from
-`src/i18n/catalogue.ts`; `src/i18n/request.ts`.
+`src/i18n/catalogue.ts`; `src/i18n/request.ts`, which also gives next-intl the time
+zone and the formats for dates.
 
 **What a reader must understand:** `lang` and `dir` on `<html>` come from
 `organizations.locale`. `directionOf` asks the runtime's own locale data, so

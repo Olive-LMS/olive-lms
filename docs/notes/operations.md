@@ -8,7 +8,8 @@ than a form.
 **Public surface:** `Actor`, `Result`, `Refusal`, `ok`, `refused` and `invalid`
 from `src/server/operations/operation.ts`; `answer` from `src/server/form.ts`;
 `openLesson`, `openAssignment` and `taughtCourse` from `src/server/queries/`;
-`day` and `endOf` from `src/lib/day.ts`; `addNote` from
+`day` from `src/lib/day.ts`; `startOf`, `endOf` and `movedTo` from
+`src/lib/zoned-time.ts`; `addNote` from
 `src/server/operations/notes.ts`, which is the one to copy.
 
 **What a reader must understand:** An operation takes `(actor, input, now)` and
@@ -30,6 +31,10 @@ can be wrong, which for a line of text is `requiredText` and for formatted text
 institution's language.
 The actions in `src/server/teaching/` and `src/server/admin/` write out what they say
 after a success instead.
+
+An operation that reads a typed day, or works out which day it is, gets the
+zone from `getInstitutionSettings(actor.orgId)`. It is stored, so the operation can
+look it up, where `now` is not.
 
 **How to use it:** Test an operation with plain values, against the in-process
 database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing

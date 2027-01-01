@@ -11,11 +11,11 @@
     "lab": "Labs",
     "exam": "Exams"
   },
-  "weekOf": "Week of {start} – {end}",
+  "weekOf": "Week of {start, date, day} – {end, date, day}",
   "emptyDay": "Nothing scheduled today.",
   "emptyWeek": "Nothing scheduled this week.",
   "event": {
-    "name": "{time}, {kind}, {title}, {course}",
+    "name": "{startsAt, date, event}, {kind}, {title}, {course}",
     "kind": {
       "lecture": "Lecture",
       "lab": "Lab",

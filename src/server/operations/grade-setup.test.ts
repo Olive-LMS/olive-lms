@@ -2,7 +2,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemo } from '@/db/demo'
-import { assignments, gradeCategories, gradeItems, grades } from '@/db/schema'
+import { assignments, gradeCategories, gradeItems, grades, organizations } from '@/db/schema'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import { say } from '@/test/messages'
 import {
@@ -160,6 +160,21 @@ describe('an item', () => {
     expect(written(await change('2026-04-26'))).toEqual(moved)
     expect(await rowOf(QUIZ)).toEqual(moved)
     expect(await allBut(QUIZ)).toEqual(others)
+  })
+
+  it('is due as its day ends where the institution is', async () => {
+    await getDb().update(organizations).set({ timeZone: 'Australia/Lord_Howe' })
+    // Eleven hours ahead, until the clocks go back half an hour early on the fifth.
+    const added = written(await addItem(maya(), { ...ESSAY, due: '2026-04-04' }, NOW))
+    expect(added.dueAt).toBe('2026-04-04T12:59:00.000Z')
+    const change = (due: string) => updateItem(maya(), { ...ESSAY, itemId: QUIZ, due }, NOW)
+    expect(written(await change('2026-04-05')).dueAt).toBe('2026-04-05T13:29:00.000Z')
+
+    // A quarter to seven in the morning of the fifth there.
+    const early = '2026-04-04T20:15:00.000Z'
+    await getDb().update(gradeItems).set({ dueAt: early }).where(eq(gradeItems.id, QUIZ))
+    expect(written(await change('2026-04-05')).dueAt).toBe(early)
+    expect(written(await change('2026-04-04')).dueAt).toBe('2026-04-04T12:59:00.000Z')
   })
 
   it.each<[string, Partial<typeof ESSAY>, Refusal]>([

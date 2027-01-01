@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import type { Database } from '@/db/client'
@@ -43,4 +43,10 @@ export async function emptyDatabase(): Promise<void> {
 export async function loadDemoDatabase(): Promise<void> {
   await migrateDatabase()
   await loadDemo(getDb())
+}
+
+/** Somebody in the demo data, as a page is given them once they have signed in. */
+export async function demoUser(id: string) {
+  const [user] = await getDb().select().from(schema.users).where(eq(schema.users.id, id))
+  return user!
 }

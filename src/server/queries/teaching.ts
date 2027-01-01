@@ -12,8 +12,9 @@ import {
   users,
 } from '@/db/schema'
 import type { Assignment, GradeCategory, GradeItem, LessonKind, Term } from '@/fixtures/types'
-import { formatClock, formatDeadline } from '@/lib/format'
+import { formatClock } from '@/lib/format'
 import { formatTranscript } from '@/lib/transcript'
+import { dayOf } from '@/lib/zoned-time'
 import { isLate } from '@/server/derive/hand-in'
 import { computeCourseGrade } from '@/server/grading/compute'
 import { classAssessment } from './assessment'
@@ -98,7 +99,7 @@ export type OutlineUnit = {
 }
 
 /** A course's units and lessons as they are edited: rules and facts, and nobody's progress. */
-export async function getOutline(courseId: string): Promise<OutlineUnit[]> {
+export async function getOutline(courseId: string, timeZone: string): Promise<OutlineUnit[]> {
   const db = getDb()
   const [unitRows, lessonRows] = await Promise.all([
     db
@@ -116,16 +117,17 @@ export async function getOutline(courseId: string): Promise<OutlineUnit[]> {
 
   return unitRows.map((unit) => {
     const after = unitRows.find((u) => u.id === unit.releaseAfterUnitId)
+    const releaseOn = unit.releaseAt ? dayOf(unit.releaseAt, timeZone) : ''
     return {
       id: unit.id,
       ordinal: unit.ordinal,
       title: unit.title,
       release: after ? `after:${after.id}` : unit.releaseKind,
-      releaseOn: unit.releaseAt?.slice(0, 10) ?? '',
+      releaseOn,
       releaseLabel: after
         ? `Opens after unit ${after.ordinal}`
-        : unit.releaseAt
-          ? `Opens ${unit.releaseAt.slice(0, 10)}`
+        : releaseOn
+          ? `Opens ${releaseOn}`
           : 'Open from the start',
       lessons: lessonRows
         .filter(({ lesson }) => lesson.unitId === unit.id)
@@ -240,7 +242,7 @@ export async function getMarkbook(course: TaughtCourse): Promise<Markbook> {
   }
 }
 
-export type HandIn = { attempt: number; whenLabel: string; isLate: boolean; isNew: boolean }
+export type HandIn = { attempt: number; submittedAt: string; isLate: boolean; isNew: boolean }
 
 export type Collection = {
   /** Null when this item is only marked. */
@@ -270,7 +272,7 @@ export async function getCollection(item: GradeItem): Promise<Collection> {
         row.userId,
         {
           attempt: row.attempt,
-          whenLabel: formatDeadline(row.submittedAt),
+          submittedAt: row.submittedAt,
           isLate: isLate(row.submittedAt, item.dueAt),
           isNew: row.submittedAt > (gradedAt.get(row.userId) ?? ''),
         },

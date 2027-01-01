@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { say } from '@/test/messages'
-import {
-  durationParts,
-  formatClock,
-  formatCueTime,
-  formatDateSpan,
-  formatEventTime,
-  timeSince,
-  weekOfTerm,
-} from './format'
+import { durationParts, formatClock, formatCueTime, timeSince, weekOfTerm } from './format'
 
 /**
  * Runs `fn` with `process.env.TZ` set to `tz`, restoring the original value
@@ -76,7 +68,8 @@ describe('formatCueTime', () => {
 
 /** As a reader sees them: what the function works out, put into words by the catalogue. */
 const duration = (seconds: number) => say('common.duration', durationParts(seconds))
-const ago = (iso: string, now: string) => say('common.ago', timeSince(iso, now))
+const ago = (iso: string, now: string, timeZone = 'UTC') =>
+  say('common.ago', timeSince(iso, now, timeZone))
 
 describe('a duration', () => {
   it('formats a minutes-only duration as "N min"', () => {
@@ -127,43 +120,49 @@ describe('how long ago something was', () => {
   })
 
   it('reads "Yesterday" the same in any timezone', () => {
-    // The calendar-day comparison is the part local getters would corrupt —
-    // this instant is less than 24 hours from REFERENCE_NOW by a wide margin,
-    // so only a getUTC*-based day comparison, not an hour count, gets here.
     withTimezone('Pacific/Kiritimati', () => {
       expect(ago('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
     })
   })
 })
 
-describe('formatEventTime', () => {
-  it('formats an evening UTC time with the day and abbreviated month', () => {
-    expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
+describe('how long ago, by the institution’s calendar', () => {
+  // 25 hours apart, late one evening and early the morning after the next.
+  const [evening, morning] = ['2026-05-18T18:00:00.000Z', '2026-05-19T19:00:00.000Z']
+
+  it('counts the midnights that passed there', () => {
+    expect(ago(evening, morning, 'UTC')).toBe('Yesterday')
+    expect(ago(evening, morning, 'Asia/Kathmandu')).toBe('2 days ago')
   })
 
-  it('formats the same in any timezone', () => {
-    withTimezone('Pacific/Kiritimati', () => {
-      expect(formatEventTime('2026-05-18T19:00:00.000Z')).toBe('7pm, 18 May')
-    })
+  it('stays on the same day for all 25 hours of the day the clocks go back', () => {
+    const justAfterMidnight = '2026-11-01T04:10:00.000Z'
+    const now = '2026-11-02T04:15:00.000Z'
+    expect(ago(justAfterMidnight, now, 'America/New_York')).toBe('24 hours ago')
+    expect(ago(justAfterMidnight, now, 'UTC')).toBe('Yesterday')
+  })
+
+  it('counts a 23-hour day as a day', () => {
+    // From half past eleven on Saturday night, over a Sunday an hour short.
+    const [saturday, sunday] = ['2026-03-08T04:30:00.000Z', '2026-03-09T04:45:00.000Z']
+    expect(ago(saturday, sunday, 'America/New_York')).toBe('2 days ago')
+    expect(ago(saturday, '2026-03-09T03:45:00.000Z', 'America/New_York')).toBe('23 hours ago')
   })
 })
 
 describe('weekOfTerm', () => {
-  it('labels the term week REFERENCE_NOW falls in', () => {
-    expect(weekOfTerm('2026-04-06', REFERENCE_NOW)).toEqual({ number: 7, dates: 'May 18–24' })
+  it('counts weeks from the day the term starts', () => {
+    expect(weekOfTerm('2026-04-06', '2026-05-20')).toEqual({ number: 7, firstDay: '2026-05-18' })
+    expect(weekOfTerm('2026-04-06', '2026-04-12')).toEqual({ number: 1, firstDay: '2026-04-06' })
+    expect(weekOfTerm('2026-04-06', '2026-04-13')).toEqual({ number: 2, firstDay: '2026-04-13' })
   })
 
-  it('labels the same week in any timezone', () => {
-    withTimezone('Pacific/Kiritimati', () => {
-      expect(weekOfTerm('2026-04-06', REFERENCE_NOW)).toEqual({ number: 7, dates: 'May 18–24' })
-    })
+  it('counts back from a term that has not started', () => {
+    expect(weekOfTerm('2026-04-06', '2026-04-05')).toEqual({ number: 0, firstDay: '2026-03-30' })
   })
-})
 
-describe('formatDateSpan', () => {
-  it('names the month twice only when the span crosses into another', () => {
-    const day = (iso: string) => Date.parse(`${iso}T00:00:00.000Z`)
-    expect(formatDateSpan(day('2026-05-18'), day('2026-05-24'))).toBe('May 18–24')
-    expect(formatDateSpan(day('2026-05-25'), day('2026-06-01'))).toBe('May 25–Jun 1')
+  it('crosses a year, and a day on which clocks change', () => {
+    expect(weekOfTerm('2026-12-28', '2027-01-03')).toEqual({ number: 1, firstDay: '2026-12-28' })
+    expect(weekOfTerm('2026-01-12', '2026-03-15')).toEqual({ number: 9, firstDay: '2026-03-09' })
   })
 })

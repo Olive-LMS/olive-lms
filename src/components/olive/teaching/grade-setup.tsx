@@ -3,6 +3,7 @@ import { ActionForm } from '@/components/olive/form/action-form'
 import { Disclosure } from '@/components/olive/form/disclosure'
 import { Field, SelectField } from '@/components/olive/form/field'
 import type { GradeCategory, GradeItem } from '@/fixtures/types'
+import { dayOf } from '@/lib/zoned-time'
 import {
   addCategory,
   addItem,
@@ -30,9 +31,11 @@ function CategoryFields({ category }: { category?: GradeCategory }) {
 function ItemFields({
   categories,
   item,
+  timeZone,
 }: {
   categories: readonly GradeCategory[]
   item?: GradeItem
+  timeZone: string
 }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -55,7 +58,12 @@ function ItemFields({
         inputMode="decimal"
         defaultValue={item?.pointsPossible ?? 100}
       />
-      <Field label="Due" name="due" type="date" defaultValue={item?.dueAt.slice(0, 10)} />
+      <Field
+        label="Due"
+        name="due"
+        type="date"
+        defaultValue={item && dayOf(item.dueAt, timeZone)}
+      />
     </div>
   )
 }
@@ -68,10 +76,12 @@ export function GradeSetup({
   courseId,
   categories,
   items,
+  timeZone,
 }: {
   courseId: string
   categories: readonly GradeCategory[]
   items: readonly GradeItem[]
+  timeZone: string
 }) {
   const total = tidy(categories.reduce((sum, c) => sum + c.weight, 0))
   return (
@@ -121,7 +131,7 @@ export function GradeSetup({
                       <span className="text-sm text-foreground">
                         {item.name}
                         <span className="block text-xs text-muted-foreground">
-                          {item.pointsPossible} points · due {item.dueAt.slice(0, 10)}
+                          {item.pointsPossible} points · due {dayOf(item.dueAt, timeZone)}
                         </span>
                       </span>
                       <ActionButton
@@ -141,7 +151,7 @@ export function GradeSetup({
                         hidden={{ courseId, itemId: item.id }}
                         submitLabel="Save item"
                       >
-                        <ItemFields categories={categories} item={item} />
+                        <ItemFields categories={categories} item={item} timeZone={timeZone} />
                       </ActionForm>
                     </Disclosure>
                   </li>
@@ -154,7 +164,7 @@ export function GradeSetup({
         {categories.length > 0 && (
           <Disclosure label="Add an item">
             <ActionForm action={addItem} hidden={{ courseId }} submitLabel="Add item" adds>
-              <ItemFields categories={categories} />
+              <ItemFields categories={categories} timeZone={timeZone} />
             </ActionForm>
           </Disclosure>
         )}

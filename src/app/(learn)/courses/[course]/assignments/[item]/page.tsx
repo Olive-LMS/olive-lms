@@ -32,7 +32,7 @@ export default async function AssignmentPage({
   const { attemptsLeft } = view.window
   const late =
     view.late.kind === 'until'
-      ? t('late.until', { date: view.late.until })
+      ? t('late.until', { date: new Date(view.late.until) })
       : t(`late.${view.late.kind}`)
 
   return (
@@ -50,7 +50,7 @@ export default async function AssignmentPage({
         <StatusBadge status={view.status} />
       </div>
       <p className="mb-5 text-sm text-foreground">
-        {t('facts', { date: view.dueLabel, points: view.pointsPossible, late })}
+        {t('facts', { date: new Date(view.dueAt), points: view.pointsPossible, late })}
       </p>
 
       <div className="flex max-w-3xl flex-col gap-[18px]">

@@ -637,7 +637,8 @@ none does. `timeZone` defaults to `utc`, because every date this app hands a
 calendar is an instant at UTC midnight and the library's own default
 `DateLib` would resolve its calendar fields in the reader's local zone,
 rendering the previous day — and, at the turn of a month, the previous
-month — for anyone west of Greenwich. `showOutsideDays`
+month — for anyone west of Greenwich. The days themselves are worked out in the
+institution's zone before the calendar is given them. `showOutsideDays`
 defaults to `true` and `weekStartsOn` to `1` (Monday), both overridable,
 because `react-day-picker`'s own unset defaults are the opposite of what
 this app's calendars need.

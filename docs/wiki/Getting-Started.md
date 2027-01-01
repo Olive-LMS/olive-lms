@@ -48,12 +48,12 @@ Skip `pnpm db:seed`. With no accounts in the database, every page leads to
 creates its first administrator, and then closes for good.
 
 The time zone is an IANA name, such as `Asia/Dubai`, and the locale a language
-tag, such as `en-GB`. A name the server does not know is refused. The locale sets
-the language and reading direction of the page; the words are in English, which is
-the only [catalogue](Interface-Text) there is. Olive stores the time zone but does
-not use it: every date on screen is in UTC. Running
-`pnpm db:migrate` on an installation already in use puts its institution in
-`UTC` and `en`.
+tag, such as `en-GB`. A name the server does not know is refused. Every date is
+read and shown in that time zone: work due on 5 March can be handed in until 23:59
+there. The locale sets the language and reading direction of the page, and how a
+date is written; the words are in English, which is the only
+[catalogue](Interface-Text) there is. Running `pnpm db:migrate` on an installation
+already in use puts its institution in `UTC` and `en`.
 
 As that administrator, add a term under **Catalog**, then create a course under
 **Teaching**. A course starts as a draft: add its units and lessons under
@@ -150,6 +150,10 @@ ever leaves your machine.
 pnpm check                                   # types, lint, formatting and unit tests, all at once
 pnpm test:e2e                                # Playwright, against a real production build
 ```
+
+The unit tests run as if this machine were in Los Angeles. Continuous integration
+runs them again well ahead of UTC, which you can do with
+`TEST_TIME_ZONE=Australia/Lord_Howe pnpm test`.
 
 `pnpm test:e2e` is noticeably slower than the unit suite because it builds
 and boots a production build of the application first — that is the point,

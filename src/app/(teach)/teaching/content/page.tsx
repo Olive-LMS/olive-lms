@@ -6,6 +6,7 @@ import { CourseHeader, NothingToTeach } from '@/components/olive/teaching/course
 import { Outline } from '@/components/olive/teaching/outline'
 import { requireRole } from '@/server/auth/current-user'
 import { getOutline, getTerms } from '@/server/queries/teaching'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { taughtCourses } from '@/server/queries/taught-courses'
 import { chosenCourse } from '@/server/teaching/access'
 import { publishCourse, unpublishCourse, updateCourse } from '@/server/teaching/course-actions'
@@ -20,7 +21,8 @@ export default async function ContentPage({
   const taught = await taughtCourses(user)
   const course = chosenCourse(taught, params.course)
   if (!course) return <NothingToTeach title="Content" />
-  const [units, terms] = await Promise.all([getOutline(course.id), getTerms(user.orgId)])
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const [units, terms] = await Promise.all([getOutline(course.id, timeZone), getTerms(user.orgId)])
   const isPublished = course.publishedAt !== null
 
   return (
@@ -56,7 +58,7 @@ export default async function ContentPage({
           </ActionForm>
         </Disclosure>
       </section>
-      <Outline key={course.id} courseId={course.id} units={units} />
+      <Outline key={course.id} courseId={course.id} units={units} timeZone={timeZone} />
     </>
   )
 }

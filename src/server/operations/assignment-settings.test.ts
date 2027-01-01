@@ -2,7 +2,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemo } from '@/db/demo'
-import { assignments, submissions } from '@/db/schema'
+import { assignments, organizations, submissions } from '@/db/schema'
 import type { RichText } from '@/fixtures/types'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import { say } from '@/test/messages'
@@ -132,6 +132,22 @@ describe('letting students hand in', () => {
     const message = 'teaching.assignment.lateBeforeDue'
     await refuses({ code: 'conflict', message }, () => until('2026-04-27'))
     expect(written(await until('2026-04-28')).lateUntil).toBe('2026-04-28T23:59:00.000Z')
+  })
+
+  it('ends that last day where the institution is, and keeps its time until it is changed', async () => {
+    await getDb().update(organizations).set({ timeZone: 'Australia/Lord_Howe' })
+    const until = async (day: string) =>
+      written(await save({ late: { policy: 'until', until: day } })).lateUntil
+    expect(await until('2026-04-28')).toBe('2026-04-28T13:29:00.000Z')
+
+    // Half past six in the morning of the twenty-ninth there.
+    const early = '2026-04-28T20:00:00.000Z'
+    await getDb()
+      .update(assignments)
+      .set({ lateUntil: early })
+      .where(eq(assignments.gradeItemId, QUIZ))
+    expect(await until('2026-04-29')).toBe(early)
+    expect(await until('2026-04-30')).toBe('2026-04-30T13:29:00.000Z')
   })
 
   const HOW_MANY = 'teaching.assignment.attempts'

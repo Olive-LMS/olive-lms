@@ -81,7 +81,7 @@ async function newCourse(): Promise<string> {
   return message.split('course=')[1]!
 }
 const outline = async (id: string) =>
-  (await getOutline(id)).map((u) => [u.ordinal, u.title, ...u.lessons.map((l) => l.title)])
+  (await getOutline(id, 'UTC')).map((u) => [u.ordinal, u.title, ...u.lessons.map((l) => l.title)])
 
 describe('whose course it is', () => {
   it('gives an educator the courses they instruct and an administrator all of them', async () => {
@@ -116,8 +116,8 @@ describe('whose course it is', () => {
   })
 
   it('refuses every action on a course someone does not teach, and changes nothing', async () => {
-    const before = JSON.stringify([await getOutline(MAT), await getRoster(MAT)])
-    const [unit] = await getOutline(MAT)
+    const before = JSON.stringify([await getOutline(MAT, 'UTC'), await getRoster(MAT)])
+    const [unit] = await getOutline(MAT, 'UTC')
     const [item] = await getDb().select().from(gradeItems).where(eq(gradeItems.courseId, MAT))
     const fields = {
       courseId: MAT,
@@ -133,11 +133,11 @@ describe('whose course it is', () => {
         await expect(run(action, fields)).rejects.toThrow('not found')
       }
     }
-    expect(JSON.stringify([await getOutline(MAT), await getRoster(MAT)])).toBe(before)
+    expect(JSON.stringify([await getOutline(MAT, 'UTC'), await getRoster(MAT)])).toBe(before)
   })
 
   it('cannot be got round by naming one’s own course and somebody else’s rows', async () => {
-    const [unit] = await getOutline(MAT)
+    const [unit] = await getOutline(MAT, 'UTC')
     const lesson = unit!.lessons[0]!
     const [item] = await getDb().select().from(gradeItems).where(eq(gradeItems.courseId, MAT))
     const mine = { courseId: PSY }
@@ -176,7 +176,7 @@ describe('whose course it is', () => {
         /no longer in this course|Choose a category|can’t move any further/,
       )
     }
-    expect(JSON.stringify(await getOutline(MAT))).not.toContain('Hijacked')
+    expect(JSON.stringify(await getOutline(MAT, 'UTC'))).not.toContain('Hijacked')
   })
 
   it('is not teaching for someone enrolled as a student', async () => {
@@ -210,9 +210,9 @@ describe('a course', () => {
   })
 
   it('takes its lessons off the dashboard while it is a draft', async () => {
-    expect((await getDashboard('usr_donna', REFERENCE_NOW)).continueLesson).not.toBeNull()
+    expect((await getDashboard('usr_donna', REFERENCE_NOW, 'UTC')).continueLesson).not.toBeNull()
     await run(course.unpublishCourse, { courseId: PSY })
-    const view = await getDashboard('usr_donna', REFERENCE_NOW)
+    const view = await getDashboard('usr_donna', REFERENCE_NOW, 'UTC')
     expect(view.continueLesson).toBeNull()
     expect(view.columns).toEqual([])
   })
@@ -230,7 +230,7 @@ describe('the outline', () => {
   it('numbers what is added, moved and deleted without a gap', async () => {
     const id = await newCourse()
     for (const title of ['A', 'B', 'C']) await run(content.addUnit, { courseId: id, title })
-    const [a, b] = await getOutline(id)
+    const [a, b] = await getOutline(id, 'UTC')
     await run(content.moveUnit, { courseId: id, unitId: a!.id, direction: 'down' })
     expect(await outline(id)).toEqual([
       [1, 'B'],
@@ -249,13 +249,13 @@ describe('the outline', () => {
   it('keeps lessons in their own unit’s order', async () => {
     const id = await newCourse()
     for (const title of ['A', 'B']) await run(content.addUnit, { courseId: id, title })
-    const [a, b] = await getOutline(id)
+    const [a, b] = await getOutline(id, 'UTC')
     const add = (unitId: string, title: string) =>
       run(content.addLesson, { courseId: id, unitId, title, kind: 'reading', length: '5' })
     await add(a!.id, 'a1')
     await add(b!.id, 'b1')
     await add(a!.id, 'a2')
-    const a2 = (await getOutline(id))[0]!.lessons[1]!
+    const a2 = (await getOutline(id, 'UTC'))[0]!.lessons[1]!
     expect(a2.ordinal).toBe(2)
     await run(content.moveLesson, { courseId: id, lessonId: a2.id, direction: 'up' })
     expect(await outline(id)).toEqual([
@@ -267,7 +267,7 @@ describe('the outline', () => {
   it('refuses a release rule that would leave units waiting for each other', async () => {
     const id = await newCourse()
     for (const title of ['A', 'B', 'C']) await run(content.addUnit, { courseId: id, title })
-    const [a, b, c] = await getOutline(id)
+    const [a, b, c] = await getOutline(id, 'UTC')
     const opens = (unit: { id: string; title: string }, after: { id: string }) =>
       run(content.updateUnit, {
         courseId: id,
@@ -292,12 +292,12 @@ describe('the outline', () => {
       release: 'onDate',
       releaseOn: '2026-06-01',
     })
-    const [a] = await getOutline(id)
+    const [a] = await getOutline(id, 'UTC')
     expect(a).toMatchObject({ release: 'onDate', releaseOn: '2026-06-01' })
     // The date box still holds a date; the choice above it no longer uses it.
     const fields = { courseId: id, unitId: a!.id, title: 'A', releaseOn: '2026-06-01' }
     await run(content.updateUnit, { ...fields, release: 'immediate' })
-    expect((await getOutline(id))[0]).toMatchObject({ release: 'immediate', releaseOn: '' })
+    expect((await getOutline(id, 'UTC'))[0]).toMatchObject({ release: 'immediate', releaseOn: '' })
     const undated = await run(content.updateUnit, { ...fields, release: 'onDate', releaseOn: '' })
     expect(undated.error).toMatch(/date/)
   })
@@ -494,6 +494,55 @@ describe('marking', () => {
     }
     const here = eq(gradeCategories.courseId, PSY)
     expect(await getDb().$count(gradeCategories, here)).toBe(4)
+  })
+})
+
+describe('days in the institution’s zone', () => {
+  const locate = (timeZone: string) => getDb().update(organizations).set({ timeZone })
+  const EXAM = 'gitm_psy101_quiz_1'
+  const itemOf = async (name: string) =>
+    (await getDb().select().from(gradeItems).where(eq(gradeItems.name, name)))[0]!
+  const unitOf = async (title: string) =>
+    (await getDb().select().from(units).where(eq(units.title, title)))[0]!
+
+  it.each([
+    ['Asia/Dubai', '2026-03-05', '2026-03-05T19:59:00.000Z'],
+    ['Asia/Kathmandu', '2026-12-31', '2026-12-31T18:14:00.000Z'],
+    ['America/St_Johns', '2026-12-31', '2027-01-01T03:29:00.000Z'],
+    ['America/New_York', '2026-11-01', '2026-11-02T04:59:00.000Z'],
+  ])('in %s, work due on %s is due at %s', async (timeZone, due, dueAt) => {
+    await locate(timeZone)
+    const fields = { courseId: PSY, categoryId: (await categoryOf(EXAM))!, points: '10', due }
+    expect((await run(grading.addItem, { ...fields, name: 'Essay' })).done).toBeTruthy()
+    const { id, ...essay } = await itemOf('Essay')
+    expect(essay.dueAt).toBe(dueAt)
+    // Showing that day again and saving it moves nothing.
+    await getDb()
+      .update(gradeItems)
+      .set({ dueAt: essay.dueAt.replace(':00.000Z', ':30.000Z') })
+      .where(eq(gradeItems.id, id))
+    await run(grading.updateItem, { ...fields, itemId: id, name: 'Essay' })
+    expect((await itemOf('Essay')).dueAt).toBe(dueAt.replace(':00.000Z', ':30.000Z'))
+  })
+  const categoryOf = async (id: string) =>
+    (await getDb().select().from(gradeItems).where(eq(gradeItems.id, id)))[0]?.categoryId
+
+  it('opens a unit as its day begins, and leaves one alone that is saved with the same day', async () => {
+    await locate('Asia/Kathmandu')
+    const fields = { courseId: PSY, title: 'Dated', release: 'onDate', releaseOn: '2027-01-01' }
+    await run(content.addUnit, fields)
+    const { id, releaseAt } = await unitOf('Dated')
+    expect(releaseAt).toBe('2026-12-31T18:15:00.000Z')
+    const shown = (await getOutline(PSY, 'Asia/Kathmandu')).find((u) => u.id === id)
+    expect(shown).toMatchObject({ releaseOn: '2027-01-01', releaseLabel: 'Opens 2027-01-01' })
+
+    // A release stored for another time that day.
+    const nine = '2027-01-01T03:15:00.000Z'
+    await getDb().update(units).set({ releaseAt: nine }).where(eq(units.id, id))
+    await run(content.updateUnit, { ...fields, unitId: id })
+    expect((await unitOf('Dated')).releaseAt).toBe(nine)
+    await run(content.updateUnit, { ...fields, unitId: id, releaseOn: '2027-01-02' })
+    expect((await unitOf('Dated')).releaseAt).toBe('2027-01-01T18:15:00.000Z')
   })
 })
 

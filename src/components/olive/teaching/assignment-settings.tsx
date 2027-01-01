@@ -4,6 +4,7 @@ import { Disclosure } from '@/components/olive/form/disclosure'
 import { CheckField, Field, SelectField } from '@/components/olive/form/field'
 import { RichTextField } from '@/components/olive/form/rich-text-field'
 import type { Assignment, GradeItem } from '@/fixtures/types'
+import { dayOf } from '@/lib/zoned-time'
 import { saveAssignment, stopCollecting } from '@/server/teaching/assignment-actions'
 
 /** Whether students hand work in for an item, and how. */
@@ -11,10 +12,12 @@ export function AssignmentSettings({
   courseId,
   item,
   assignment,
+  timeZone,
 }: {
   courseId: string
   item: GradeItem
   assignment: Assignment | null
+  timeZone: string
 }) {
   const values = { courseId, itemId: item.id }
   return (
@@ -81,7 +84,9 @@ export function AssignmentSettings({
               name="lateUntil"
               type="date"
               required={false}
-              defaultValue={assignment?.lateUntil?.slice(0, 10)}
+              defaultValue={
+                assignment?.lateUntil ? dayOf(assignment.lateUntil, timeZone) : undefined
+              }
               hint="Only for “Accept until a date”."
             />
             <Field

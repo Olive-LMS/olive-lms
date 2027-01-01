@@ -1,11 +1,12 @@
 import { render, screen } from '@/test/render'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadDemoDatabase } from '@/test/db'
+import { organizations } from '@/db/schema'
+import { demoUser, getDb, loadDemoDatabase } from '@/test/db'
 import PlannerPage from './page'
 
 vi.mock('@/db/client', () => import('@/test/db'))
 vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
-vi.mock('@/server/auth/current-user', () => ({ requireUser: async () => ({ id: 'usr_donna' }) }))
+vi.mock('@/server/auth/current-user', () => ({ requireUser: () => demoUser('usr_donna') }))
 beforeAll(loadDemoDatabase)
 
 const renderPage = async (params: { view?: string; date?: string; kind?: string } = {}) =>
@@ -14,7 +15,7 @@ const renderPage = async (params: { view?: string; date?: string; kind?: string 
 describe('PlannerPage', () => {
   it('defaults to today’s day view, with every event on screen', async () => {
     await renderPage()
-    expect(screen.getByText('Wednesday, 20 May 2026')).toBeInTheDocument()
+    expect(screen.getByText('Wednesday, May 20, 2026')).toBeInTheDocument()
     expect(screen.getByText('Foundations of Early Intervention')).toBeInTheDocument()
     expect(
       screen.getByText('Introduction to Psychology: Carl Jung and Psychoanalytics'),
@@ -38,7 +39,7 @@ describe('PlannerPage', () => {
   it('switches to the week grid on ?view=week, carrying the next day’s events into view', async () => {
     await renderPage({ view: 'week' })
     expect(
-      screen.getByText('Week of Monday, 18 May 2026 – Friday, 22 May 2026'),
+      screen.getByText('Week of Monday, May 18, 2026 – Friday, May 22, 2026'),
     ).toBeInTheDocument()
     // Only reachable through the week grid — Thursday's own event, absent
     // from the default day view above.
@@ -57,7 +58,10 @@ describe('PlannerPage', () => {
 
   it('moves the day view to ?date= without losing the filter that was already active', async () => {
     await renderPage({ date: '2026-05-21', kind: 'lecture' })
-    expect(screen.getByText('Thursday, 21 May 2026')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('date=2026-05-21'),
+    )
     expect(screen.getByText('Cognitive Behavioral Therapy')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lectures' })).toHaveAttribute('aria-current', 'true')
   })
@@ -88,6 +92,16 @@ describe('PlannerPage', () => {
     expect(screen.getByRole('link', { name: 'Week' })).toHaveAttribute(
       'href',
       '/planner?view=week&date=2026-05-21&kind=lab',
+    )
+  })
+
+  // Last, because it moves the institution.
+  it('opens on the day it is where the institution is', async () => {
+    await getDb().update(organizations).set({ timeZone: 'Pacific/Kiritimati' })
+    await renderPage()
+    expect(screen.getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('date=2026-05-21'),
     )
   })
 })

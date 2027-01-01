@@ -9,6 +9,7 @@ import { ScoreRing } from '@/components/olive/grades/score-ring'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { defaultGradebookCourseId, getGradebook } from '@/server/queries/gradebook'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
 
@@ -49,7 +50,8 @@ export default async function GradesPage({
     )
   }
 
-  const view = await getGradebook(user.id, courseId, requestNow())
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const view = await getGradebook(user.id, courseId, requestNow(), timeZone)
   if (!view) notFound()
 
   return (

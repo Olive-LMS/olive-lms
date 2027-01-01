@@ -309,7 +309,9 @@ vi.mock('@/fixtures/users', async (importOriginal) => {
 
 import { gradesHref } from '@/lib/routes'
 import { defaultGradebookCourseId, getGradebook } from './gradebook'
-import { loadDemoDatabase } from '@/test/db'
+import { getDb, loadDemoDatabase } from '@/test/db'
+import { gradeItems } from '@/db/schema'
+import { eq } from 'drizzle-orm'
 
 vi.mock('@/db/client', () => import('@/test/db'))
 beforeAll(loadDemoDatabase)
@@ -338,7 +340,7 @@ describe('defaultGradebookCourseId', () => {
 
 describe('getGradebook', () => {
   it('refuses a course the learner is not enrolled in', async () => {
-    expect(await getGradebook('usr_nobody', 'crs_psy101', REFERENCE_NOW)).toBeNull()
+    expect(await getGradebook('usr_nobody', 'crs_psy101', REFERENCE_NOW, 'UTC')).toBeNull()
   })
 
   it('refuses a course a real, unenrolled learner is not enrolled in', async () => {
@@ -346,11 +348,11 @@ describe('getGradebook', () => {
     // caught by getGradebook's "does this user exist" guard whether or not
     // the enrollment gate runs. usr_anisha is a real user with zero rows in
     // enrollments, and is the case that actually exercises the gate.
-    expect(await getGradebook('usr_anisha', 'crs_psy101', REFERENCE_NOW)).toBeNull()
+    expect(await getGradebook('usr_anisha', 'crs_psy101', REFERENCE_NOW, 'UTC')).toBeNull()
   })
 
   it('offers a tab per enrolled course and marks the one being shown', async () => {
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.tabs.map((t) => t.code)).toEqual([
       'PSY101',
       'SOC101',
@@ -366,12 +368,12 @@ describe('getGradebook', () => {
     // The one URL shape on this screen with a query string to get wrong.
     // Asserted here so a hand-assembled second version of it cannot drift
     // from `gradesHref` without a test noticing.
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.tabs.map((t) => t.href)).toContain(gradesHref('crs_soc101'))
   })
 
   it('carries the learner and course-level facts alongside the tabs', async () => {
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.courseName).toBe('Psychology 101')
     expect(view.learnerProgram).toBe('Bachelor of Psychology Major')
     // src/server/derive/parity.test.ts already pins PSY101 at 70% for Donna.
@@ -382,7 +384,12 @@ describe('getGradebook', () => {
   it('labels a course Complete only once every required lesson is done', async () => {
     // usr_completeprobe has finished all hundred of crs_completeprobe's
     // required lessons.
-    const view = (await getGradebook('usr_completeprobe', 'crs_completeprobe', REFERENCE_NOW))!
+    const view = (await getGradebook(
+      'usr_completeprobe',
+      'crs_completeprobe',
+      REFERENCE_NOW,
+      'UTC',
+    ))!
     expect(view.progressPercent).toBe(100)
     expect(view.isComplete).toBe(true)
   })
@@ -396,6 +403,7 @@ describe('getGradebook', () => {
       'usr_almostcompleteprobe',
       'crs_completeprobe',
       REFERENCE_NOW,
+      'UTC',
     ))!
     expect(view.progressPercent).toBe(99)
     expect(view.isComplete).toBe(false)
@@ -406,7 +414,7 @@ describe('getGradebook', () => {
     // are answering different questions, and only one of them is a fact
     // about the learner's work. A status read off `progressPercent` cannot
     // tell this course apart from a finished one.
-    const view = (await getGradebook('usr_roundprobe', 'crs_roundprobe', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_roundprobe', 'crs_roundprobe', REFERENCE_NOW, 'UTC'))!
     expect(view.progressPercent).toBe(100)
     expect(view.isComplete).toBe(false)
   })
@@ -415,19 +423,19 @@ describe('getGradebook', () => {
     // crs_emptyprobe's one unit holds one lesson, not required, so the unit
     // is `done` the moment it is released and the chain is entirely `done`
     // for a learner who has opened nothing.
-    const view = (await getGradebook('usr_emptyprobe', 'crs_emptyprobe', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_emptyprobe', 'crs_emptyprobe', REFERENCE_NOW, 'UTC'))!
     expect(view.chain.map((n) => n.state)).toEqual(['done'])
     expect(view.progressPercent).toBe(0)
     expect(view.isComplete).toBe(false)
   })
 
   it('derives the course letter rather than reading a stored one', async () => {
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.gradeLabel).toBe('B+')
   })
 
   it('shows an em-dash for a course with nothing graded', async () => {
-    const view = (await getGradebook('usr_donna', 'crs_phy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_phy101', REFERENCE_NOW, 'UTC'))!
     expect(view.gradeLabel).toBe('—')
     expect(view.weeks).toEqual([])
   })
@@ -435,7 +443,7 @@ describe('getGradebook', () => {
   it('scores the course from the named learner’s grades and nobody else’s', async () => {
     // Carl is enrolled in PSY101 and has one mark on one item. A query
     // missing its owner filter would hand him Donna's five and her B+.
-    const view = (await getGradebook('usr_carl', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_carl', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.learnerName).toBe('Carl Winkel')
     expect(view.gradeLabel).not.toBe('B+')
     const graded = view.weeks.flatMap((w) => w.items).filter((i) => i.points !== null)
@@ -447,12 +455,12 @@ describe('getGradebook', () => {
     // tell a version of getGradebook that lists every course, enrolled or
     // not, apart from one that actually filters — both give the same six
     // codes for her. Carl is enrolled in exactly one, so only his tabs can.
-    const view = (await getGradebook('usr_carl', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_carl', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.tabs.map((t) => t.code)).toEqual(['PSY101'])
   })
 
   it('carries one chain node per unit, in ordinal order', async () => {
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.chain.map((n) => n.ordinal)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     // src/server/derive/parity.test.ts already pins this exact state list
     // for PSY101 at REFERENCE_NOW.
@@ -475,7 +483,7 @@ describe('getGradebook', () => {
     // dropping its `if (!category) continue` fails here. Naming the whole
     // expected set rather than checking that one foreign item stayed out
     // catches a scope that lost an item it should have kept, too.
-    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW))!
+    const view = (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, 'UTC'))!
     expect(view.weeks.map((w) => w.weekNumber)).toEqual([3, 4, 5, 6, 11])
     expect(view.weeks.flatMap((w) => w.items.map((i) => i.id))).toEqual([
       'gitm_psy101_assignment_1',
@@ -484,5 +492,21 @@ describe('getGradebook', () => {
       'gitm_psy101_participation_1',
       'gitm_psy101_final_1',
     ])
+  })
+
+  // Last, because it moves a due date.
+  it('puts an item in the week of its due date where the institution is', async () => {
+    // 23:59 on the last Sunday of week 3 in New York, and Monday of week 4 in UTC.
+    const id = 'gitm_psy101_assignment_1'
+    await getDb()
+      .update(gradeItems)
+      .set({ dueAt: '2026-04-27T03:59:00.000Z' })
+      .where(eq(gradeItems.id, id))
+    const weekIn = async (zone: string) =>
+      (await getGradebook('usr_donna', 'crs_psy101', REFERENCE_NOW, zone))!.weeks.find((w) =>
+        w.items.some((i) => i.id === id),
+      )!.weekNumber
+    expect(await weekIn('America/New_York')).toBe(3)
+    expect(await weekIn('UTC')).toBe(4)
   })
 })

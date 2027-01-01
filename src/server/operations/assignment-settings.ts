@@ -2,7 +2,9 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { assignments, gradeItems, submissions } from '@/db/schema'
-import { day, endOf } from '@/lib/day'
+import { day } from '@/lib/day'
+import { endOf, movedTo } from '@/lib/zoned-time'
+import { getInstitutionSettings } from '@/server/queries/institution'
 import { taughtCourse } from '@/server/queries/taught-courses'
 import {
   invalid,
@@ -69,7 +71,11 @@ export async function saveAssignment(
 
   const [item] = await getDb().select().from(gradeItems).where(itemIn(course.id, itemId))
   if (!item) return refused(NOT_IN_COURSE)
-  const lateUntil = late.policy === 'until' ? endOf(late.until!) : null
+  const here = eq(assignments.gradeItemId, item.id)
+  const [current] = await getDb().select().from(assignments).where(here)
+  const { timeZone } = await getInstitutionSettings(actor.orgId)
+  const lateUntil =
+    late.policy === 'until' ? movedTo(late.until!, endOf, current?.lateUntil, timeZone) : null
   if (lateUntil && lateUntil <= item.dueAt) {
     const message = 'teaching.assignment.lateBeforeDue' satisfies MessageKey
     return refused({ code: 'conflict', message })

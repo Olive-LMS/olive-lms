@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import type { PlannerView } from '@/server/queries/planner'
 import { PlannerEventCard } from './event-card'
@@ -62,12 +62,13 @@ const HATCH_BACKGROUND_IMAGE =
  */
 export function PlannerDayGrid({ view }: { view: PlannerView }) {
   const t = useTranslations('planner')
-  const { dayHeading, hours, dayEvents, nowLine, gridHeightPx } = view
+  const format = useFormatter()
+  const { startsAt, hours, dayEvents, nowLine, gridHeightPx } = view
 
   return (
     <Card>
       <h2 className="mb-4 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground">
-        {dayHeading}
+        {format.dateTime(new Date(startsAt), 'day')}
       </h2>
       {dayEvents.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{t('emptyDay')}</p>
@@ -84,11 +85,11 @@ export function PlannerDayGrid({ view }: { view: PlannerView }) {
         >
           {hours.map((hour) => (
             <div
-              key={hour.hour}
+              key={hour.at}
               className="absolute text-end text-[10px] font-bold tracking-[0.3px] text-accent-blue-strong"
               style={{ top: hour.topPx + 4, insetInlineStart: 4, width: 44 }}
             >
-              {hour.label}
+              {format.dateTime(new Date(hour.at), 'hour')}
             </div>
           ))}
           <div
@@ -99,7 +100,7 @@ export function PlannerDayGrid({ view }: { view: PlannerView }) {
               <PlannerEventCard key={event.id} event={event} />
             ))}
           </div>
-          {nowLine && <NowLine topPx={nowLine.topPx} timeLabel={nowLine.timeLabel} />}
+          {nowLine && <NowLine topPx={nowLine.topPx} at={nowLine.at} />}
         </div>
       )}
     </Card>

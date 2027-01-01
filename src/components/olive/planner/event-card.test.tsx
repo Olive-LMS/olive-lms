@@ -7,7 +7,7 @@ const event = (over: Partial<PlannerEvent> = {}): PlannerEvent => ({
   id: 'e1',
   title: 'Foundations of Early Intervention',
   kind: 'lecture',
-  timeLabel: '9am, 20 May',
+  startsAt: '2026-05-20T09:00:00.000Z',
   courseCode: 'PSY101',
   href: '/courses/crs_psy101',
   topPx: 85,
@@ -28,7 +28,7 @@ describe('PlannerEventCard', () => {
     render(<PlannerEventCard event={event()} />)
     const link = screen.getByRole('link')
     expect(link).toHaveAttribute('href', '/courses/crs_psy101')
-    expect(link).toHaveAccessibleName(/Lecture/)
+    expect(link).toHaveAccessibleName(/^May 20, 9:00\sAM, Lecture/)
     expect(link).toHaveAccessibleName(/Foundations of Early Intervention/)
   })
 
@@ -99,7 +99,7 @@ describe('PlannerEventCard', () => {
 
   it('paints the time on the dark pill, not the kind pill', () => {
     render(<PlannerEventCard event={event()} />)
-    expect(screen.getByText('9am, 20 May')).toHaveClass('bg-pill-dark')
+    expect(screen.getByText('May 20, 9:00 AM')).toHaveClass('bg-pill-dark')
   })
 
   // A narrow lane — the week grid's own day columns, not the day grid's
