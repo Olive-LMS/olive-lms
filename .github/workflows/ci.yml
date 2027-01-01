@@ -87,11 +87,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/setup
-      # File storage is tested against a real S3 service rather than a mock, the
-      # same one, at the same version, that a contributor runs.
-      - run: docker compose up -d --wait s3
+      # File storage is tested against a real S3 service rather than a mock, and
+      # the job queue against a Postgres that several workers can connect to. Both
+      # are the ones, at the same versions, that a contributor runs.
+      - run: docker compose up -d --wait s3 postgres
       - run: pnpm test --shard=${{ matrix.shard }}/3
-        env: { S3_TEST_ENDPOINT: 'http://localhost:9000' }
+        env:
+          S3_TEST_ENDPOINT: http://localhost:9000
+          POSTGRES_TEST_URL: postgres://olive:olive@localhost:5433/olive
 
   build:
     needs: scope

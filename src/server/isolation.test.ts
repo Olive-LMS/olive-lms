@@ -17,12 +17,15 @@ import {
   terms,
   users,
 } from '@/db/schema'
+import { getJobQueue, type JobKinds } from '@/server/adapters/jobs'
+import { createPostgresQueue } from '@/server/adapters/jobs/postgres'
 import { getAuth } from '@/server/auth/auth'
 import * as currentUser from '@/server/auth/current-user'
 import * as lastSeen from '@/server/auth/last-seen'
 import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
+import { startJobs } from '@/server/jobs'
 import * as accountOperations from '@/server/operations/accounts'
 import * as handIns from '@/server/operations/hand-in'
 import * as progress from '@/server/operations/lesson-progress'
@@ -77,12 +80,7 @@ vi.mock('next/headers', async () => {
   const { request } = await import('@/test/isolation')
   return { headers: async () => request.headers }
 })
-/** What a handler left to do once it had answered. */
-const later = vi.hoisted((): (() => Promise<void>)[] => [])
-vi.mock('next/server', () => ({
-  after: (work: () => Promise<void>) => void later.push(work),
-  connection: async () => {},
-}))
+vi.mock('next/server', () => ({ connection: async () => {} }))
 vi.mock('@/lib/env', () => ({
   getEnv: () => ({
     APP_URL: 'http://localhost:3000',
@@ -296,17 +294,44 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       as: EVERYONE,
       sends: { course },
       writes: true,
-      call: async (_, input) => {
-        later.length = 0
-        const response = await POST(
+      call: (_, input) =>
+        POST(
           new Request(`http://localhost:3000/api/files?course=${input.course}`, {
             method: 'POST',
             body: 'hello',
             headers: { 'x-file-name': 'new.txt', 'content-length': '5' },
           }),
-        )
-        for (const work of later) await work()
-        return response
+        ),
+    },
+  },
+  'src/server/adapters/jobs/index.ts': {
+    getJobQueue: {
+      as: EVERYONE,
+      given: { course },
+      writes: true,
+      call: (user, input) =>
+        getDb().transaction((tx) =>
+          getJobQueue().enqueue(tx, {
+            kind: 'sweepFiles',
+            actor: user,
+            input: { courseId: input.course! },
+          }),
+        ),
+    },
+  },
+  'src/server/adapters/jobs/postgres.ts': {
+    createPostgresQueue: {
+      as: [STUDENT],
+      readsAll: 'a worker takes the jobs of every institution',
+      writes: true,
+      // Nobody asks for this, so it goes the same whoever `as` names.
+      call: async () => {
+        const done: unknown[] = []
+        const handler = async (...told: unknown[]) => void done.push(told)
+        await createPostgresQueue<JobKinds>(getDb)
+          .start({ sweepFiles: handler }, () => NOW)
+          .stop(60_000)
+        return done
       },
     },
   },
@@ -389,9 +414,17 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     },
     sweepFiles: {
       as: [STUDENT],
-      given: { course },
+      sends: { course },
       writes: true,
-      call: (_, input) => files.sweepFiles(input.course!),
+      call: (user, input) => files.sweepFiles(user, input.course!),
+    },
+  },
+  'src/server/jobs/index.ts': {
+    startJobs: {
+      as: [STUDENT],
+      readsAll: 'a worker takes the jobs of every institution',
+      writes: true,
+      call: () => startJobs().stop(60_000),
     },
   },
   'src/server/operations/hand-in.ts': {

@@ -27,7 +27,7 @@ const SECTIONS = [
   { heading: 'The data', views: ['data'] },
   {
     heading: 'What happens when',
-    views: ['readingAScreen', 'handingInWork', 'readingAFile', 'changingACourse'],
+    views: ['readingAScreen', 'handingInWork', 'readingAFile', 'runningAJob', 'changingACourse'],
   },
   { heading: 'Where it runs', views: ['running'] },
 ] as const

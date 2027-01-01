@@ -12,8 +12,10 @@ from `scripts/check-image.ts`; the `image` job in `.github/workflows/ci.yml`;
 **What a reader must understand:** The first stage installs the locked
 dependencies and runs `pnpm build` with `NEXT_OUTPUT=standalone`, which makes Next
 write a server and the files it was found to need. The last stage copies that, the
-static files and `public/` onto a clean base, with the migrations and the two
-commands of the next entry.
+static files and `public/` onto a clean base, with the worker that the same build
+writes to `.next/worker.cjs`, the migrations and the commands of the next
+entry. The worker is one file that holds everything it imports, because Next copies
+only what the web server needs.
 
 Nothing about an installation is known while the image builds. Every setting goes
 through `getEnv()` when the server runs, and the build step has no environment to
@@ -67,6 +69,7 @@ which finishes the requests it has.
 migrations are applied.
 
 **Public surface:** `migrate` in the image, which is `src/db/migrate.ts`;
+`worker` in the image, which is the check and then `.next/worker.cjs`;
 `src/db/check-at-start.ts`; `getMigrationState(db)` and `describeMismatch(state)`
 from `src/db/migration-state.ts`.
 
@@ -77,10 +80,11 @@ answers with the names of the `pending` ones and the number of `unknown` ones,
 which only a newer release can have put there. The journal is part of the
 compiled code, so the answer does not depend on a file being found.
 
-The image's start command gives `check-at-start` to Node's `--import`. Node waits
-for it before it loads the server, so a refusal comes before the port opens. It
-costs one connection and one query, and runs once. A database it cannot read is
-refused too, because nothing is known about it.
+The image's start command, and its `worker`, give `check-at-start` to Node's
+`--import`. Node waits for it before it loads anything else, so a refusal comes
+before the port opens or a job is taken. It costs one connection and one query,
+and runs once. A database it cannot read is refused too, because nothing is known
+about it.
 
 `applyMigrations` makes the same comparison first and refuses a database with an
 unknown migration. Drizzle's migrator would report success there and do nothing.
@@ -89,8 +93,8 @@ unknown migration. Drizzle's migrator would report success there and do nothing.
 when the code and the database match, and otherwise says what to do. It works in
 the running application as well as at the start.
 
-**Gotchas:** Only the image checks. `pnpm start` and `pnpm dev` serve whatever
-the database has.
+**Gotchas:** Only the image checks. `pnpm start`, `pnpm dev` and `pnpm worker`
+use whatever the database has.
 
 Drizzle applies a migration only if its `when` is later than the last one the
 database has. One that is out of order would stay pending for good, so

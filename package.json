@@ -23,8 +23,9 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && esbuild src/worker.ts --bundle --platform=node --target=node24 --outfile=.next/worker.cjs --log-level=warning",
     "start": "next start",
+    "worker": "node .next/worker.cjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --check .",

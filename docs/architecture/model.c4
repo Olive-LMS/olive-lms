@@ -139,6 +139,11 @@ model {
         link ../adr/0007-files-pass-through-the-application.md 'Why files pass through here'
         metadata { path 'src/server/files' }
       }
+      jobs = writes 'Jobs' {
+        description 'What each kind of background job does, and stopping them before the process ends'
+        link ../adr/0011-jobs-in-a-postgres-table.md 'Why jobs run in the web server'
+        metadata { path 'src/server/jobs' }
+      }
       derive = rules 'Progress and deadlines' {
         description 'Percentages, locked units, late and missing. Worked out each time, never stored.'
         metadata { path 'src/server/derive' }
@@ -155,7 +160,11 @@ model {
       requestLog = code 'Request log' {
         #shared
         description 'One line of JSON for each request, saying who asked for what and how it went'
-        metadata { path ['src/instrumentation.ts', 'src/server/request-log.ts', 'src/server/start-request-log.ts'] }
+        metadata { path ['src/server/request-log.ts', 'src/server/start-request-log.ts'] }
+      }
+      startup = code 'Starting up' {
+        description 'What the web server does first, and the worker that runs jobs without one'
+        metadata { path ['src/instrumentation.ts', 'src/worker.ts'] }
       }
       db = code 'Database access' {
         description 'The schema, its migrations, and the one connection'
@@ -174,6 +183,10 @@ model {
         email = adapter 'Email' {
           description 'SMTP, Resend or SendGrid. Built and tested; nothing sends mail yet.'
           metadata { path 'src/server/adapters/email' }
+        }
+        jobQueue = adapter 'Job queue' {
+          description 'Keeps jobs in a table until they are done, and tries a failed one again'
+          metadata { path 'src/server/adapters/jobs' }
         }
         singleSignOn = adapter 'Single sign-on' {
           #declared
@@ -243,6 +256,10 @@ model {
     activity = tables 'Activity' {
       description 'calendar_events, activity_events, notifications'
       metadata { schema 'src/db/schema/activity.ts' }
+    }
+    jobs = tables 'Background jobs' {
+      description 'jobs'
+      metadata { schema 'src/db/schema/jobs.ts' }
     }
   }
 
@@ -346,7 +363,13 @@ model {
 
   olive.server.files -[uses]-> olive.server.db 'records'
   olive.server.files -[uses]-> olive.server.adapters.storage 'keeps, deletes'
+  olive.server.files -[uses]-> olive.server.adapters.jobQueue 'asks for a sweep'
   olive.server.files -[uses]-> olive.server.queries 'enrolled? lesson open? teaches it?'
+
+  olive.server.startup -[uses]-> olive.server.jobs 'starts, and stops in time'
+  olive.server.jobs -[uses]-> olive.server.adapters.jobQueue 'takes what is due'
+  olive.server.jobs -[uses]-> olive.server.files 'sweeps'
+  olive.server.adapters.jobQueue -[uses]-> olive.server.db 'adds, takes, deletes'
 
   olive.server.db -[uses]-> postgres 'SQL'
   olive.server.adapters.storage -[uses]-> fileStore 'puts, gets, deletes'
@@ -370,4 +393,5 @@ model {
   postgres.activity -[references]-> postgres.catalog
   postgres.activity -[references]-> postgres.content
   postgres.activity -[references]-> postgres.identity
+  postgres.jobs -[references]-> postgres.identity 'done as'
 }

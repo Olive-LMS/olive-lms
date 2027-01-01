@@ -1,6 +1,7 @@
 import { and, eq, exists, inArray, not, sql } from 'drizzle-orm'
 import { getDb, type Database } from '@/db/client'
 import { files, lessonBlocks, submissionFiles } from '@/db/schema'
+import { getJobQueue } from '@/server/adapters/jobs'
 import { getStorage } from '@/server/adapters/storage'
 import type { CurrentUser } from '@/server/auth/current-user'
 import { isEnrolled, openLesson } from '@/server/queries/enrollment'
@@ -60,17 +61,22 @@ export async function storeFile(
   const { body, name, ...facts } = upload
   // Recorded first. A file with no record would never be found again, while a
   // record whose upload failed is removed here or by the next sweep.
-  const [file] = await db
-    .insert(files)
-    .values({ orgId: user.orgId, uploadedBy: user.id, name: cleanName(name), ...facts })
-    .returning()
+  const file = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(files)
+      .values({ orgId: user.orgId, uploadedBy: user.id, name: cleanName(name), ...facts })
+      .returning()
+    const { courseId } = upload
+    await getJobQueue().enqueue(tx, { kind: 'sweepFiles', actor: user, input: { courseId } })
+    return row!
+  })
   try {
-    await getStorage().put(file!.id, body, file!.size, file!.contentType)
+    await getStorage().put(file.id, body, file.size, file.contentType)
   } catch (error) {
-    await db.delete(files).where(eq(files.id, file!.id))
+    await db.delete(files).where(eq(files.id, file.id))
     throw error
   }
-  return file!
+  return file
 }
 
 /**
@@ -125,13 +131,16 @@ export async function claimFiles(
  * Removes a course's files that have belonged to nothing for a day, which is
  * long enough to finish the form they were uploaded for.
  */
-export async function sweepFiles(courseId: string): Promise<void> {
+export async function sweepFiles(
+  actor: Pick<CurrentUser, 'orgId'>,
+  courseId: string,
+): Promise<void> {
   const db = getDb()
   const old = sql`${files.createdAt} < now() - interval '1 day'`
   const stale = await db
     .select({ id: files.id })
     .from(files)
-    .where(and(eq(files.courseId, courseId), old, unclaimed()))
+    .where(and(eq(files.orgId, actor.orgId), eq(files.courseId, courseId), old, unclaimed()))
   for (const { id } of stale) {
     const gone = await db.transaction(async (tx) => {
       // Held first and asked about second, so a form claiming this file at the
