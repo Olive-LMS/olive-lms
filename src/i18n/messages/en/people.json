@@ -1,0 +1,9 @@
+{
+  "deactivate": {
+    "own": "You can’t deactivate your own account.",
+    "notActive": "Only an active account can be deactivated."
+  },
+  "reactivate": {
+    "notDeactivated": "Only a deactivated account can be reactivated."
+  }
+}

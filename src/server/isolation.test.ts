@@ -15,15 +15,19 @@ import {
   sessions,
   submissions,
   terms,
+  users,
 } from '@/db/schema'
 import { getAuth } from '@/server/auth/auth'
 import * as currentUser from '@/server/auth/current-user'
+import * as lastSeen from '@/server/auth/last-seen'
 import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
+import * as accountOperations from '@/server/operations/accounts'
 import * as handIns from '@/server/operations/hand-in'
 import * as progress from '@/server/operations/lesson-progress'
 import * as notes from '@/server/operations/notes'
+import * as accountQueries from '@/server/queries/accounts'
 import * as assessment from '@/server/queries/assessment'
 import * as assignment from '@/server/queries/assignment'
 import * as courseDetail from '@/server/queries/course-detail'
@@ -102,6 +106,8 @@ const EDUCATOR = 'usr_larch_educator'
 const ADMIN = 'usr_larch_admin'
 const TEACHING = [EDUCATOR, ADMIN]
 const EVERYONE = [STUDENT, EDUCATOR, ADMIN]
+/** Deactivated, where everybody above is active. */
+const LEAVER = 'usr_larch_leaver'
 const PASSWORD = 'a-password-only-larch-uses'
 
 const course = 'crs_larch'
@@ -299,6 +305,15 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     requireUser: { as: EVERYONE, call: () => currentUser.requireUser() },
     requireRole: { as: TEACHING, call: () => currentUser.requireRole('educator', 'admin') },
   },
+  'src/server/auth/last-seen.ts': {
+    recordSeen: {
+      as: EVERYONE,
+      writes: true,
+      // Everyone was last seen at NOW, so this has to be past the interval.
+      call: async (user) =>
+        lastSeen.recordSeen(await rowOf(users, user.id), '2026-05-20T10:31:00.000Z'),
+    },
+  },
   'src/server/auth/setup.ts': {
     // Both answer false here, because somebody has an account.
     needsSetup: {
@@ -409,6 +424,22 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
         progress.savePosition(user, { lessonId: input.lessonId!, seconds: 120 }, NOW),
     },
   },
+  'src/server/operations/accounts.ts': {
+    deactivateAccount: {
+      as: [ADMIN],
+      sends: { userId: STUDENT },
+      writes: true,
+      call: (user, input) =>
+        accountOperations.deactivateAccount(user, { userId: input.userId! }, NOW),
+    },
+    reactivateAccount: {
+      as: [ADMIN],
+      sends: { userId: LEAVER },
+      writes: true,
+      call: (user, input) =>
+        accountOperations.reactivateAccount(user, { userId: input.userId! }, NOW),
+    },
+  },
   'src/server/operations/notes.ts': {
     addNote: {
       as: [STUDENT, EDUCATOR],
@@ -434,6 +465,13 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       writes: true,
       call: (user, input) =>
         notes.deleteNote(user, { lessonId: input.lessonId!, noteId: input.noteId! }, NOW),
+    },
+  },
+  'src/server/queries/accounts.ts': {
+    managedAccount: {
+      as: [ADMIN],
+      sends: { userId: STUDENT },
+      call: (user, input) => accountQueries.managedAccount(user, input.userId!),
     },
   },
   'src/server/queries/assessment.ts': {
