@@ -1,7 +1,7 @@
 # The production image. docs/wiki/Production-Image.md says how to run it.
 #
 # The exact release and its digest, so every build starts from the same bytes.
-FROM node:24.21.0-trixie-slim@sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66 AS base
+FROM node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 WORKDIR /app
 
 FROM base AS build
