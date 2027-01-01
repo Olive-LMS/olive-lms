@@ -5,10 +5,14 @@ import http from 'node:http'
 type Identity = { userId: string | null; orgId: string | null }
 
 /**
- * Kept on `globalThis` because Next bundles `instrumentation.ts` apart from the
- * pages, so each side holds its own copy of this module.
+ * Kept on `globalThis` because one process can hold several copies of this
+ * module: the one Node loads before the server, and the ones Next bundles into
+ * `instrumentation.ts` and the pages.
  */
-const shared = globalThis as { oliveRequest?: AsyncLocalStorage<Identity> }
+const shared = globalThis as {
+  oliveRequest?: AsyncLocalStorage<Identity>
+  oliveRequestsLogged?: boolean
+}
 const requests = (shared.oliveRequest ??= new AsyncLocalStorage<Identity>())
 
 /** Names who the request being answered belongs to, in its log line. */
@@ -36,7 +40,8 @@ function pathOf(target: string): string {
  * bodies are never read.
  *
  * `now` counts milliseconds and only its differences are used. Returns a
- * function that stops the logging.
+ * function that stops the logging. Does nothing in a process whose requests are
+ * already logged, so each request has one line however many copies call this.
  */
 export function logRequests({
   now,
@@ -45,6 +50,9 @@ export function logRequests({
   now: () => number
   write: (line: string) => void
 }): () => void {
+  if (shared.oliveRequestsLogged) return () => {}
+  shared.oliveRequestsLogged = true
+
   const original = http.Server.prototype.emit
   // Its overloads are typed one event at a time, and this passes on any of them.
   const emit = original as (this: http.Server, event: string, ...args: unknown[]) => boolean
@@ -74,5 +82,6 @@ export function logRequests({
 
   return () => {
     http.Server.prototype.emit = original
+    shared.oliveRequestsLogged = false
   }
 }

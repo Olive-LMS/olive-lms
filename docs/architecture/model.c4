@@ -155,7 +155,7 @@ model {
       requestLog = code 'Request log' {
         #shared
         description 'One line of JSON for each request, saying who asked for what and how it went'
-        metadata { path ['src/instrumentation.ts', 'src/server/request-log.ts'] }
+        metadata { path ['src/instrumentation.ts', 'src/server/request-log.ts', 'src/server/start-request-log.ts'] }
       }
       db = code 'Database access' {
         description 'The schema, its migrations, and the one connection'

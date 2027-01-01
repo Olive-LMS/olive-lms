@@ -15,6 +15,7 @@ pnpm dev
 ```bash
 pnpm check        # types, lint, formatting and unit tests
 pnpm test:e2e     # the same browser tests the pull request runs
+pnpm check:image  # after a change to how Olive is built or started; needs Docker
 ```
 
 ## Conventions

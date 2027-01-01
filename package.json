@@ -30,6 +30,7 @@
     "format": "prettier --check .",
     "format:write": "prettier --write .",
     "check": "concurrently --group pnpm:typecheck pnpm:lint pnpm:format pnpm:test",
+    "check:image": "tsx scripts/check-image.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

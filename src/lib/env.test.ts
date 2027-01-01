@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { EXAMPLE_AUTH_SECRET, parseEnv } from './env'
 
@@ -137,5 +138,15 @@ describe('getEnv', () => {
     vi.stubEnv('DATABASE_URL', valid.DATABASE_URL)
 
     expect(getEnv().DATABASE_URL).toBe(valid.DATABASE_URL)
+  })
+})
+
+describe('settings in the browser', () => {
+  it('has none, because Next would fix their values when the image is built', () => {
+    const prefix = 'NEXT_' + 'PUBLIC_'
+    const named = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) => readFileSync(`src/${file}`, 'utf8').includes(prefix))
+    expect(named).toEqual([])
   })
 })

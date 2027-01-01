@@ -21,3 +21,13 @@ updates:
     groups:
       actions: { patterns: ['*'] }
     commit-message: { prefix: ci }
+  # Moves the Dockerfile's base image, tag and digest together, within what
+  # `engines` allows.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: node
+        versions: ['>=25']
+    commit-message: { prefix: build }

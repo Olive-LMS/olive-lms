@@ -114,10 +114,11 @@ The server writes one line of JSON to stdout for each request:
 `userId` and `orgId` are null when nobody is signed in, or when answering the
 request never needed to ask, as with a static file. `status` is null when the
 client left before there was an answer. Cookies, headers, query strings and
-request bodies are not written. A request that arrives while the server is still
-starting has no line. There is nothing to configure; keep or ship the output
-with whatever runs the server. Next prints its own messages to the same stream,
-so expect some lines that are not JSON.
+request bodies are not written. With `pnpm start`, a request that arrives while the
+server is still starting has no line; in the
+[production image](Production-Image) it has one. There is nothing to configure;
+keep or ship the output with whatever runs the server. Next prints its own
+messages to the same stream, so expect some lines that are not JSON.
 
 ## What Docker gives you
 
