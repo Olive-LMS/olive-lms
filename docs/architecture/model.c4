@@ -14,7 +14,7 @@ model {
     link ../adr/0001-single-nextjs-application.md 'Why it is one application'
 
     screens = layer 'Pages and routes' {
-      description 'What a web address leads to. Every one starts by asking who is there.'
+      description 'What a web address leads to. Every one but the health routes starts by asking who is there.'
 
       front = screens 'Front door' {
         description 'Sends each person to their own area, and shows errors'
@@ -39,6 +39,10 @@ model {
       filesApi = screens 'File routes' {
         description 'Takes an upload, and hands a file to someone who may read it'
         metadata { path 'src/app/api/files' }
+      }
+      healthApi = screens 'Health routes' {
+        description 'Whether the process answers, and whether it can do its work. Anyone may ask.'
+        metadata { path 'src/app/api/health' }
       }
       reference = screens 'Design system' {
         description 'Every token and component on one page, for contributors'
@@ -143,6 +147,10 @@ model {
         description 'What each kind of background job does, and stopping them before the process ends'
         link ../adr/0011-jobs-in-a-postgres-table.md 'Why jobs run in the web server'
         metadata { path 'src/server/jobs' }
+      }
+      health = reads 'Readiness' {
+        description 'Whether the database, file storage and migrations are in order'
+        metadata { path 'src/server/health' }
       }
       derive = rules 'Progress and deadlines' {
         description 'Percentages, locked units, late and missing. Worked out each time, never stored.'
@@ -321,6 +329,8 @@ model {
   olive.screens.filesApi -[uses]-> olive.server.files 'may they?'
   olive.screens.filesApi -[uses]-> olive.server.adapters.storage 'streams the bytes'
 
+  olive.screens.healthApi -[uses]-> olive.server.health 'can it work?'
+
   // ---- Interface components ----
   olive.parts.shell -[uses]-> olive.server.auth 'signs out'
   olive.parts.signInForms -[uses]-> olive.server.auth 'signs in, sets up'
@@ -370,6 +380,9 @@ model {
   olive.server.jobs -[uses]-> olive.server.adapters.jobQueue 'takes what is due'
   olive.server.jobs -[uses]-> olive.server.files 'sweeps'
   olive.server.adapters.jobQueue -[uses]-> olive.server.db 'adds, takes, deletes'
+
+  olive.server.health -[uses]-> olive.server.db 'answers? migrated?'
+  olive.server.health -[uses]-> olive.server.adapters.storage 'writes a file and deletes it'
 
   olive.server.db -[uses]-> postgres 'SQL'
   olive.server.adapters.storage -[uses]-> fileStore 'puts, gets, deletes'

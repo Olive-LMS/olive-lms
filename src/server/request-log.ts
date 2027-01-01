@@ -1,8 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import http from 'node:http'
+// By its file name, for the reason given in `start-request-log.ts`.
+import { LIVENESS_PATH, READINESS_PATH } from '../lib/routes.ts'
 
 type Identity = { userId: string | null; orgId: string | null }
+
+/** Asked every few seconds by whatever watches the server. */
+const PROBES: readonly string[] = [LIVENESS_PATH, READINESS_PATH]
 
 /**
  * Kept on `globalThis` because one process can hold several copies of this
@@ -34,7 +39,7 @@ function pathOf(target: string): string {
 
 /**
  * Writes one line of JSON for every request an HTTP server in this process
- * takes, when its response closes.
+ * takes, when its response closes. A health route that answered 200 has none.
  *
  * The line holds only what is listed here. Headers, cookies, query strings and
  * bodies are never read.
@@ -65,14 +70,17 @@ export function logRequests({
     const requestId = randomUUID()
     const started = now()
     response.once('close', () => {
+      const path = pathOf(request.url ?? '')
+      // Null when the client left before there was an answer.
+      const status = response.headersSent ? response.statusCode : null
+      if (status === 200 && PROBES.includes(path)) return
       write(
         `${JSON.stringify({
           requestId,
           ...identity,
           method: request.method,
-          path: pathOf(request.url ?? ''),
-          // Null when the client left before there was an answer.
-          status: response.headersSent ? response.statusCode : null,
+          path,
+          status,
           durationMs: Math.round(now() - started),
         })}\n`,
       )

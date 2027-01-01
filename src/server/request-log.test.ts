@@ -3,6 +3,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVENESS_PATH, READINESS_PATH } from '@/lib/routes'
 import { identify, logRequests } from './request-log'
 
 let lines: string[]
@@ -153,5 +154,20 @@ describe('the request log', () => {
     request.destroy()
 
     expect(await logged()).toMatchObject([{ path: '/slow', status: null }])
+  })
+
+  it('leaves out a health route that answered 200, and logs one that did not', async () => {
+    answer = (request, response) =>
+      void response.writeHead(request.url!.endsWith('?down') ? 503 : 200).end()
+    await send({ path: LIVENESS_PATH })
+    await send({ path: `${READINESS_PATH}?from=balancer` })
+    await send({ path: `${READINESS_PATH}?down` })
+    await send({ path: '/courses' })
+    await vi.waitFor(() => expect(lines.at(-1)).toContain('/courses'))
+
+    expect(lines.map((line) => JSON.parse(line))).toMatchObject([
+      { path: READINESS_PATH, status: 503 },
+      { path: '/courses', status: 200 },
+    ])
   })
 })

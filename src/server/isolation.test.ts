@@ -5,6 +5,7 @@ import { getTableConfig } from 'drizzle-orm/pg-core'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/api/files/[file]/route'
 import { POST } from '@/app/api/files/route'
+import { GET as readiness } from '@/app/api/health/ready/route'
 import {
   accounts,
   courses,
@@ -25,6 +26,7 @@ import * as lastSeen from '@/server/auth/last-seen'
 import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
+import * as health from '@/server/health/readiness'
 import { startJobs } from '@/server/jobs'
 import * as accountOperations from '@/server/operations/accounts'
 import * as assignmentSettings from '@/server/operations/assignment-settings'
@@ -354,6 +356,13 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
         return done
       },
     },
+  },
+  // Nobody has to be signed in for either, and what they read belongs to no institution.
+  'src/app/api/health/ready/route.ts': {
+    GET: { as: [STUDENT], call: () => readiness() },
+  },
+  'src/server/health/readiness.ts': {
+    checkReadiness: { as: [STUDENT], call: () => health.checkReadiness() },
   },
   'src/server/auth/current-user.ts': {
     getCurrentUser: { as: EVERYONE, call: () => currentUser.getCurrentUser() },

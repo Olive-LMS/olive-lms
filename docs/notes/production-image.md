@@ -117,3 +117,48 @@ several servers starting together would each try. The check is not in
 image's entrypoint runs whatever program it is given.
 
 **Wiki page this feeds:** Production-Image.md, Database-Migrations.md
+
+## Liveness and readiness
+
+**Audience:** Self-hosters, whoever puts a load balancer or a monitor in front of
+Olive, and contributors changing what the server depends on.
+
+**Public surface:** `GET /api/health/live` and `GET /api/health/ready`, whose
+paths are `LIVENESS_PATH` and `READINESS_PATH` in `src/lib/routes.ts`;
+`checkReadiness()` and `CHECK_TIMEOUT_MS` from `src/server/health/readiness.ts`;
+the image's `HEALTHCHECK`.
+
+**What a reader must understand:** `checkReadiness` answers with the codes of the
+checks that failed: `database`, `storage` or `migrations`, and none when the
+server is ready. It asks the database for `select 1` and, only if that answers,
+compares migrations with `getMigrationState`. Beside that it writes and deletes a
+file through the storage adapter. Each step has `CHECK_TIMEOUT_MS`.
+
+These are the only handlers that answer without asking who is there.
+`src/app/access.test.ts` names the two files, and allows each nothing but a
+`GET`.
+
+**How to use it:** `docs/wiki/Production-Image.md` has the answers and what to
+point at them. Something new that the server cannot work without belongs in
+`checkReadiness`, with a code of its own.
+
+**Gotchas:** Anyone can ask, so an answer carries codes and never an error's
+text, and what went wrong is not kept. Running the checks costs a write to
+storage, so requests that arrive while they run share one answer.
+
+A check that times out is given up on, not cancelled: the query or the write goes
+on until its driver ends it.
+
+A database that a newer release has migrated fails `migrations`, which the older
+server does while an upgrade is under way.
+
+**Why it is this way:** The image's `HEALTHCHECK` asks for liveness. What acts on
+an unhealthy container replaces it, which mends no database, and the start check
+refuses a new one while the database is away. It runs `node` because the base
+image has no `curl`.
+
+A worker is the same image without a web server. Its command writes
+`/tmp/olive-worker`, and the health check passes where that file is, so that
+nothing replaces a worker for not answering.
+
+**Wiki page this feeds:** Production-Image.md

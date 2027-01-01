@@ -101,7 +101,8 @@ until every service's own healthcheck reports healthy.
 
 ## Request logs
 
-The server writes one line of JSON to stdout for each request:
+The server writes one line of JSON to stdout for each request, except a
+[health probe](Production-Image#health) answered with 200:
 
 ```text
 {"requestId":"…","userId":"…","orgId":"…","method":"GET","path":"/courses","status":200,"durationMs":31}
