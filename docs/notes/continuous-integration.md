@@ -19,8 +19,12 @@ the branch rules know, so jobs can be added or split without touching the
 repository's settings. A job that was skipped or cancelled counts as failed.
 
 `pnpm check` runs everything but the browser tests, with one command and the
-same scripts. `E2E_PORT` gives a browser run its own port and database, so
+same scripts. `E2E_PORT` gives a browser run its own ports and databases, so
 several checkouts on one machine can test at once.
+
+The browser suite starts two servers from the one build. The first holds the
+demo. The second, 1000 ports higher, has a database with no accounts in it,
+because `/setup` closes for good at the first account.
 
 **Gotchas:** `scope` refuses an edit to a migration that is already on the
 branch being merged into, because somebody's database has run it. `static`

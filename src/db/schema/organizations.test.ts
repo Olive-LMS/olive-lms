@@ -24,6 +24,11 @@ describe('organizations table', () => {
     expect(columns.slug.isUnique).toBe(true)
   })
 
+  it('requires a time zone and a locale', () => {
+    expect(columns.time_zone.notNull).toBe(true)
+    expect(columns.locale.notNull).toBe(true)
+  })
+
   it('stamps creation time', () => {
     expect(columns.created_at.notNull).toBe(true)
   })

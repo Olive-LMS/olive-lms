@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { SetupForm } from '@/components/olive/auth/setup-form'
 import { getEnv } from '@/lib/env'
+import { timeZoneNames } from '@/lib/locale'
 import { needsSetup, setupGate } from '@/server/auth/setup'
 
 export const metadata: Metadata = { title: 'Set up · Olive' }
@@ -28,7 +29,7 @@ export default async function SetupPage() {
           <p className="mb-5 text-sm text-muted-foreground">
             Name your institution and create its first administrator.
           </p>
-          <SetupForm needsToken={gate === 'token'} />
+          <SetupForm needsToken={gate === 'token'} timeZones={timeZoneNames()} />
         </>
       )}
     </>
