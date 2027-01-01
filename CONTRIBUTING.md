@@ -64,6 +64,9 @@ run them; this needs the GitHub CLI, signed in with write access. The script
 creates and updates labels and never deletes one, so renaming a label in the file
 adds a new one. An empty description leaves the one on GitHub as it is.
 
+Questions go to Discussions rather than issues, as `SUPPORT.md` says. A
+vulnerability is reported privately, as `SECURITY.md` says.
+
 ## The architecture map
 
 `docs/architecture/model.c4` names every part of the code and every arrow
@@ -74,14 +77,20 @@ about each other, then run `pnpm map:wiki` and commit both.
 
 ## Pull requests
 
-Every change lands on `main` through a pull request with green CI and one
-approving review from a code owner. That is the workflow this project
-expects; treat it as binding.
+Every change lands on `main` through a pull request. A ruleset on `main`
+enforces it:
 
-It is not yet enforced by the platform. The rules are written down in
-`.github/rulesets/main.json`, and GitHub applies them only to a public
-repository on its free plan. Until they are imported, the rule above holds by
-convention, not by mechanism.
+- the `ci` check has to pass;
+- every review conversation has to be resolved;
+- merging is by squash only, which keeps the history linear;
+- `main` cannot be deleted or force-pushed.
+
+It requires no approving review. `.github/CODEOWNERS` names who is asked for
+one.
+
+`.github/rulesets/main.json` describes a stricter set of rules, which is not in
+force: it adds an approval from a code owner, approval of the last push, and a
+merge queue.
 
 ## Known gaps
 

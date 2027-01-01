@@ -50,11 +50,12 @@ at all.
 
 **Audience:** contributor
 **Public surface:** `LICENSE`, `AUTHORS`, `README.md`, `CONTRIBUTING.md`,
-`CODE_OF_CONDUCT.md`, `.github/CODEOWNERS`,
+`CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, `.github/CODEOWNERS`,
 `.github/pull_request_template.md`
 **What a reader must understand:** Olive is licensed AGPL-3.0. Every change
-lands on `main` through a pull request; `.github/CODEOWNERS` requires
-`@fsader` and `@kpatel513` to review by default. The PR template asks
+lands on `main` through a pull request, with the `ci` check passing;
+`.github/CODEOWNERS` asks `@fsader` and `@kpatel513` to review by default, and
+the ruleset on `main` does not require their approval. The PR template asks
 authors to confirm `pnpm check` passes, for UI changes that the change was
 verified in the browser with screenshots in both light and dark, and for
 structural changes that the architecture model is updated.
@@ -92,8 +93,9 @@ than restating; there is no wiki page for it.
 `pnpm labels`, `syncLabels()` in `scripts/labels.ts`
 **What a reader must understand:** There is one form for each of the
 organisation's issue types, Feature, Bug and Task, and a form sets the type and
-no label. `labels.json` is the list of labels; nothing applies it until someone
-runs `pnpm labels`.
+no label. `config.yml` turns blank issues off in the chooser and links questions
+to Discussions and vulnerabilities to private reporting. `labels.json` is the
+list of labels; nothing applies it until someone runs `pnpm labels`.
 **Gotchas:** The script leaves alone a label that is on GitHub and not in the
 file. GitHub reads forms from the default branch, so a change to one shows in the
 chooser only after it is merged. `scripts/issue-forms.test.ts` checks the fields
@@ -860,10 +862,10 @@ individual change — see `docs/README.md` for why.
 **Gotchas:** A GitHub wiki has no git repository until at least one page
 has been created through the repository's web UI — an empty wiki is not a
 clonable repository, and no workflow can create that first page on its
-own. `publish-wiki.yml`'s first run fails at its `git clone` step with
-`repository not found` until that one manual step has happened once, after
-which every subsequent push to `main` that touches `docs/wiki/` syncs
-automatically. Wiki filenames follow GitHub's own flat convention — no
+own. Until that one manual step has happened, the `git clone` in
+`publish-wiki.yml` gets `repository not found`, and the job logs a warning and
+succeeds without publishing. After it, every subsequent push to `main` that
+touches `docs/wiki/` syncs automatically. Wiki filenames follow GitHub's own flat convention — no
 directories, no spaces, hyphens instead of them (`Getting-Started.md`, not
 `Getting Started.md` or `guides/getting-started.md`), because the wiki's
 own git repository has no concept of a nested page. `docs/docs.test.ts`

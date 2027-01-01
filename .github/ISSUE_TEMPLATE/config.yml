@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/Olive-LMS/olive-lms/discussions
+    about: Ask how to run, configure or change Olive.
+  - name: Security vulnerability
+    url: https://github.com/Olive-LMS/olive-lms/security/advisories/new
+    about: Report it privately. Never open a public issue for one.
