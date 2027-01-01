@@ -430,6 +430,20 @@ does not identify the control or its state — the olive fill (5.31:1 /
 clear 3:1, and the rail is bracketed by its elapsed and total time labels at
 full AA. Revisit the figure if that composition changes.
 
+## Panel and menu motion
+
+`Sheet` and `DropdownMenu` move with the `animate-in` and `animate-out`
+utilities and the `fade-`, `zoom-` and `slide-` classes beside them. Tailwind
+does not define these: `src/app/globals.css` imports them from
+[`tw-animate-css`](https://github.com/Wombosvideo/tw-animate-css). Without that
+import the classes produce no CSS and both appear and vanish at once.
+
+A sheet slides in from its edge over 500ms and out over 300ms, while the page
+behind it fades. A menu fades and grows from 95% as it slides a few pixels away
+from its trigger, and fades and shrinks as it closes. Radix keeps either one in
+the page until its closing animation ends. `e2e/design-system.spec.ts` checks
+both directions of each.
+
 ## Components
 
 Fifteen primitive families live in `src/components/ui/`: `Accordion`,
