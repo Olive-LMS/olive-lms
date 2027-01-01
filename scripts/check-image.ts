@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 /**
- * Builds the production image and checks it: what is in it, who it runs as, and
- * that it starts on an empty database with settings it is given only then.
+ * Builds the production image and checks it: what is in it, who it runs as, that
+ * it refuses a database whose migrations are not its own, and that it fills an
+ * empty one and starts on it with settings it is given only then.
  *
  * `pnpm check:image [platform]` needs Docker. Everything it makes has a name of
  * its own and is removed at the end, so it can run beside other copies.
@@ -14,6 +15,8 @@ const platform = process.argv[2] ?? `linux/${process.arch === 'arm64' ? 'arm64' 
 const name = `olive-check-${randomBytes(4).toString('hex')}`
 const database = `${name}-db`
 const server = `${name}-app`
+/** Every container that is expected to end by itself, one at a time. */
+const brief = `${name}-brief`
 
 const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 /** Both streams of a container, since a failure to start is on the second. */
@@ -35,6 +38,15 @@ function check(what: string, passed: boolean, detail = '') {
   console.log(`${what}: yes`)
 }
 
+/** Starts a container. What is left is for Docker, then the image, then a command. */
+function run(container: string, settings: Record<string, string>, ...rest: string[]) {
+  docker(
+    ...['run', '--detach', '--name', container, '--network', name, '--platform', platform],
+    ...Object.entries(settings).flatMap(([key, value]) => ['--env', `${key}=${value}`]),
+    ...rest,
+  )
+}
+
 /** Tries until there is an answer. Long, because an emulated server starts slowly. */
 async function until<T>(
   what: string,
@@ -53,14 +65,17 @@ async function until<T>(
   throw new Error(`Gave up waiting for ${what}`)
 }
 
+const PORT_OPENED = 'The port is open'
+
 /**
- * Loaded into the server beside its own start command. It sends a request the
- * moment the port opens, which is before Next has finished starting.
+ * Loaded into the server beside its own start command. The moment the port opens,
+ * which is before Next has finished starting, it says so and sends a request.
  */
 const EARLY_REQUEST = `import http from 'node:http'
 const listen = http.Server.prototype.listen
 http.Server.prototype.listen = function (...args) {
   this.once('listening', () => {
+    console.log('${PORT_OPENED}')
     http.get({ port: this.address().port, path: '/while-starting' }, (r) => r.resume())
   })
   return listen.apply(this, args)
@@ -90,36 +105,92 @@ function checkContents() {
   check('Has no development dependency', development.length === 0, development.join('\n'))
 }
 
-async function checkStart() {
+async function startDatabase() {
   docker('network', 'create', name)
   docker(
     ...['run', '--detach', '--name', database, '--network', name],
-    ...['--publish', '127.0.0.1::5432', '--env', 'POSTGRES_PASSWORD=olive'],
-    'postgres:16-alpine',
+    ...['--env', 'POSTGRES_PASSWORD=olive', 'postgres:16-alpine'],
   )
   // Over TCP, because the server Postgres starts to create its files listens on a socket alone.
   await until('Postgres', () => docker('exec', database, 'pg_isready', '-h', '127.0.0.1'))
-  execFileSync('pnpm', ['db:migrate'], {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      DATABASE_URL: `postgres://postgres:olive@${addressOf(database, 5432)}/postgres`,
-    },
-  })
+}
 
-  const settings = {
-    APP_URL: 'https://olive.example',
-    AUTH_SECRET: randomBytes(32).toString('base64'),
-    SETUP_TOKEN: randomBytes(32).toString('base64'),
-    DATABASE_URL: `postgres://postgres:olive@${database}:5432/postgres`,
-    NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(EARLY_REQUEST)}`,
-  }
-  docker(
-    ...['run', '--detach', '--name', server, '--network', name, '--platform', platform],
-    ...['--publish', '127.0.0.1::3000'],
-    ...Object.entries(settings).flatMap(([key, value]) => ['--env', `${key}=${value}`]),
-    name,
-  )
+const DATABASE_URL = `postgres://postgres:olive@${database}:5432/postgres`
+const SETTINGS = {
+  APP_URL: 'https://olive.example',
+  AUTH_SECRET: randomBytes(32).toString('base64'),
+  SETUP_TOKEN: randomBytes(32).toString('base64'),
+  DATABASE_URL,
+  NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(EARLY_REQUEST)}`,
+}
+
+/**
+ * Runs the image until it ends, and compares how. Nothing of this checkout is
+ * mounted. A server that opens its port is not waited for, since it never ends.
+ */
+async function checkEnding(
+  what: string,
+  {
+    settings = SETTINGS,
+    command = [],
+    status,
+    says,
+  }: {
+    settings?: Record<string, string>
+    command?: string[]
+    status: number
+    says: string
+  },
+) {
+  run(brief, settings, name, ...command)
+  const ending = await until(`the end of ${brief}`, () => {
+    if (logs(brief).includes(PORT_OPENED)) return PORT_OPENED
+    const state = docker('inspect', '--format', '{{.State.Status}} {{.State.ExitCode}}', brief)
+    return state.startsWith('exited ') ? state : undefined
+  })
+  const output = logs(brief)
+  docker('rm', '--force', brief)
+  const passed = ending === `exited ${status}` && output.includes(says)
+  check(what, passed && !output.includes(PORT_OPENED), `${ending}\n${output}`)
+}
+
+async function checkMigrations() {
+  const query = (sql: string) =>
+    docker('exec', database, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-tAc', sql)
+  const journal = new URL('../src/db/migrations/meta/_journal.json', import.meta.url)
+  const { length } = JSON.parse(readFileSync(journal, 'utf8')).entries
+  const migrate = { settings: { DATABASE_URL }, command: ['migrate'] }
+
+  await checkEnding('Refuses to start when it cannot reach the database', {
+    settings: { ...SETTINGS, DATABASE_URL: DATABASE_URL.replace('5432', '1') },
+    status: 1,
+    says: 'The database could not be checked: connect ECONNREFUSED',
+  })
+  await checkEnding('Refuses to start on a database that lacks its migrations', {
+    status: 1,
+    says: `The database is missing ${length} migrations`,
+  })
+  await checkEnding('Migrates an empty database with nothing but the image', {
+    ...migrate,
+    status: 0,
+    says: 'The database is up to date.',
+  })
+  const count = query('select count(*) from drizzle.__drizzle_migrations')
+  check('Applies every migration', count === String(length), `${count} of ${length}`)
+
+  const newer = 'The database has 1 migration that this release does not know'
+  query(`insert into drizzle.__drizzle_migrations (hash, created_at)
+    select 'newer', max(created_at) + 1 from drizzle.__drizzle_migrations`)
+  await checkEnding('Refuses to start on a database a newer release has migrated', {
+    status: 1,
+    says: newer,
+  })
+  await checkEnding('Refuses to migrate that database', { ...migrate, status: 1, says: newer })
+  query(`delete from drizzle.__drizzle_migrations where hash = 'newer'`)
+}
+
+async function checkStart() {
+  run(server, SETTINGS, '--publish', '127.0.0.1::3000', name)
   const page = await until('the setup page', async () => {
     const response = await fetch(`http://${addressOf(server, 3000)}/`, {
       signal: AbortSignal.timeout(30_000),
@@ -144,12 +215,14 @@ try {
     stdio: 'inherit',
   })
   checkContents()
+  await startDatabase()
+  await checkMigrations()
   await checkStart()
 } catch (error) {
-  console.error(logs(server))
+  console.error(logs(brief), logs(server))
   throw error
 } finally {
-  spawnSync('docker', ['rm', '--force', '--volumes', server, database])
+  spawnSync('docker', ['rm', '--force', '--volumes', brief, server, database])
   spawnSync('docker', ['network', 'rm', name])
   spawnSync('docker', ['image', 'rm', name])
 }

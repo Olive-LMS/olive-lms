@@ -1,6 +1,8 @@
 # Database Migrations
 
-`pnpm db:migrate` can run while people are using an installation. A migration
+`pnpm db:migrate`, and the same command as `migrate` in the
+[production image](Production-Image#its-commands), can run while people are using
+an installation. A migration
 that locks a table for a minute stops everyone who needs that table for a
 minute. One that removes a column breaks the release still running.
 
@@ -210,3 +212,14 @@ The detail, hint and context follow the code when Postgres sends them. An error
 raised by the final commit, such as a deferred foreign key, names no migration,
 because it belongs to the transaction they share. After a lock timeout, run it
 again.
+
+It also stops, before changing anything, when the database has a migration that
+the code does not:
+
+```text
+The database has 1 migration that this release does not know, so a newer release has migrated it. Run that release, or a later one.
+```
+
+On your own machine that usually means the database was migrated from another
+branch. Go back to that branch, or
+[start from nothing](Getting-Started#starting-from-nothing).

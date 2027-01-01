@@ -10,10 +10,10 @@ build.
 
 **What a reader must understand:** The work is split into jobs that run at the
 same time: `static`, `unit` in three parts, `build`, `e2e` in three parts that
-all use the one build, and `image`, which builds the production image and starts
-it. `scope` looks at what changed. A change to documentation alone skips the
-builds and the browser tests, and nothing else is ever skipped by guessing which
-tests a change affects.
+all use the one build, and `image`, which builds the production image, migrates
+an empty database with it and starts it. `scope` looks at what changed. A change
+to documentation alone skips the builds and the browser tests, and nothing else
+is ever skipped by guessing which tests a change affects.
 
 The job called `ci` passes only when every other one has. It is the only name
 the branch rules know, so jobs can be added or split without touching the
