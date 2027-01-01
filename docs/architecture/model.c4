@@ -147,6 +147,11 @@ model {
         description 'The time a request is answered at, and reading a form'
         metadata { path ['src/server/clock.ts', 'src/server/form.ts'] }
       }
+      requestLog = code 'Request log' {
+        #shared
+        description 'One line of JSON for each request, saying who asked for what and how it went'
+        metadata { path ['src/instrumentation.ts', 'src/server/request-log.ts'] }
+      }
       db = code 'Database access' {
         description 'The schema, its migrations, and the one connection'
         metadata { path 'src/db' }
