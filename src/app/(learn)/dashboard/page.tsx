@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { getTranslations } from 'next-intl/server'
 import { ActivityFeed } from '@/components/olive/activity-feed'
 import { ContinueStrip } from '@/components/olive/dashboard/continue-strip'
 import { LessonCard } from '@/components/olive/dashboard/lesson-card'
@@ -6,6 +7,7 @@ import { Icon } from '@/components/olive/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { ClientMessages } from '@/i18n/client-messages'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { getDashboard } from '@/server/queries/dashboard'
@@ -23,6 +25,7 @@ import { getDashboard } from '@/server/queries/dashboard'
  */
 export default async function DashboardPage() {
   const user = await requireUser()
+  const t = await getTranslations('dashboard')
   const view = await getDashboard(user.id, requestNow())
 
   return (
@@ -30,23 +33,23 @@ export default async function DashboardPage() {
       <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground-subtle">
-            {view.weekLabel}
+            {view.week.number === null
+              ? view.week.dates
+              : t('week', { number: view.week.number, dates: view.week.dates })}
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-            Weekly Overview
-          </h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t('title')}</h1>
         </div>
         <div className="flex items-center gap-2">
           {/* Filtering isn't built yet: present in the layout, wired to
               nothing, rather than left out of the header entirely. */}
           <Button variant="default" size="sm">
             <Icon name="filters" size={14} aria-hidden />
-            Filters
+            {t('filters')}
           </Button>
           <Button asChild variant="default" size="sm">
             <Link href="/planner">
               <Icon name="calendar" size={14} aria-hidden />
-              Planner
+              {t('planner')}
             </Link>
           </Button>
         </div>
@@ -56,11 +59,9 @@ export default async function DashboardPage() {
         {view.columns.length === 0 && (
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle level={2}>Nothing scheduled this week</CardTitle>
+              <CardTitle level={2}>{t('empty.title')}</CardTitle>
             </CardHeader>
-            <p className="text-sm text-muted-foreground">
-              Lessons from your courses show up here in the week they’re scheduled.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('empty.body')}</p>
           </Card>
         )}
         {view.columns.map((column) => (
@@ -84,7 +85,7 @@ export default async function DashboardPage() {
             </div>
             <div className="mt-3 flex justify-center">
               <Button asChild variant="mint" size="sm">
-                <Link href={column.moreHref}>More lessons</Link>
+                <Link href={column.moreHref}>{t('moreLessons')}</Link>
               </Button>
             </div>
           </Card>
@@ -92,21 +93,25 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle level={2}>Updates</CardTitle>
+            <CardTitle level={2}>{t('updates.title')}</CardTitle>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/notifications">See all</Link>
+              <Link href="/notifications">{t('updates.seeAll')}</Link>
             </Button>
           </CardHeader>
           <ActivityFeed items={view.activity} />
           <div className="mt-3 flex justify-center">
             <Button asChild variant="mint" size="sm">
-              <Link href="/notifications">More activity</Link>
+              <Link href="/notifications">{t('updates.more')}</Link>
             </Button>
           </div>
         </Card>
       </div>
 
-      {view.continueLesson && <ContinueStrip lesson={view.continueLesson} />}
+      {view.continueLesson && (
+        <ClientMessages of={['dashboard']}>
+          <ContinueStrip lesson={view.continueLesson} />
+        </ClientMessages>
+      )}
     </>
   )
 }

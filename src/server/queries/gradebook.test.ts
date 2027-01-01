@@ -52,7 +52,7 @@ vi.mock('@/fixtures/assessment', async (importOriginal) => {
 })
 
 // A course whose progress is entirely under this file's control, built to
-// pin the exact boundary `statusLabel` turns on. No real fixture course
+// pin the exact boundary `isComplete` turns on. No real fixture course
 // reaches 100% for any learner — Donna tops out at 70% on PSY101, the only
 // value this suite checked before — so nothing here could tell
 // `progressPercent >= 100` apart from a threshold anywhere from 71 upward.
@@ -65,7 +65,7 @@ const COMPLETEPROBE_COURSE = vi.hoisted((): Course => ({
   termId: 'trm_2026_spring',
   code: 'CPL100',
   name: 'Completion Probe',
-  tagline: 'Exists only to pin the statusLabel boundary',
+  tagline: 'Exists only to pin the isComplete boundary',
 }))
 
 const COMPLETEPROBE_UNIT = vi.hoisted((): Unit => ({
@@ -376,7 +376,7 @@ describe('getGradebook', () => {
     expect(view.learnerProgram).toBe('Bachelor of Psychology Major')
     // src/server/derive/parity.test.ts already pins PSY101 at 70% for Donna.
     expect(view.progressPercent).toBe(70)
-    expect(view.statusLabel).toBe('In-progress')
+    expect(view.isComplete).toBe(false)
   })
 
   it('labels a course Complete only once every required lesson is done', async () => {
@@ -384,7 +384,7 @@ describe('getGradebook', () => {
     // required lessons.
     const view = (await getGradebook('usr_completeprobe', 'crs_completeprobe', REFERENCE_NOW))!
     expect(view.progressPercent).toBe(100)
-    expect(view.statusLabel).toBe('Complete')
+    expect(view.isComplete).toBe(true)
   })
 
   it('still reads In-progress one required lesson short of Complete', async () => {
@@ -398,7 +398,7 @@ describe('getGradebook', () => {
       REFERENCE_NOW,
     ))!
     expect(view.progressPercent).toBe(99)
-    expect(view.statusLabel).toBe('In-progress')
+    expect(view.isComplete).toBe(false)
   })
 
   it('reads In-progress at 199 of 200, where the displayed percentage says 100', async () => {
@@ -408,7 +408,7 @@ describe('getGradebook', () => {
     // tell this course apart from a finished one.
     const view = (await getGradebook('usr_roundprobe', 'crs_roundprobe', REFERENCE_NOW))!
     expect(view.progressPercent).toBe(100)
-    expect(view.statusLabel).toBe('In-progress')
+    expect(view.isComplete).toBe(false)
   })
 
   it('does not call a course with no required work Complete', async () => {
@@ -418,7 +418,7 @@ describe('getGradebook', () => {
     const view = (await getGradebook('usr_emptyprobe', 'crs_emptyprobe', REFERENCE_NOW))!
     expect(view.chain.map((n) => n.state)).toEqual(['done'])
     expect(view.progressPercent).toBe(0)
-    expect(view.statusLabel).toBe('In-progress')
+    expect(view.isComplete).toBe(false)
   })
 
   it('derives the course letter rather than reading a stored one', async () => {

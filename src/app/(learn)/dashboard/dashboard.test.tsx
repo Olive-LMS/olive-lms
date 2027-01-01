@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { loadDemoDatabase } from '@/test/db'
 import DashboardPage from './page'
 

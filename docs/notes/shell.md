@@ -244,9 +244,9 @@ other surface that needs to know which destination the current URL belongs to.
 **Public surface:** `LEARNER_NAV`, `EDUCATOR_NAV`, `ADMIN_NAV`,
 `NAV_BY_PERSONA` (keyed by `Persona`, `'learn' | 'teach' | 'admin'`),
 `activeNavId(nav, pathname)`, `MOBILE_NAV_LIMIT`, and `mobileNav(nav)` from
-`src/components/olive/shell/nav-config`. `NavItem` is `{ id, label, href,
-icon, matches? }`, where `icon` is an `IconName` from
-`src/components/olive/icon`.
+`src/components/olive/shell/nav-config`. `NavItem` is `{ id, href, icon,
+matches? }`, where `icon` is an `IconName` from `src/components/olive/icon` and
+`id` also names the item's label, `shell.nav.<id>` in the message catalogue.
 
 **What a reader must understand:** `activeNavId` walks every item's `href`
 plus its optional `matches` list and returns the id of whichever prefix is

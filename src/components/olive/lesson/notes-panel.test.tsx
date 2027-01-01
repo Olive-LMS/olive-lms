@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { describe, expect, it, vi } from 'vitest'
 import type { NoteView } from '@/server/queries/lesson'
 import { NotesPanel } from './notes-panel'

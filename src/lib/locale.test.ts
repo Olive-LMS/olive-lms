@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalLocale, isTimeZone, timeZoneNames } from './locale'
+import { canonicalLocale, directionOf, isTimeZone, timeZoneNames } from './locale'
 
 describe('isTimeZone', () => {
   it.each(['Asia/Dubai', 'America/Argentina/Buenos_Aires', 'Asia/Kolkata', 'Europe/Kyiv', 'UTC'])(
@@ -33,5 +33,14 @@ describe('canonicalLocale', () => {
 
   it.each(['', 'en_US', 'english', 'zz-ZZ'])('refuses "%s"', (typed) =>
     expect(canonicalLocale(typed)).toBeNull(),
+  )
+})
+
+describe('directionOf', () => {
+  it.each(['ar', 'ar-AE', 'he', 'fa-IR', 'ur-PK', 'ar-XB'])('writes %s right to left', (locale) =>
+    expect(directionOf(locale)).toBe('rtl'),
+  )
+  it.each(['en', 'de-CH', 'ja', 'en-XA', 'ar-Latn'])('writes %s left to right', (locale) =>
+    expect(directionOf(locale)).toBe('ltr'),
   )
 })

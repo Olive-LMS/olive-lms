@@ -1,0 +1,40 @@
+import assignment from './assignment.json'
+import calendar from './calendar.json'
+import common from './common.json'
+import course from './course.json'
+import courses from './courses.json'
+import dashboard from './dashboard.json'
+import form from './form.json'
+import grades from './grades.json'
+import lesson from './lesson.json'
+import messages from './messages.json'
+import notifications from './notifications.json'
+import planner from './planner.json'
+import profile from './profile.json'
+import search from './search.json'
+import settings from './settings.json'
+import shell from './shell.json'
+import support from './support.json'
+
+/** Every interface string, in English. A file is a namespace: the first part of a message's key. */
+const en = {
+  assignment,
+  calendar,
+  common,
+  course,
+  courses,
+  dashboard,
+  form,
+  grades,
+  lesson,
+  messages,
+  notifications,
+  planner,
+  profile,
+  search,
+  settings,
+  shell,
+  support,
+}
+
+export default en

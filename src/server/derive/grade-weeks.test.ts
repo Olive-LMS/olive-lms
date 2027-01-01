@@ -95,7 +95,6 @@ describe('groupItemsIntoWeeks', () => {
     expect(item.points).toBe(38)
     expect(item.pointsPossible).toBe(40)
     expect(item.percent).toBe(95)
-    expect(item.rangeLabel).toBe('0 - 40')
     // Neither is asserted anywhere else in this file — a hardcoded
     // `feedback: null` or a `name` swapped for the category's own name would
     // both pass every other test here.
@@ -106,7 +105,7 @@ describe('groupItemsIntoWeeks', () => {
   it('labels an item with the weight of the category it belongs to', () => {
     const week3 = psyWeeks().find((w) => w.weekNumber === 3)!
     expect(week3.items[0]!.categoryName).toBe('Assignments')
-    expect(week3.items[0]!.weightLabel).toBe('40%')
+    expect(week3.items[0]!.weight).toBe(40)
   })
 
   it('leaves an ungraded item pending rather than scoring it zero', () => {

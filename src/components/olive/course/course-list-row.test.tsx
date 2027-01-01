@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { CourseListRow } from './course-list-row'
 import type { CourseListCourse } from '@/server/queries/course-list'

@@ -55,8 +55,10 @@ Skip `pnpm db:seed`. With no accounts in the database, every page leads to
 creates its first administrator, and then closes for good.
 
 The time zone is an IANA name, such as `Asia/Dubai`, and the locale a language
-tag, such as `en-GB`. A name the server does not know is refused. Olive stores
-both but does not use them: every date on screen is in UTC. Running
+tag, such as `en-GB`. A name the server does not know is refused. The locale sets
+the language and reading direction of the page; the words are in English, which is
+the only [catalogue](Interface-Text) there is. Olive stores the time zone but does
+not use it: every date on screen is in UTC. Running
 `pnpm db:migrate` on an installation already in use puts its institution in
 `UTC` and `en`.
 

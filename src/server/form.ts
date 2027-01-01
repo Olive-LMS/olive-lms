@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 import { z } from 'zod'
 import type { FormState } from '@/lib/form-state'
 import type { Result } from '@/server/operations/operation'
@@ -25,10 +26,14 @@ export function saved(done: string): FormState {
 }
 
 /**
- * Answers a form with what its operation did. A refusal with nothing to say is
- * the page an unknown address gets; any other is shown beside the button.
+ * Answers a form with what its operation did, in the institution's language. A
+ * refusal with nothing to say is the page an unknown address gets; any other is
+ * shown beside the button.
  */
-export function answer<T>(result: Result<T>, done: (value: T) => string): FormState {
+export async function answer<T>(result: Result<T>, done: (value: T) => string): Promise<FormState> {
   if (result.ok) return saved(done(result.value))
-  return result.refusal.message === undefined ? notFound() : refuse(result.refusal.message)
+  const { message, values } = result.refusal
+  if (message === undefined) notFound()
+  const t = await getTranslations()
+  return refuse(t(message, values))
 }

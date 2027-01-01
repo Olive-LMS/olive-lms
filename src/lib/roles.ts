@@ -2,11 +2,11 @@
 export const ROLES = ['learner', 'educator', 'admin'] as const
 export type Role = (typeof ROLES)[number]
 
-export type Workspace = { label: string; href: string }
+export type Workspace = { id: 'learning' | 'teaching' | 'administration'; href: string }
 
-const LEARNING: Workspace = { label: 'Learning', href: '/dashboard' }
-const TEACHING: Workspace = { label: 'Teaching', href: '/teaching' }
-const ADMINISTRATION: Workspace = { label: 'Administration', href: '/admin' }
+const LEARNING: Workspace = { id: 'learning', href: '/dashboard' }
+const TEACHING: Workspace = { id: 'teaching', href: '/teaching' }
+const ADMINISTRATION: Workspace = { id: 'administration', href: '/admin' }
 
 const WORKSPACES: Record<Role, readonly Workspace[]> = {
   learner: [LEARNING],

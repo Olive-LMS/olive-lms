@@ -116,8 +116,8 @@ export type AssignmentView = {
   name: string
   pointsPossible: number
   dueLabel: string
-  /** What happens to late work, in a sentence. */
-  lateLabel: string
+  /** What happens to late work. `until` is set when it is taken for a while. */
+  late: { kind: 'accepted' | 'refused' } | { kind: 'until'; until: string }
   instructions: RichText | null
   accepts: { text: boolean; link: boolean; files: boolean }
   status: HandInStatus
@@ -185,12 +185,12 @@ export async function getAssignment(
     name: item.name,
     pointsPossible: item.pointsPossible,
     dueLabel: formatDeadline(item.dueAt),
-    lateLabel:
+    late:
       closes === null
-        ? 'Late work is accepted, and shown as late.'
+        ? { kind: 'accepted' }
         : closes === item.dueAt
-          ? 'Late work isn’t accepted.'
-          : `Late work is accepted until ${formatDeadline(closes)}.`,
+          ? { kind: 'refused' }
+          : { kind: 'until', until: formatDeadline(closes) },
     instructions: assignment.instructions,
     accepts: {
       text: assignment.acceptsText,

@@ -3,22 +3,24 @@ import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { notes } from '@/db/schema'
 import { openLesson } from '@/server/queries/enrollment'
-import { invalid, ok, refused, type Actor, type Result } from './operation'
+import { invalid, ok, refused, type Actor, type MessageKey, type Result } from './operation'
 
 export type Note = typeof notes.$inferSelect
 
 const noteBody = z
   .string()
   .trim()
-  .min(1, 'Write something first.')
-  .max(5000, 'Keep a note under 5,000 characters.')
+  .min(1, 'lesson.notes.blank' satisfies MessageKey)
+  .max(5000, 'lesson.notes.tooLong' satisfies MessageKey)
+
+const NO_SUCH_PLACE = 'lesson.video.noSuchPlace' satisfies MessageKey
 
 /** Whole seconds into a video. */
 export const videoPosition = z
-  .number()
-  .int()
-  .min(0)
-  .max(24 * 60 * 60)
+  .number(NO_SUCH_PLACE)
+  .int(NO_SUCH_PLACE)
+  .min(0, NO_SUCH_PLACE)
+  .max(24 * 60 * 60, NO_SUCH_PLACE)
 
 const newNote = z.object({
   lessonId: z.string(),
@@ -58,7 +60,7 @@ const myNote = (actor: Actor, lessonId: string, noteId: string) =>
 
 const GONE = {
   code: 'not_found',
-  message: 'That note is no longer here. Reload the page.',
+  message: 'lesson.notes.gone' satisfies MessageKey,
 } as const
 
 const changedNote = z.object({ lessonId: z.string(), noteId: z.string(), body: noteBody })

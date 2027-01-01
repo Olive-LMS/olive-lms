@@ -1,8 +1,9 @@
 import type { IconName } from '@/components/olive/icon'
+import type { Messages } from '@/i18n/catalogue'
 
 export type NavItem = {
-  id: string
-  label: string
+  /** Also names the item's label, in the catalogue under `shell.nav`. */
+  id: keyof Messages['shell']['nav']
   href: string
   icon: IconName
   /**
@@ -19,18 +20,16 @@ export type Persona = 'learn' | 'teach' | 'admin'
 export const LEARNER_NAV: readonly NavItem[] = [
   {
     id: 'dashboard',
-    label: 'Dashboard',
     href: '/dashboard',
     icon: 'graduate',
     matches: ['/notifications'],
   },
-  { id: 'courses', label: 'Courses', href: '/courses', icon: 'book', matches: ['/search'] },
-  { id: 'planner', label: 'Planner', href: '/planner', icon: 'calendar' },
-  { id: 'messages', label: 'Messages', href: '/messages', icon: 'community' },
-  { id: 'grades', label: 'Grades', href: '/grades', icon: 'list' },
+  { id: 'courses', href: '/courses', icon: 'book', matches: ['/search'] },
+  { id: 'planner', href: '/planner', icon: 'calendar' },
+  { id: 'messages', href: '/messages', icon: 'community' },
+  { id: 'grades', href: '/grades', icon: 'list' },
   {
     id: 'settings',
-    label: 'Settings',
     href: '/settings',
     icon: 'gear',
     matches: ['/profile', '/support'],
@@ -38,19 +37,19 @@ export const LEARNER_NAV: readonly NavItem[] = [
 ]
 
 export const EDUCATOR_NAV: readonly NavItem[] = [
-  { id: 'teaching', label: 'Teaching', href: '/teaching', icon: 'graduate' },
-  { id: 'content', label: 'Content', href: '/teaching/content', icon: 'book' },
-  { id: 'grading', label: 'Grading', href: '/teaching/grading', icon: 'list' },
-  { id: 'roster', label: 'Roster', href: '/teaching/roster', icon: 'community' },
-  { id: 'insights', label: 'Insights', href: '/teaching/insights', icon: 'doc' },
+  { id: 'teaching', href: '/teaching', icon: 'graduate' },
+  { id: 'content', href: '/teaching/content', icon: 'book' },
+  { id: 'grading', href: '/teaching/grading', icon: 'list' },
+  { id: 'roster', href: '/teaching/roster', icon: 'community' },
+  { id: 'insights', href: '/teaching/insights', icon: 'doc' },
 ]
 
 export const ADMIN_NAV: readonly NavItem[] = [
-  { id: 'organization', label: 'Org', href: '/admin', icon: 'gear' },
-  { id: 'people', label: 'People', href: '/admin/people', icon: 'community' },
-  { id: 'catalog', label: 'Catalog', href: '/admin/catalog', icon: 'book' },
-  { id: 'identity', label: 'Identity', href: '/admin/identity', icon: 'lock' },
-  { id: 'operations', label: 'Ops', href: '/admin/operations', icon: 'cloud' },
+  { id: 'organization', href: '/admin', icon: 'gear' },
+  { id: 'people', href: '/admin/people', icon: 'community' },
+  { id: 'catalog', href: '/admin/catalog', icon: 'book' },
+  { id: 'identity', href: '/admin/identity', icon: 'lock' },
+  { id: 'operations', href: '/admin/operations', icon: 'cloud' },
 ]
 
 export const NAV_BY_PERSONA: Record<Persona, readonly NavItem[]> = {

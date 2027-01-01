@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import type { PlannerView } from '@/server/queries/planner'
 import { PlannerEventCard } from './event-card'
@@ -59,6 +60,7 @@ const HATCH_BACKGROUND_IMAGE =
  * relative to `.day-events` itself) does.
  */
 export function PlannerDayGrid({ view }: { view: PlannerView }) {
+  const t = useTranslations('planner')
   const { dayHeading, hours, dayEvents, nowLine, gridHeightPx } = view
 
   return (
@@ -67,7 +69,7 @@ export function PlannerDayGrid({ view }: { view: PlannerView }) {
         {dayHeading}
       </h2>
       {dayEvents.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">Nothing scheduled today.</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{t('emptyDay')}</p>
       ) : (
         <div
           data-day-events

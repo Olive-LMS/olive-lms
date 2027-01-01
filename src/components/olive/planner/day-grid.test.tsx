@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { describe, expect, it } from 'vitest'
 import { PlannerDayGrid } from './day-grid'
 import type { PlannerView } from '@/server/queries/planner'
@@ -7,7 +7,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
   view: 'day',
   dateIso: '2026-05-20',
   dayHeading: 'Wednesday, 20 May 2026',
-  weekHeading: 'Week of Monday, 18 May 2026 – Friday, 22 May 2026',
+  week: { start: 'Monday, 18 May 2026', end: 'Friday, 22 May 2026' },
   hours: [
     { hour: 8, label: '08am', topPx: 0 },
     { hour: 9, label: '09am', topPx: 80 },
@@ -17,7 +17,6 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
       id: 'e1',
       title: 'Foundations',
       kind: 'lecture',
-      kindLabel: 'Lecture',
       timeLabel: '9am, 20 May',
       courseCode: 'PSY101',
       href: '/x',

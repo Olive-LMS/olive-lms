@@ -19,7 +19,7 @@ export type GradebookView = {
   learnerProgram: string
   progressPercent: number
   chain: ChainNode[]
-  statusLabel: string
+  isComplete: boolean
   /** The letter, or an em-dash when nothing in the course is graded. */
   gradeLabel: string
   weeks: GradeWeekView[]
@@ -121,7 +121,7 @@ export async function getGradebook(
       title: u.title,
       state: states[u.id]!,
     })),
-    statusLabel: isComplete ? 'Complete' : 'In-progress',
+    isComplete,
     gradeLabel: courseGrade ? courseGrade.letter : '—',
     weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn),
     handInHrefs: Object.fromEntries(

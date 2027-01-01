@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/olive/icon'
 import { ThemeToggle } from '@/components/olive/theme-toggle'
@@ -27,13 +28,14 @@ import { activeNavId, mobileNav, type NavItem } from './nav-config'
  * picking up the slack. `text-primary-strong` measures 6.56:1 on `--card`.
  */
 export function MobileNav({ nav }: { nav: readonly NavItem[] }) {
+  const t = useTranslations('shell')
   const pathname = usePathname()
   const active = activeNavId(nav, pathname)
   const items = mobileNav(nav)
 
   return (
     <nav
-      aria-label="Primary, compact"
+      aria-label={t('landmarks.compact')}
       className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t border-border bg-card md:hidden"
     >
       {items.map((item) => {
@@ -51,7 +53,7 @@ export function MobileNav({ nav }: { nav: readonly NavItem[] }) {
             )}
           >
             <Icon name={item.icon} size={20} aria-hidden />
-            <span>{item.label}</span>
+            <span>{t(`nav.${item.id}`)}</span>
           </Link>
         )
       })}

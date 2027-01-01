@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { NotificationRow } from '@/components/olive/notifications/notification-row'
@@ -10,11 +11,12 @@ import { getNotifications } from '@/server/queries/notifications'
  */
 export default async function NotificationsPage() {
   const user = await requireUser()
+  const t = await getTranslations('notifications')
   const { rows } = await getNotifications(user.id, requestNow())
 
   return (
     <>
-      <h1 className="text-[22px] font-extrabold tracking-tight">Notifications</h1>
+      <h1 className="text-[22px] font-extrabold tracking-tight">{t('title')}</h1>
       {rows.length === 0 ? (
         <div className="mt-6">
           <NotificationsEmpty />

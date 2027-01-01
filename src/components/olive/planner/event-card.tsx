@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import type { PlannerEvent } from '@/server/queries/planner'
 
@@ -45,22 +46,13 @@ const KIND_BADGE_VARIANT: Record<PlannerEvent['kind'], 'blue' | 'green' | 'red' 
  * pixel values, not a sibling component's.
  */
 export function PlannerEventCard({ event }: { event: PlannerEvent }) {
-  const {
-    timeLabel,
-    kind,
-    kindLabel,
-    title,
-    courseCode,
-    href,
-    topPx,
-    heightPx,
-    column,
-    columnCount,
-  } = event
+  const t = useTranslations('planner.event')
+  const { timeLabel, kind, title, courseCode, href, topPx, heightPx, column, columnCount } = event
+  const kindLabel = t(`kind.${kind}`)
   return (
     <Link
       href={href}
-      aria-label={`${timeLabel}, ${kindLabel}, ${title}, ${courseCode}`}
+      aria-label={t('name', { time: timeLabel, kind: kindLabel, title, course: courseCode })}
       className="absolute block overflow-hidden rounded-md bg-card px-3.5 py-2.5 shadow-card-lg transition-transform hover:-translate-y-px"
       style={{
         top: topPx,

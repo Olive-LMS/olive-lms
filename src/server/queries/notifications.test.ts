@@ -108,9 +108,9 @@ describe('getNotifications', () => {
 
   it('labels each row relative to the clock it was given, not the system one', async () => {
     const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
-    expect(rows[0]!.timeLabel).toBe('Just now')
+    expect(rows[0]!.ago).toEqual({ unit: 'now', count: 0 })
     const later = await getNotifications('usr_donna', '2026-05-21T10:00:00.000Z')
-    expect(later.rows[0]!.timeLabel).toBe('Yesterday')
+    expect(later.rows[0]!.ago).toEqual({ unit: 'yesterday', count: 1 })
   })
 
   it('labels a read row from when it happened, not from when it was read', async () => {
@@ -122,7 +122,7 @@ describe('getNotifications', () => {
     const { rows } = await getNotifications('usr_donna', REFERENCE_NOW)
     const read = rows.find((r) => r.id === 'ntf_donna_grade_1')!
     expect(read.isUnread).toBe(false)
-    expect(read.timeLabel).toBe('2 hours ago')
+    expect(read.ago).toEqual({ unit: 'hour', count: 2 })
   })
 
   it('returns an empty view for a learner with nothing', async () => {

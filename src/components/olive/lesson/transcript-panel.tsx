@@ -1,5 +1,7 @@
+import { useTranslations } from 'next-intl'
+import { ClientMessages } from '@/i18n/client-messages'
 import type { CueView } from '@/server/queries/lesson'
-import { SeekButton } from './video-context'
+import { SeekButton } from './seek-button'
 
 /**
  * The video's transcript, one line per cue. `getLesson` already sorts
@@ -17,25 +19,28 @@ import { SeekButton } from './video-context'
  * mode the notes panel avoids by omitting its own non-functional controls.
  */
 export function TranscriptPanel({ cues }: { cues: readonly CueView[] }) {
+  const t = useTranslations('lesson')
   return (
     <div className="rounded-md bg-card p-5 shadow-[0_0_0_1px_var(--border)]">
-      <h2 className="mb-2.5 text-[15px] font-bold text-foreground">Video transcript</h2>
-      <ul role="list">
-        {cues.map((cue) => (
-          <li
-            key={cue.id}
-            className="grid grid-cols-[48px_1fr] gap-3.5 py-1.5 text-[13px] leading-[1.55]"
-          >
-            <SeekButton
-              seconds={cue.atSeconds}
-              className="self-start text-left text-xs font-semibold text-muted-foreground-subtle underline-offset-2 hover:underline"
+      <h2 className="mb-2.5 text-[15px] font-bold text-foreground">{t('transcript')}</h2>
+      <ClientMessages of={['lesson']}>
+        <ul role="list">
+          {cues.map((cue) => (
+            <li
+              key={cue.id}
+              className="grid grid-cols-[48px_1fr] gap-3.5 py-1.5 text-[13px] leading-[1.55]"
             >
-              {cue.timeLabel}
-            </SeekButton>
-            <span className="text-foreground">{cue.text}</span>
-          </li>
-        ))}
-      </ul>
+              <SeekButton
+                seconds={cue.atSeconds}
+                className="self-start text-left text-xs font-semibold text-muted-foreground-subtle underline-offset-2 hover:underline"
+              >
+                {cue.timeLabel}
+              </SeekButton>
+              <span className="text-foreground">{cue.text}</span>
+            </li>
+          ))}
+        </ul>
+      </ClientMessages>
     </div>
   )
 }

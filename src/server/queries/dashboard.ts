@@ -13,13 +13,7 @@ import type { ActivityKind, LessonKind, LessonProgress } from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
 import { enrolledCourses, isOpen } from './enrollment'
 import { currentTerm, isWithin } from './terms'
-import {
-  formatDateSpan,
-  formatDurationLabel,
-  formatEventTime,
-  formatRelative,
-  formatWeekLabel,
-} from '@/lib/format'
+import { formatDateSpan, formatEventTime, timeSince, weekOfTerm, type Ago } from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
 
 export type DashboardLesson = {
@@ -28,7 +22,7 @@ export type DashboardLesson = {
   ordinal: number
   title: string
   scheduledLabel: string
-  durationLabel: string
+  durationSeconds: number
   status: 'complete' | 'in-progress' | 'available'
   progress: number
   kind: LessonKind
@@ -46,7 +40,7 @@ export type DashboardColumn = {
 export type ActivityRowView = {
   id: string
   body: string
-  agoLabel: string
+  ago: Ago
   kind: ActivityKind
   href: string
 }
@@ -55,12 +49,14 @@ export type ContinueView = {
   href: string
   courseName: string
   lessonTitle: string
-  lessonLabel: string
+  ordinal: number
+  durationSeconds: number
   progress: number
 }
 
 export type DashboardView = {
-  weekLabel: string
+  /** `number` is which week of the term it is, or null outside one. */
+  week: { number: number | null; dates: string }
   columns: DashboardColumn[]
   activity: ActivityRowView[]
   continueLesson: ContinueView | null
@@ -117,7 +113,8 @@ async function findContinueLesson(userId: string): Promise<ContinueView | null> 
     href: lessonHref(course.id, unit.id, lesson.id),
     courseName: course.name,
     lessonTitle: lesson.title,
-    lessonLabel: `Lesson ${lesson.ordinal} · ${formatDurationLabel(lesson.durationSeconds)}`,
+    ordinal: lesson.ordinal,
+    durationSeconds: lesson.durationSeconds,
     progress: deriveLessonProgress(lesson, progress),
   }
 }
@@ -178,7 +175,7 @@ async function findWeekColumns(
       ordinal: lesson.ordinal,
       title: lesson.title,
       scheduledLabel: formatEventTime(startsAt),
-      durationLabel: formatDurationLabel(lesson.durationSeconds),
+      durationSeconds: lesson.durationSeconds,
       status: lessonStatus(progress),
       progress: deriveLessonProgress(lesson, progress ?? undefined),
       kind: lesson.kind,
@@ -209,18 +206,18 @@ export async function getDashboard(userId: string, now: string): Promise<Dashboa
   // Outside a term there is no week number to give: counting on from the last
   // one would head the summer break "Week 24".
   const { start, end } = currentWeekWindow(now)
-  const weekLabel =
+  const week =
     term && isWithin(term, now)
-      ? formatWeekLabel(term.startsOn, now)
-      : formatDateSpan(start, end - DAY_MS)
+      ? weekOfTerm(term.startsOn, now)
+      : { number: null, dates: formatDateSpan(start, end - DAY_MS) }
 
   return {
-    weekLabel,
+    week,
     columns,
     activity: activity.map((event) => ({
       id: event.id,
       body: event.body,
-      agoLabel: formatRelative(event.occurredAt, now),
+      ago: timeSince(event.occurredAt, now),
       kind: event.kind,
       // Every activity row opens the same notifications list in the design,
       // regardless of what the row is about.

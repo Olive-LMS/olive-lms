@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { Disclosure } from '@/components/olive/form/disclosure'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
@@ -8,13 +9,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { JourneyUnit } from '@/server/queries/course-detail'
-
-const STATE_LABEL: Record<JourneyUnit['state'], string> = {
-  done: 'Complete',
-  current: 'In progress',
-  available: 'Available',
-  locked: 'Locked',
-}
 
 /**
  * Every row shares this geometry: a 44px node column and a 1fr label column
@@ -93,7 +87,7 @@ function JourneyNode({ unit }: { unit: JourneyUnit }) {
  * incomplete lesson. `getCourseDetail` decides which unit that is, so
  * `CourseJourney` only has to ask whether the unit it was handed has one.
  *
- * The bold line is the lesson's kind (`detail.badge` — "Practice", "Video",
+ * The bold line is the lesson's kind (`detail.kind` — "Practice", "Video",
  * …), not its title: that is the design's own hierarchy — `.lbl` is the
  * card's bold primary line, `.desc` beneath it is muted — so putting the
  * lesson title in bold and demoting the kind to a pill would invert it. The
@@ -108,6 +102,7 @@ function JourneyNode({ unit }: { unit: JourneyUnit }) {
  * inventing one would be presenting a fact `getCourseDetail` never derived.
  */
 function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']> }) {
+  const t = useTranslations('course.journey')
   return (
     <div className={cn(ROW_GRID, 'pb-3')}>
       <div aria-hidden="true" />
@@ -116,14 +111,16 @@ function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']>
         className="flex items-center justify-between gap-3 rounded-md bg-muted px-4 py-3 shadow-[0_0_0_1px_var(--border)]"
       >
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-bold text-foreground">{detail.badge}</p>
+          <p className="truncate text-[13px] font-bold text-foreground">
+            {t(`kind.${detail.kind}`)}
+          </p>
           <p className="mt-0.5 truncate text-[11px] text-muted-foreground-subtle">
             {[detail.label, detail.description].filter(Boolean).join(' — ')}
           </p>
         </div>
         <Button asChild variant="olive" size="sm" className="shrink-0">
           <Link href={detail.href}>
-            Start
+            {t('open')}
             <Icon name="caret-right" size={12} aria-hidden />
           </Link>
         </Button>
@@ -134,13 +131,13 @@ function UnitDetailCard({ detail }: { detail: NonNullable<JourneyUnit['detail']>
 
 /** Every lesson in an open unit, folded, so finished ones can be gone back to. */
 function UnitLessons({ unit }: { unit: JourneyUnit }) {
-  const count = unit.lessons.length
+  const t = useTranslations('course.journey')
   return (
     <div className={cn(ROW_GRID, 'pb-2')}>
       <div aria-hidden="true" />
       <Disclosure
-        label={`${count} ${count === 1 ? 'lesson' : 'lessons'}`}
-        about={`in ${unit.title}`}
+        label={t('lessons', { count: unit.lessons.length })}
+        about={t('lessonsIn', { unit: unit.title })}
       >
         <ol className="flex flex-col gap-2.5">
           {unit.lessons.map((lesson) => (
@@ -156,7 +153,7 @@ function UnitLessons({ unit }: { unit: JourneyUnit }) {
                 className="min-w-0 font-semibold underline-offset-2 hover:underline"
               >
                 {lesson.title}
-                {lesson.completed && <span className="sr-only">, completed</span>}
+                {lesson.completed && <span className="sr-only">{t('completed')}</span>}
               </Link>
             </li>
           ))}
@@ -215,6 +212,8 @@ export function CourseJourney({
   units: readonly JourneyUnit[]
   courseId: string
 }) {
+  const common = useTranslations('common')
+  const t = useTranslations('course.journey')
   const climbing = units.slice().reverse()
 
   return (
@@ -227,7 +226,7 @@ export function CourseJourney({
 
       <JourneyCap
         illustration={<CourseSummit size={48} />}
-        label="Course complete"
+        label={t('end')}
         labelClassName="bg-primary text-primary-foreground"
         className="pb-1"
       />
@@ -236,7 +235,11 @@ export function CourseJourney({
         {climbing.map((unit) => (
           <li
             key={unit.id}
-            aria-label={`Unit ${unit.ordinal}, ${unit.title}, ${STATE_LABEL[unit.state]}`}
+            aria-label={t('unit', {
+              ordinal: unit.ordinal,
+              title: unit.title,
+              state: common(`unitState.${unit.state}`),
+            })}
           >
             <div className={cn(ROW_GRID, 'py-2.5')}>
               <JourneyNode unit={unit} />
@@ -249,7 +252,7 @@ export function CourseJourney({
                 {unit.title}
                 {unit.state === 'current' && (
                   <Badge variant="yellow" className="ml-2.5 align-middle">
-                    {STATE_LABEL.current}
+                    {common('unitState.current')}
                   </Badge>
                 )}
               </span>
@@ -262,7 +265,7 @@ export function CourseJourney({
 
       <JourneyCap
         illustration={<CourseStart size={50} />}
-        label="Course start"
+        label={t('start')}
         labelClassName="bg-pill-yellow text-pill-yellow-foreground"
         className="pt-1"
       />

@@ -27,6 +27,10 @@ pnpm check:image  # after a change to how Olive is built or started; needs Docke
 - `DESIGN.md` is how a screen should look and read. Follow it, and hand it to
   any tool or agent that builds one. A token added to `theme.css` goes there
   too; a test compares them.
+- Interface text lives in `src/i18n/messages/en/`, not in a component. Read it with
+  `useTranslations` or `getTranslations`, and write a sentence with a value in it
+  as one message. `pnpm lint` refuses text in the code, apart from the folders
+  `eslint.config.mjs` lists; the wiki's Interface Text page says how.
 - Icons come from `lucide-react` via `src/components/olive/icon.tsx`.
   Do not add bespoke SVG icons; the only hand-authored SVGs are the two
   brand illustrations in `src/components/olive/illustrations/`.

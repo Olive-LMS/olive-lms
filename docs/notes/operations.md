@@ -16,10 +16,12 @@ input is looked at. Then it parses the input with its own schema, refuses what
 the stored rows do not allow, and writes.
 
 The action in front of it starts with `requireUser()`, reads the fields, and
-returns `answer(result, (value) => '…')`. Reading a field means giving it its
+returns `answer(result, (value) => t('…'))`. Reading a field means giving it its
 type, such as an empty box becoming `null`; whether the value is acceptable is
-the operation's question. The words for a success belong to the action, and the
-words for a refusal to the operation.
+the operation's question. The message for a success belongs to the action, and the
+message for a refusal to the operation. Both name one in the catalogue: an operation
+gives its key, such as `lesson.notes.blank`, as does its schema for each thing that
+can be wrong, and `answer` puts it into the institution's language.
 
 **How to use it:** Test an operation with plain values, against the in-process
 database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing

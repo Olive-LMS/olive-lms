@@ -1,0 +1,32 @@
+{
+  "title": "Gradebook",
+  "empty": "Grades will show up here once you’re enrolled in a course.",
+  "courses": "Courses",
+  "weeks": "Weekly grades",
+  "status": {
+    "label": "Course status",
+    "complete": "Complete",
+    "inProgress": "In-progress"
+  },
+  "grade": "Course grade",
+  "chain": {
+    "unit": "Unit {ordinal, number}, {title}, {state}",
+    "progress": "Course progress: {progress, number, percent}"
+  },
+  "week": {
+    "title": "Week {number, number}",
+    "passed": "Passed",
+    "notPassed": "Not passed",
+    "columns": {
+      "item": "Grade item",
+      "grade": "Grade",
+      "range": "Range",
+      "percentage": "Percentage",
+      "status": "Status",
+      "weight": "Weightage",
+      "feedback": "Feedback"
+    },
+    "range": "0 - {possible, number}",
+    "ungraded": "Not yet graded"
+  }
+}

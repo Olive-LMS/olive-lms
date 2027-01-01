@@ -30,7 +30,7 @@ describe('activeNavId', () => {
   it('does not match a path that merely shares a textual prefix', () => {
     // '/administration' starts with '/admin' as a string but is not inside it
     // as a route. Without the separator check, a plain startsWith would light
-    // the Org item on a page that has nothing to do with it.
+    // the Organization item on a page that has nothing to do with it.
     expect(activeNavId(ADMIN_NAV, '/administration')).toBeNull()
   })
 
@@ -40,10 +40,10 @@ describe('activeNavId', () => {
 
   it('prefers the longest matching prefix', () => {
     const nav = [
-      { id: 'org', label: 'Org', href: '/admin', icon: 'gear' },
-      { id: 'users', label: 'Users', href: '/admin/users', icon: 'community' },
+      { id: 'organization', href: '/admin', icon: 'gear' },
+      { id: 'people', href: '/admin/users', icon: 'community' },
     ] as const
-    expect(activeNavId(nav, '/admin/users/42')).toBe('users')
+    expect(activeNavId(nav, '/admin/users/42')).toBe('people')
   })
 
   it('resolves every persona nav without collisions', () => {

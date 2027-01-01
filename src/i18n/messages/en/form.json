@@ -1,0 +1,37 @@
+{
+  "saving": "Saving…",
+  "file": {
+    "offline": "The upload didn’t get through. Remove it and try again.",
+    "wait": "Wait for the upload to finish.",
+    "removeFailed": "Remove the file that didn’t upload.",
+    "tooMany": "Choose at most {max, number}.",
+    "required": "Choose a file.",
+    "tooLarge": "Files can be at most {limit, number} MB.",
+    "empty": "That file is empty.",
+    "uploadingFile": "Uploading {name}",
+    "removeFile": "Remove {name}",
+    "remove": "Remove",
+    "uploading": "Uploading.",
+    "failed": "A file didn’t upload.",
+    "ready": "{count, plural, one {# file} other {# files}} ready.",
+    "signInAgain": "Sign in again, then choose the file.",
+    "notYourCourse": "That course isn’t one of yours.",
+    "noName": "The file has no name.",
+    "unreadableName": "The file’s name can’t be read.",
+    "tooManyWaiting": "You have too many uploads waiting. Try again tomorrow."
+  },
+  "richText": {
+    "formatting": "Formatting",
+    "bold": "Bold",
+    "italic": "Italic",
+    "heading": "Heading",
+    "subheading": "Subheading",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "quote": "Quote",
+    "link": "Link",
+    "undo": "Undo",
+    "redo": "Redo",
+    "linkPrompt": "Link address. Leave it empty to remove the link."
+  }
+}

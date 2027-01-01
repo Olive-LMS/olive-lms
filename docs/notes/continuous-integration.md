@@ -23,9 +23,10 @@ repository's settings. A job that was skipped or cancelled counts as failed.
 same scripts. `E2E_PORT` gives a browser run its own ports and databases, so
 several checkouts on one machine can test at once.
 
-The browser suite starts two servers from the one build. The first holds the
+The browser suite starts three servers from the one build. The first holds the
 demo. The second, 1000 ports higher, has a database with no accounts in it,
-because `/setup` closes for good at the first account.
+because `/setup` closes for good at the first account. The third, 2000 ports
+higher, is the demo in a pseudo-locale: see `interface-text.md`.
 
 **Gotchas:** `scope` refuses an edit to a migration that is already on the
 branch being merged into, because somebody's database has run it. `static`

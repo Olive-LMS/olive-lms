@@ -1,21 +1,18 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { plannerHref } from '@/lib/routes'
 import { cn } from '@/lib/utils'
+import type { PlannerKind } from '@/server/queries/planner'
 
 /**
  * The design's four working chips, in render order — the source mock's own
  * leading "Filters" chip (opens a menu that doesn't exist) and trailing
  * "Assignments" chip (wired to nothing at all, no `onClick` even in the
  * mock) are both left out rather than reproduced non-functional: neither
- * corresponds to a kind `getPlanner`'s own `FILTERABLE` list recognises, and
+ * corresponds to a `PlannerKind`, and
  * this screen has no client state for either one to open or toggle.
  */
-const FILTERS: readonly { label: string; kind: string }[] = [
-  { label: 'All', kind: 'all' },
-  { label: 'Lectures', kind: 'lecture' },
-  { label: 'Labs', kind: 'lab' },
-  { label: 'Exams', kind: 'exam' },
-]
+const KINDS = ['all', 'lecture', 'lab', 'exam'] as const satisfies readonly PlannerKind[]
 
 /**
  * The planner's kind filter, as a row of links rather than buttons: this
@@ -40,16 +37,17 @@ export function PlannerFilters({
 }: {
   dateIso: string
   view: 'day' | 'week'
-  activeKind: string
+  activeKind: PlannerKind
 }) {
+  const t = useTranslations('planner.filter')
   return (
-    <nav aria-label="Filter events" className="mb-5 flex flex-wrap items-center gap-2">
-      {FILTERS.map((filter) => {
-        const isActive = filter.kind === activeKind
+    <nav aria-label={t('label')} className="mb-5 flex flex-wrap items-center gap-2">
+      {KINDS.map((kind) => {
+        const isActive = kind === activeKind
         return (
           <Link
-            key={filter.kind}
-            href={plannerHref({ view, date: dateIso, kind: filter.kind })}
+            key={kind}
+            href={plannerHref({ view, date: dateIso, kind })}
             aria-current={isActive ? 'true' : undefined}
             className={cn(
               'rounded-full px-3.5 py-[7px] text-xs font-semibold leading-none',
@@ -58,7 +56,7 @@ export function PlannerFilters({
                 : 'bg-card text-foreground shadow-[0_0_0_1px_var(--border)] hover:bg-muted',
             )}
           >
-            {filter.label}
+            {t(kind)}
           </Link>
         )
       })}

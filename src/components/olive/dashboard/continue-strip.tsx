@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { durationParts } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ContinueView } from '@/server/queries/dashboard'
 
@@ -43,6 +45,9 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * from one, so the strip is the element that yields.
  */
 export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
+  const common = useTranslations('common')
+  const t = useTranslations('dashboard.continue')
+  const format = useFormatter()
   const [dismissed, setDismissed] = useState(false)
   if (dismissed) return null
 
@@ -64,7 +69,7 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
 
       <div
         role="region"
-        aria-label="Continue learning"
+        aria-label={t('label')}
         className={cn(
           'fixed z-20 flex items-center gap-3 rounded-[14px] bg-card py-2.5 pl-4 pr-[60px]',
           'shadow-strip',
@@ -75,7 +80,10 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
           <p className="truncate text-[13px] font-bold text-foreground">{lesson.courseName}</p>
           <p className="truncate text-xs text-muted-foreground-subtle">{lesson.lessonTitle}</p>
           <p className="text-[10px] font-semibold text-muted-foreground-subtle">
-            {lesson.lessonLabel}
+            {t('lesson', {
+              ordinal: lesson.ordinal,
+              duration: common('duration', durationParts(lesson.durationSeconds)),
+            })}
           </p>
         </div>
         <div className="hidden items-center gap-2 sm:flex">
@@ -89,22 +97,22 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
               quantity and there is no reason for two phrasings of it. */}
           <Progress
             value={lesson.progress}
-            aria-label={`Lesson ${lesson.progress}% complete`}
+            aria-label={t('progress', { progress: lesson.progress / 100 })}
             className="h-1 w-24"
           />
           {/* Progress already carries the accessible name above; this is a
             decorative duplicate of the same number, the same pattern
             app-header.tsx uses for its badge counts. */}
           <span aria-hidden="true" className="text-xs font-bold text-primary-strong">
-            {lesson.progress}%
+            {format.number(lesson.progress / 100, { style: 'percent' })}
           </span>
         </div>
         <Button asChild variant="olive" size="sm">
-          <Link href={lesson.href}>Continue</Link>
+          <Link href={lesson.href}>{t('open')}</Link>
         </Button>
         <button
           type="button"
-          aria-label="Dismiss"
+          aria-label={t('dismiss')}
           onClick={() => setDismissed(true)}
           className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground-subtle hover:bg-muted"
         >

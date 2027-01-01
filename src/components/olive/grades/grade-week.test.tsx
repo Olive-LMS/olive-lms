@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@/test/render'
 import { describe, expect, it } from 'vitest'
 import { Accordion } from '@/components/ui/accordion'
 import { GradeWeek, gradeWeekAccordionValue } from './grade-week'
@@ -15,9 +15,8 @@ const week = (over: Partial<GradeWeekView> = {}): GradeWeekView => ({
       categoryName: 'Assignments',
       pointsPossible: 40,
       points: 36,
-      rangeLabel: '0 - 40',
       percent: 90,
-      weightLabel: '40%',
+      weight: 40,
       isPassing: true,
       feedback: 'In-depth analysis',
     },
@@ -67,6 +66,11 @@ describe('GradeWeek', () => {
       'In-depth analysis',
     ])
     expect(within(cells[4]!).getByLabelText('Passed')).toBeInTheDocument()
+  })
+
+  it('shows a weight that is not a whole number as it was set', () => {
+    renderOpen(week({ items: [{ ...week().items[0]!, weight: 12.5 }] }))
+    expect(screen.getByRole('cell', { name: '12.5%' })).toBeInTheDocument()
   })
 
   it('shows an ungraded item as pending rather than as a zero', () => {

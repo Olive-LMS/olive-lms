@@ -9,16 +9,16 @@ import { webAddress } from '@/lib/video-link'
 import { handInWindow } from '@/server/derive/hand-in'
 import { claimFiles } from '@/server/files/files'
 import { openAssignment } from '@/server/queries/assignment'
-import { invalid, ok, refused, type Actor, type Result } from './operation'
+import { invalid, ok, refused, type Actor, type MessageKey, type Result } from './operation'
 
 export type Submission = typeof submissions.$inferSelect
 
 const CLOSED = {
-  time: 'This is closed, so nothing more can be handed in.',
-  attempts: 'You have used every attempt.',
+  time: 'assignment.closed.time',
+  attempts: 'assignment.closed.attempts',
 } as const
 
-const WHICH_ATTEMPT = 'Say which attempt this is, counting from 1.'
+const WHICH_ATTEMPT = 'assignment.handIn.whichAttempt' satisfies MessageKey
 
 const work = z
   .object({
@@ -30,7 +30,7 @@ const work = z
       .transform((typed, context) => {
         if (typed === null) return null
         const doc = parseRichText(JSON.stringify(typed) ?? '')
-        if (!doc) context.addIssue('Write your answer again. It was empty or could not be read.')
+        if (!doc) context.addIssue('assignment.handIn.badAnswer' satisfies MessageKey)
         return doc
       }),
     /** A web address, or null when there is none. */
@@ -40,18 +40,23 @@ const work = z
       .transform((typed, context) => {
         if (typed === null) return null
         const address = webAddress(typed)
-        if (!address) context.addIssue('Paste the whole link, starting with https://.')
+        if (!address) context.addIssue('assignment.handIn.badLink' satisfies MessageKey)
         return address?.href ?? null
       }),
     /** Uploads of the actor's own to this course. Naming one twice hands it in once. */
     fileIds: z
       .array(z.string())
       .transform((ids) => [...new Set(ids)])
-      .pipe(z.array(z.string()).max(MAX_FILES, `Hand in at most ${MAX_FILES} files at a time.`)),
+      .pipe(
+        z.array(z.string()).max(MAX_FILES, 'assignment.handIn.tooManyFiles' satisfies MessageKey),
+      ),
     /** Which attempt the actor means this to be, so that sending it twice counts once. */
     attempt: z.number(WHICH_ATTEMPT).int(WHICH_ATTEMPT).min(1, WHICH_ATTEMPT),
   })
-  .refine(({ body, link, fileIds }) => body || link || fileIds.length > 0, 'Add your work first.')
+  .refine(
+    ({ body, link, fileIds }) => body || link || fileIds.length > 0,
+    'assignment.handIn.nothing' satisfies MessageKey,
+  )
 
 /**
  * Hands everything given in as one new attempt of the actor's, or nothing. A
@@ -82,20 +87,27 @@ export async function handIn(
       .where(and(eq(enrollments.userId, actor.id), eq(enrollments.courseId, item.courseId)))
       .for('update')
     if (enrollment?.role !== 'student') {
-      return refused({ code: 'conflict', message: 'Only students hand work in.' })
+      return refused({
+        code: 'conflict',
+        message: 'assignment.handIn.studentsOnly' satisfies MessageKey,
+      })
     }
 
     const mine = and(eq(submissions.gradeItemId, gradeItemId), eq(submissions.userId, actor.id))
     const made = await tx.$count(submissions, mine)
     if (attempt !== made + 1) {
-      const message = 'You have already handed this in. Reload the page to see it.'
-      return refused({ code: 'conflict', message })
+      return refused({
+        code: 'conflict',
+        message: 'assignment.handIn.already' satisfies MessageKey,
+      })
     }
     const { closed } = handInWindow({ ...assignment, dueAt: item.dueAt }, made, now)
     if (closed) return refused({ code: 'conflict', message: CLOSED[closed] })
     if (!(await claimFiles(tx, actor, item.courseId, fileIds))) {
-      const message = 'One of those uploads is no longer here. Remove it and choose the file again.'
-      return refused({ code: 'not_found', message })
+      return refused({
+        code: 'not_found',
+        message: 'assignment.handIn.uploadGone' satisfies MessageKey,
+      })
     }
 
     const [submission] = await tx

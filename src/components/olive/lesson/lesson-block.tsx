@@ -1,4 +1,6 @@
+import { useTranslations } from 'next-intl'
 import { FileLink } from '@/components/olive/file-link'
+import { ClientMessages } from '@/i18n/client-messages'
 import { fileHref } from '@/lib/files'
 import type { Cue } from '@/lib/transcript'
 import type { BlockView } from '@/server/queries/lesson'
@@ -20,6 +22,7 @@ export function LessonBlock({
     startAt?: number
   }
 }) {
+  const t = useTranslations('lesson')
   switch (block.kind) {
     case 'text':
       return (
@@ -28,7 +31,11 @@ export function LessonBlock({
         </div>
       )
     case 'video':
-      return <LessonVideo key={block.data.url} url={block.data.url} {...video} />
+      return (
+        <ClientMessages of={['lesson']}>
+          <LessonVideo key={block.data.url} url={block.data.url} {...video} />
+        </ClientMessages>
+      )
     case 'embed':
       return (
         <div className="rounded-lg bg-card p-3.5 shadow-card-lg">
@@ -50,7 +57,7 @@ export function LessonBlock({
               rel="noopener noreferrer"
               className="font-bold text-primary-strong underline"
             >
-              Open in a new tab
+              {t('openInNewTab')}
             </a>
           </p>
         </div>

@@ -6,7 +6,7 @@ import { courses, files, submissionFiles, submissions } from '@/db/schema'
 import type { RichText } from '@/fixtures/types'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import { handIn, type Submission } from './hand-in'
-import type { Actor, Refusal, Result } from './operation'
+import type { Actor, MessageKey, MessageValues, Refusal, Result } from './operation'
 
 vi.mock('@/db/client', () => import('@/test/db'))
 
@@ -101,7 +101,7 @@ describe('handing work in', () => {
 
   it('counts only the actor’s own attempts', async () => {
     await refuses(
-      { code: 'conflict', message: 'You have already handed this in. Reload the page to see it.' },
+      { code: 'conflict', message: 'assignment.handIn.already' },
       { itemId: PROPOSAL, attempt: 1 },
     )
     expect(written(await give({ itemId: PROPOSAL }, { as: 'usr_carl' })).attempt).toBe(1)
@@ -109,48 +109,47 @@ describe('handing work in', () => {
 })
 
 describe('work that is wrong in itself', () => {
-  it.each<[string, Partial<Work>, string]>([
-    ['nothing', { body: null }, 'Add your work first.'],
+  it.each<[string, Partial<Work>, MessageKey, MessageValues?]>([
+    ['nothing', { body: null }, 'assignment.handIn.nothing'],
     [
       'only what is not asked for',
       { body: null, link: 'https://example.com' },
-      'Add your work first.',
+      'assignment.handIn.nothing',
     ],
-    [
-      'half a link',
-      { itemId: PROPOSAL, link: 'example.com/a' },
-      'Paste the whole link, starting with https://.',
-    ],
+    ['half a link', { itemId: PROPOSAL, link: 'example.com/a' }, 'assignment.handIn.badLink'],
     [
       'an empty answer',
       { itemId: PROPOSAL, link: 'https://example.com', body: doc(' ') },
-      'Write your answer again. It was empty or could not be read.',
+      'assignment.handIn.badAnswer',
     ],
     [
       'an answer that is not text',
       { body: { type: 'script' } as unknown as RichText },
-      'Write your answer again. It was empty or could not be read.',
+      'assignment.handIn.badAnswer',
     ],
     [
       'too many files',
       { fileIds: Array.from({ length: 21 }, (_, i) => `file_${i}`) },
-      'Hand in at most 20 files at a time.',
+      'assignment.handIn.tooManyFiles',
+      { maximum: 20 },
     ],
-    ['attempt zero', { attempt: 0 }, 'Say which attempt this is, counting from 1.'],
-    ['part of an attempt', { attempt: 1.5 }, 'Say which attempt this is, counting from 1.'],
-    ['no number of attempts', { attempt: NaN }, 'Say which attempt this is, counting from 1.'],
-  ])('is refused: %s', (_what, work, message) => refuses({ code: 'invalid', message }, work))
+    ['attempt zero', { attempt: 0 }, 'assignment.handIn.whichAttempt'],
+    ['part of an attempt', { attempt: 1.5 }, 'assignment.handIn.whichAttempt'],
+    ['no number of attempts', { attempt: NaN }, 'assignment.handIn.whichAttempt'],
+  ])('is refused: %s', (_what, work, message, values) =>
+    refuses({ code: 'invalid', message, values }, work),
+  )
 })
 
 describe('work that cannot be taken now', () => {
-  const conflict = (message: string): Refusal => ({ code: 'conflict', message })
-  const CLOSED = conflict('This is closed, so nothing more can be handed in.')
+  const conflict = (message: MessageKey): Refusal => ({ code: 'conflict', message })
+  const CLOSED = conflict('assignment.closed.time')
 
   it('is refused once the attempts run out', async () => {
     await give()
-    await refuses(conflict('You have already handed this in. Reload the page to see it.'), {})
+    await refuses(conflict('assignment.handIn.already'), {})
     expect(written(await give({ attempt: 2 })).attempt).toBe(2)
-    await refuses(conflict('You have used every attempt.'), { attempt: 3 })
+    await refuses(conflict('assignment.closed.attempts'), { attempt: 3 })
   })
 
   it('is refused from the minute after the last one it is taken in', async () => {
@@ -159,7 +158,7 @@ describe('work that cannot be taken now', () => {
   })
 
   it('is refused from someone teaching the course', () =>
-    refuses(conflict('Only students hand work in.'), {}, { as: 'usr_maya' }))
+    refuses(conflict('assignment.handIn.studentsOnly'), {}, { as: 'usr_maya' }))
 
   it('is refused with a file that is not the actor’s own, here, and unused', async () => {
     const mine = await upload()
@@ -170,7 +169,7 @@ describe('work that cannot be taken now', () => {
       await refuses(
         {
           code: 'not_found',
-          message: 'One of those uploads is no longer here. Remove it and choose the file again.',
+          message: 'assignment.handIn.uploadGone',
         },
         { attempt: 2, fileIds: [mine, other] },
       )
