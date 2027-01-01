@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useFormatter } from 'next-intl'
 import { ActionForm } from '@/components/olive/form/action-form'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -16,13 +17,16 @@ import type { HandIn, MarkbookStudent } from '@/server/queries/teaching'
 import { saveMarks } from '@/server/teaching/grading-actions'
 
 function HandInCell({ work, name, href }: { work?: HandIn; name: string; href: string }) {
+  const format = useFormatter()
   if (!work) return <span className="text-muted-foreground">Nothing yet</span>
   return (
     <span className="flex flex-col items-start gap-1">
       <Link href={href} className="font-bold text-primary-strong underline">
         Open work<span className="sr-only"> from {name}</span>
       </Link>
-      <span className="text-xs whitespace-nowrap text-muted-foreground">{work.whenLabel}</span>
+      <span className="text-xs whitespace-nowrap text-muted-foreground">
+        {format.dateTime(new Date(work.submittedAt), 'deadline')}
+      </span>
       <span className="flex gap-1">
         {work.isNew && <Badge variant="mint">To mark</Badge>}
         {work.isLate && <Badge variant="grey">Late</Badge>}

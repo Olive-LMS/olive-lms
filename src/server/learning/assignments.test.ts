@@ -33,7 +33,7 @@ import { getGradebook } from '@/server/queries/gradebook'
 import { getBlocks } from '@/server/queries/lesson'
 import { getCollection } from '@/server/queries/teaching'
 import { saveAssignment, stopCollecting } from '@/server/teaching/assignment-actions'
-import { deleteItem } from '@/server/teaching/grading-actions'
+import { deleteItem, updateItem } from '@/server/teaching/grading-actions'
 import { addBlock, deleteBlock, updateBlock } from '@/server/teaching/material-actions'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import { handIn } from './assignment-actions'
@@ -152,7 +152,9 @@ beforeEach(async () => {
 describe('handing in', () => {
   it('keeps the text and files together, with a receipt', async () => {
     const file = await upload('usr_donna')
-    expect((await give({ fileId: file.id })).done).toBe('Handed in Wed 20 May, 10am UTC.')
+    expect((await give({ fileId: file.id })).done).toMatch(
+      /^Handed in Wed, May 20, 10:00\sAM UTC\.$/,
+    )
     const view = (await getAssignment('usr_donna', PSY, FINAL, clock.now))!
     expect(view.status).toBe('handed-in')
     expect(view.window.attemptsLeft).toBe(1)
@@ -160,7 +162,7 @@ describe('handing in', () => {
     expect(view.attempts[0]).toMatchObject({
       attempt: 1,
       isLate: false,
-      whenLabel: 'Wed 20 May, 10am UTC',
+      submittedAt: clock.now,
       body: JSON.parse(doc('My essay')),
       files: [{ id: file.id, name: 'essay.pdf', size: 5 }],
     })
@@ -308,8 +310,63 @@ describe('where a student sees it', () => {
   })
 
   it('is linked from the gradebook, where there is something to hand in', async () => {
-    const view = (await getGradebook('usr_donna', PSY, clock.now))!
+    const view = (await getGradebook('usr_donna', PSY, clock.now, 'UTC'))!
     expect(Object.keys(view.handInHrefs).sort()).toEqual([PROPOSAL, FINAL].sort())
+  })
+})
+
+describe('in the institution’s zone', () => {
+  const ZONE = 'Asia/Dubai'
+  const settings = { courseId: PSY, itemId: FINAL, acceptsText: 'on' }
+  const as = async <T>(id: string, act: () => Promise<T>) => {
+    const before = who.id
+    who.id = id
+    const done = await act()
+    who.id = before
+    return done
+  }
+  beforeEach(async () => {
+    await getDb().update(organizations).set({ timeZone: ZONE })
+  })
+
+  it('closes at 23:59 there on the day it is due', async () => {
+    const [item] = await getDb().select().from(gradeItems).where(eq(gradeItems.id, FINAL))
+    await as('usr_maya', async () => {
+      const at = { courseId: PSY, itemId: FINAL, categoryId: item!.categoryId }
+      const fields = { ...at, name: 'Final', points: '100', due: '2027-03-05' }
+      expect((await run(updateItem, fields)).done).toBeTruthy()
+      expect((await run(saveAssignment, { ...settings, late: 'refuse' })).done).toBeTruthy()
+    })
+    const view = async () => (await getAssignment('usr_donna', PSY, FINAL, clock.now))!
+    expect((await view()).dueAt).toBe('2027-03-05T19:59:00.000Z')
+
+    clock.now = '2027-03-05T20:00:00.000Z'
+    expect((await give()).error).toMatch(/closed/)
+    expect((await view()).window.closed).toBe('time')
+    clock.now = '2027-03-05T19:59:59.000Z'
+    expect((await give()).done).toBeTruthy()
+    expect((await view()).attempts[0]).toMatchObject({
+      isLate: false,
+      submittedAt: clock.now,
+    })
+  })
+
+  it('takes late work to the end of a day there, and keeps the time of one saved again', async () => {
+    const lateUntil = async () =>
+      (await getDb().select().from(assignments).where(eq(assignments.gradeItemId, FINAL)))[0]!
+        .lateUntil
+    const save = (day: string) =>
+      as('usr_maya', () => run(saveAssignment, { ...settings, late: 'until', lateUntil: day }))
+    await save('2026-06-30')
+    expect(await lateUntil()).toBe('2026-06-30T19:59:00.000Z')
+
+    const noon = '2026-06-30T08:00:00.000Z'
+    await getDb()
+      .update(assignments)
+      .set({ lateUntil: noon })
+      .where(eq(assignments.gradeItemId, FINAL))
+    await save('2026-06-30')
+    expect(await lateUntil()).toBe(noon)
   })
 })
 
@@ -386,7 +443,12 @@ describe('setting it up', () => {
       return (await getCollection(item!)).latest
     }
     expect(await latest()).toEqual({
-      usr_donna: { attempt: 2, whenLabel: 'Tue 5 May, 8:05am UTC', isLate: true, isNew: false },
+      usr_donna: {
+        attempt: 2,
+        submittedAt: '2026-05-05T08:05:00.000Z',
+        isLate: true,
+        isNew: false,
+      },
     })
     who.id = 'usr_donna'
     await give({ itemId: PROPOSAL, attempt: '3' })

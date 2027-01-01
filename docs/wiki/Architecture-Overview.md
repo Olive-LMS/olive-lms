@@ -53,7 +53,7 @@ types from it.
 
 Queries return view models, not rows. `DashboardLesson` keeps four fields of
 a `Lesson` (`id`, `ordinal`, `title`, `kind`), adds the five a lesson card
-actually needs (a computed `href`, a formatted `scheduledLabel`, a derived
+actually needs (a computed `href`, the `startsAt` of its event, a derived
 `progress` and `status`), and drops the three no template uses (`unitId`,
 `subtitle`, `required`). Shaping
 the return value for the template rather than for the table is what lets the
@@ -134,61 +134,62 @@ export const REFERENCE_NOW = '2026-05-20T10:00:00.000Z'
 ```
 
 That is a Wednesday inside the spring term's seventh week — which is why the
-dashboard header reads `Week 7 · May 18–24`. The whole fixture set is dated
+dashboard header reads `Week 7 · May 18 – 24`. The whole fixture set is dated
 around it, and `pnpm db:seed` moves those dates by whole weeks so the demo's
 Wednesday falls in the current week.
 
-Two problems this avoids:
+Date-gated content release and the dashboard's current-week window both depend on
+when the code speaks from. A test pinned to "right now" passes today and fails
+next month for no reason a reader can see.
 
-- **Tests that rot.** Date-gated content release and the dashboard's
-  current-week window both depend on when the code speaks from. A test
-  pinned to "right now" passes today and fails next month for no reason a
-  reader can see.
-- **Answers that depend on where the reader is.** Every calendar field is
-  read back through a `getUTC*` accessor, never its local-time equivalent.
-  A formatter reading local time puts "Yesterday" on a different real day
-  depending on which side of midnight a reader's timezone sits — a bug that
-  is invisible on the machine that introduced it.
+## Whose day it is
 
-`src/lib/format.test.ts` proves the second point rather than asserting it:
-three tests set `process.env.TZ` to `Pacific/Kiritimati` mid-test and
-re-assert the same expected output. If you write one, restore the timezone
-in a `finally` and _delete_ the key when it was unset to begin with —
-assigning `undefined` to `process.env.TZ` stores the literal string
-`"undefined"`, which is not a zone, and every later test in the file then
-runs under whatever Node falls back to.
+What is stored is an instant, in UTC. Which day it falls on depends on where, and
+the answer is always the institution's: `organizations.time_zone`. Work due on
+5 March in Dubai closes at 23:59 there, the week turns at midnight there, and a
+lecture is drawn at the hour it starts there, whoever is looking and wherever the
+server runs.
 
-A boundary test like that one is only as reliable as the zone the machine
-running it happens to sit in — at UTC+0, a local-timezone accessor and its
-`getUTC*` equivalent return the same number, so a mutation that swaps one
-for the other can pass the exact test built to catch it. `src/lib/date-safety.test.ts`
-closes that gap at the source instead of at one boundary: it parses the
-real AST of every non-test module under `src/server/` and `src/lib/` and
-fails, naming the file and the accessor, if any of the seven local-timezone
-`Date` methods (`getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
-`getMinutes`, `getSeconds`) appears anywhere in it — regardless of which
-timezone the suite happens to run under, and regardless of whether the file
-existed when this guard was written. `weekNumberOf`/`groupItemsIntoWeeks`
-(`grade-weeks.ts`), every calendar-facing function in `format.ts`, the
-current-week arithmetic in `dashboard.ts`, `deriveNowLine`
-(`day-layout.ts`), and the week-grid labelling in `planner.ts` all read
-exclusively through the matching `getUTC*` accessor instead.
+The zone is passed the way `now` is. A page or an operation gets it from
+`getInstitutionSettings(orgId)` in `src/server/queries/institution.ts` and hands it
+down; everything below takes `timeZone`. `src/lib/zoned-time.ts` is the one place
+an instant becomes a day or a time, or a typed day becomes an instant:
 
-The cost is that every time on screen is UTC. An event at 10:00 reads 10:00
-to everyone, wherever they are. `organizations.time_zone` holds the
-institution's own zone, and nothing reads it.
+| Function                  | Answers                                                     |
+| ------------------------- | ----------------------------------------------------------- |
+| `dayOf(iso, timeZone)`    | the day it is there, as `2026-03-05`                        |
+| `startOf(day, timeZone)`  | the instant that day begins, which is not always midnight   |
+| `endOf(day, timeZone)`    | its last minute, which is when work due on it is due        |
+| `movedTo(day, …)`         | the stored instant while its day is unchanged, or a new one |
+| `hourOf(day, hour, zone)` | the instant a clock there reads that hour                   |
+
+Days when the clocks change are where this goes wrong by hand: one has 23 hours,
+another 25, some skip midnight, and some have two of 23:59. The conversions are
+`temporal-polyfill`'s, which is the standard `Temporal` API for a Node that does
+not have it yet.
+
+`src/lib/date-safety.test.ts` reads the syntax tree of every file the application
+runs and refuses the other ways of doing it: a `Date` field in the machine's zone
+or in UTC, a day sliced out of an instant, a formatter with no zone, `'UTC'`
+written where the institution's zone belongs. It lists the few it lets through.
+The unit tests also run with the machine in two different zones, behind UTC and
+ahead of it, because a library can read the machine's clock where no scan of this
+code would see it.
+
+An institution in `UTC`, which is where the migration puts one that was already
+there, reads and types dates in UTC. Changing the zone moves no stored instant.
 
 ## The seven queries
 
-| Route                                             | Query                                                | Returns                    |
-| ------------------------------------------------- | ---------------------------------------------------- | -------------------------- |
-| `/dashboard`                                      | `getDashboard(userId, now)`                          | `DashboardView`            |
-| `/courses`                                        | `getCourseList(userId, now)`                         | `CourseListView`           |
-| `/courses/[course]`                               | `getCourseDetail(userId, courseId, now)`             | `CourseDetailView \| null` |
-| `/courses/[course]/units/[unit]/lessons/[lesson]` | `getLesson(userId, courseId, unitId, lessonId, now)` | `LessonView \| null`       |
-| `/planner`                                        | `getPlanner(userId, now, { view, date, kind })`      | `PlannerView`              |
-| `/grades`                                         | `getGradebook(userId, courseId, now)`                | `GradebookView \| null`    |
-| `/notifications`                                  | `getNotifications(userId, now)`                      | `NotificationsView`        |
+| Route                                             | Query                                                     | Returns                    |
+| ------------------------------------------------- | --------------------------------------------------------- | -------------------------- |
+| `/dashboard`                                      | `getDashboard(userId, now, timeZone)`                     | `DashboardView`            |
+| `/courses`                                        | `getCourseList(userId, now, timeZone)`                    | `CourseListView`           |
+| `/courses/[course]`                               | `getCourseDetail(userId, courseId, now, timeZone)`        | `CourseDetailView \| null` |
+| `/courses/[course]/units/[unit]/lessons/[lesson]` | `getLesson(userId, courseId, unitId, lessonId, now)`      | `LessonView \| null`       |
+| `/planner`                                        | `getPlanner(userId, now, timeZone, { view, date, kind })` | `PlannerView`              |
+| `/grades`                                         | `getGradebook(userId, courseId, now, timeZone)`           | `GradebookView \| null`    |
+| `/notifications`                                  | `getNotifications(userId, now, timeZone)`                 | `NotificationsView`        |
 
 Six properties worth knowing, though not all seven share every one of them:
 
@@ -219,7 +220,8 @@ Six properties worth knowing, though not all seven share every one of them:
   seven queries carrying its own copy — a short preamble repeated across
   that many call sites is exactly the shape of duplication that drifts out
   of sync one query at a time.
-- **Each that depends on the time takes `now`** rather than reading a clock.
+- **Each that depends on the time takes `now`** rather than reading a clock, and
+  each that depends on the day takes `timeZone` too.
 - **Three return `null` for an id that fails to resolve** rather than a
   partial view, and their routes call `notFound()`: `getCourseDetail` and
   `getLesson` for a dynamic path segment, `getGradebook` for the
@@ -509,17 +511,17 @@ about what may be written down.
 
 Small, pure, and each testable on hand-built inputs.
 
-| Function                                                               | Answers                                                                                                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `deriveUnitStates(units, lessons, progress, now)`                      | every unit's `done` / `current` / `available` / `locked`, for one whole course at once                                         |
-| `deriveCourseProgress(lessons, progress)`                              | completed required lessons as an integer percentage                                                                            |
-| `deriveLessonProgress(lesson, progress)`                               | how far into one lesson the learner is, 0–100                                                                                  |
-| `remainingSeconds(lessons, progress)`                                  | seconds of unwatched material left across a set of lessons                                                                     |
-| `computeCourseGrade(categories, items, grades, scheme)`                | `{ percent, letter }`, or `null` when nothing is graded                                                                        |
-| `layoutDayEvents(events, grid)`                                        | each event's column, height, and top offset on one day's hour grid, with overlapping events sharing width                      |
-| `deriveNowLine(now, grid)`                                             | the current-time marker's position on that same grid, or `null` when `now` falls outside it                                    |
-| `groupItemsIntoWeeks(items, categories, grades, scheme, termStartsOn)` | a course's grade items grouped into the term weeks their due dates fall in, each week carrying its own points-based percentage |
-| `passingFloor(scheme)`                                                 | the lowest percentage a passing band in this scheme starts at, or `Infinity` when no band passes                               |
+| Function                                                                         | Answers                                                                                                                        |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `deriveUnitStates(units, lessons, progress, now)`                                | every unit's `done` / `current` / `available` / `locked`, for one whole course at once                                         |
+| `deriveCourseProgress(lessons, progress)`                                        | completed required lessons as an integer percentage                                                                            |
+| `deriveLessonProgress(lesson, progress)`                                         | how far into one lesson the learner is, 0–100                                                                                  |
+| `remainingSeconds(lessons, progress)`                                            | seconds of unwatched material left across a set of lessons                                                                     |
+| `computeCourseGrade(categories, items, grades, scheme)`                          | `{ percent, letter }`, or `null` when nothing is graded                                                                        |
+| `layoutDayEvents(events, grid)`                                                  | each event's column, height, and top offset on one day's hour grid, with overlapping events sharing width                      |
+| `deriveNowLine(now, grid)`                                                       | the current-time marker's position on that same grid, or `null` when `now` falls outside it                                    |
+| `groupItemsIntoWeeks(items, categories, grades, scheme, termStartsOn, timeZone)` | a course's grade items grouped into the term weeks their due dates fall in, each week carrying its own points-based percentage |
+| `passingFloor(scheme)`                                                           | the lowest percentage a passing band in this scheme starts at, or `Infinity` when no band passes                               |
 
 Seven rules inside them that are not obvious from the signatures:
 

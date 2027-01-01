@@ -1,3 +1,5 @@
+import { useFormatter } from 'next-intl'
+
 /**
  * The current-time marker on the planner's hour grid: a red pill carrying
  * the time, a dot, and a dashed rule spanning the rest of the day column —
@@ -30,14 +32,15 @@
  * class is declared but never attached to any element the mock renders,
  * so it paints nothing and is not the rule to read a number from.
  */
-export function NowLine({ topPx, timeLabel }: { topPx: number; timeLabel: string }) {
+export function NowLine({ topPx, at }: { topPx: number; at: string }) {
+  const format = useFormatter()
   return (
     <div
       className="pointer-events-none absolute start-2 end-2 flex items-center"
       style={{ top: topPx }}
     >
       <span className="me-2 shrink-0 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-bold text-destructive-foreground">
-        {timeLabel}
+        {format.dateTime(new Date(at), 'time')}
       </span>
       <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive" />
       <span className="h-0 flex-1 border-t border-dashed border-destructive" />

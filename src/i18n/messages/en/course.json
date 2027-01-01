@@ -26,7 +26,7 @@
     }
   },
   "assignments": "Assignments",
-  "due": "Due {date}",
+  "due": "Due {date, date, deadline}",
   "teamwork": "Teamwork",
   "updates": "Course updates"
 }

@@ -59,8 +59,6 @@ export default [
       'src/app/design-system/**',
       // Speaks to whoever starts the server.
       'src/lib/env.ts',
-      // Writes its dates in English for every institution.
-      'src/lib/format.ts',
     ],
     plugins: { olive },
     rules: { 'olive/no-literal-text': 'error' },

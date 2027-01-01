@@ -6,18 +6,18 @@ import type { PlannerView } from '@/server/queries/planner'
 const view = (over: Partial<PlannerView> = {}): PlannerView => ({
   view: 'day',
   dateIso: '2026-05-20',
-  dayHeading: 'Wednesday, 20 May 2026',
-  week: { start: 'Monday, 18 May 2026', end: 'Friday, 22 May 2026' },
+  startsAt: '2026-05-20T00:00:00.000Z',
+  week: { start: '2026-05-18T00:00:00.000Z', end: '2026-05-22T00:00:00.000Z' },
   hours: [
-    { hour: 8, label: '08am', topPx: 0 },
-    { hour: 9, label: '09am', topPx: 80 },
+    { at: '2026-05-20T08:00:00.000Z', topPx: 0 },
+    { at: '2026-05-20T09:00:00.000Z', topPx: 80 },
   ],
   dayEvents: [
     {
       id: 'e1',
       title: 'Foundations',
       kind: 'lecture',
-      timeLabel: '9am, 20 May',
+      startsAt: '2026-05-20T09:00:00.000Z',
       courseCode: 'PSY101',
       href: '/x',
       topPx: 85,
@@ -27,7 +27,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
     },
   ],
   weekDays: [],
-  nowLine: { topPx: 360, timeLabel: '12:30' },
+  nowLine: { topPx: 360, at: '2026-05-20T12:30:00.000Z' },
   eventDates: ['2026-05-20'],
   gridHeightPx: 880,
   ...over,
@@ -36,13 +36,13 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
 describe('PlannerDayGrid', () => {
   it('heads the grid with the day being viewed', () => {
     render(<PlannerDayGrid view={view()} />)
-    expect(screen.getByText('Wednesday, 20 May 2026')).toBeInTheDocument()
+    expect(screen.getByText('Wednesday, May 20, 2026')).toBeInTheDocument()
   })
 
   it('labels every hour it was given', () => {
     render(<PlannerDayGrid view={view()} />)
-    expect(screen.getByText('08am')).toBeInTheDocument()
-    expect(screen.getByText('09am')).toBeInTheDocument()
+    expect(screen.getByText('8 AM')).toBeInTheDocument()
+    expect(screen.getByText('9 AM')).toBeInTheDocument()
   })
 
   it('is as tall as the grid it was given, not as tall as its contents', () => {

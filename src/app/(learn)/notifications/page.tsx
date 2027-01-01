@@ -4,6 +4,7 @@ import { requestNow } from '@/server/clock'
 import { NotificationRow } from '@/components/olive/notifications/notification-row'
 import { NotificationsEmpty } from '@/components/olive/notifications/notifications-empty'
 import { getNotifications } from '@/server/queries/notifications'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 /**
  * The design's "Mark all as read" button is omitted: it writes, and
@@ -12,7 +13,8 @@ import { getNotifications } from '@/server/queries/notifications'
 export default async function NotificationsPage() {
   const user = await requireUser()
   const t = await getTranslations('notifications')
-  const { rows } = await getNotifications(user.id, requestNow())
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const { rows } = await getNotifications(user.id, requestNow(), timeZone)
 
   return (
     <>

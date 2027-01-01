@@ -82,7 +82,12 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: { shard: [1, 2, 3] }
+      # One zone behind UTC and one ahead. See `vitest.config.ts`.
+      matrix:
+        zone: [America/Los_Angeles, Australia/Lord_Howe]
+        shard: [1, 2, 3]
+    env:
+      TEST_TIME_ZONE: ${{ matrix.zone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

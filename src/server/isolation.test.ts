@@ -116,6 +116,8 @@ const TEACHING = [EDUCATOR, ADMIN]
 const EVERYONE = [STUDENT, EDUCATOR, ADMIN]
 /** Deactivated, where everybody above is active. */
 const LEAVER = 'usr_larch_leaver'
+/** Larch's own. */
+const ZONE = 'Asia/Dubai'
 const PASSWORD = 'a-password-only-larch-uses'
 
 const course = 'crs_larch'
@@ -946,17 +948,20 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     getCourseDetail: {
       as: [STUDENT, EDUCATOR],
       sends: { course },
-      call: (user, input) => courseDetail.getCourseDetail(user.id, input.course!, NOW),
+      call: (user, input) => courseDetail.getCourseDetail(user.id, input.course!, NOW, ZONE),
     },
   },
   'src/server/queries/course-list.ts': {
     getCourseList: {
       as: [STUDENT, EDUCATOR],
-      call: (user) => courseList.getCourseList(user.id, NOW),
+      call: (user) => courseList.getCourseList(user.id, NOW, ZONE),
     },
   },
   'src/server/queries/dashboard.ts': {
-    getDashboard: { as: [STUDENT, EDUCATOR], call: (user) => dashboard.getDashboard(user.id, NOW) },
+    getDashboard: {
+      as: [STUDENT, EDUCATOR],
+      call: (user) => dashboard.getDashboard(user.id, NOW, ZONE),
+    },
   },
   'src/server/queries/enrollment.ts': {
     openLesson: {
@@ -992,7 +997,7 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     getGradebook: {
       as: [STUDENT],
       sends: { course },
-      call: (user, input) => gradebook.getGradebook(user.id, input.course!, NOW),
+      call: (user, input) => gradebook.getGradebook(user.id, input.course!, NOW, ZONE),
     },
   },
   'src/server/queries/institution.ts': {
@@ -1018,13 +1023,13 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     countUnread: { as: [STUDENT], call: (user) => notifications.countUnread(user.id) },
     getNotifications: {
       as: [STUDENT],
-      call: (user) => notifications.getNotifications(user.id, NOW),
+      call: (user) => notifications.getNotifications(user.id, NOW, ZONE),
     },
   },
   'src/server/queries/planner.ts': {
     getPlanner: {
       as: [STUDENT, EDUCATOR],
-      call: (user) => planner.getPlanner(user.id, NOW, { view: 'week' }),
+      call: (user) => planner.getPlanner(user.id, NOW, ZONE, { view: 'week' }),
     },
   },
   'src/server/queries/teaching.ts': {
@@ -1038,7 +1043,7 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     getOutline: {
       as: TEACHING,
       given: { course },
-      call: (_, input) => teachingQueries.getOutline(input.course!),
+      call: (_, input) => teachingQueries.getOutline(input.course!, ZONE),
     },
     getMaterial: {
       as: TEACHING,
@@ -1067,7 +1072,7 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     currentTerm: {
       as: [STUDENT],
       given: { course },
-      call: async (_, input) => termQueries.currentTerm([await theCourse(input.course)], NOW),
+      call: async (_, input) => termQueries.currentTerm([await theCourse(input.course)], NOW, ZONE),
     },
   },
   'src/server/queries/taught-courses.ts': {

@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { getCourseList } from '@/server/queries/course-list'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 /**
  * Every course the learner is enrolled in, one expandable row apiece.
@@ -35,7 +36,8 @@ import { getCourseList } from '@/server/queries/course-list'
 export default async function CoursesPage() {
   const user = await requireUser()
   const t = await getTranslations('courses')
-  const view = await getCourseList(user.id, requestNow())
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const view = await getCourseList(user.id, requestNow(), timeZone)
   const count = view.courses.length
 
   return (

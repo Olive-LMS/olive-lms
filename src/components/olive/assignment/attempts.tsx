@@ -18,7 +18,7 @@ export function Attempts({ attempts }: { attempts: readonly AttemptView[] }) {
             {attempt.isLate && <Badge variant="grey">{t('late')}</Badge>}
           </div>
           <p className="mt-1 text-xs break-words text-muted-foreground">
-            {t('receipt', { date: attempt.whenLabel, id: attempt.id })}
+            {t('receipt', { date: new Date(attempt.submittedAt), id: attempt.id })}
           </p>
           <div className="mt-3 flex flex-col gap-3">
             {attempt.body && <RichTextView doc={attempt.body} />}

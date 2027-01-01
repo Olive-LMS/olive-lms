@@ -67,10 +67,9 @@ CalendarDay.displayName = 'CalendarDay'
  * runtime's local accessors, so at any negative UTC offset the instant for
  * 1 May reads as 30 April: the caption renders the previous month, and
  * `today` and every caller modifier land a day early. Passing `utc` gives
- * DayPicker a `TZDate`-backed `DateLib` that reads those same fields in UTC,
- * matching the `getUTC*` discipline the rest of this codebase's date
- * arithmetic follows. A caller that genuinely wants local-zone rendering can
- * still pass its own `timeZone`.
+ * DayPicker a `TZDate`-backed `DateLib` that reads those same fields in UTC.
+ * This is not the zone anything happens in: a caller works out the days in the
+ * institution's zone first, with `src/lib/zoned-time.ts`, and passes those.
  */
 export function Calendar({
   classNames,

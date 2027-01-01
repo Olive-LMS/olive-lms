@@ -317,7 +317,9 @@ sentence case, no exclamation marks and no "please" or "oops". The words go in
   https://." Not "Invalid URL".
 - **A success says what is now true:** "Saved. Students can see this now."
 - **Empty screens say what will be there** and offer the way to add it.
-- **Times name their zone:** "Due Mon 15 Jun, 11:59pm UTC".
+- **Times are the institution's, and a deadline names the zone:** "Due Mon, Jun 15,
+  11:59 PM GMT+4". The institution's locale orders it, so use a format from
+  `src/i18n/formats.ts`.
 
 ## Components
 

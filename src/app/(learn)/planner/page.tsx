@@ -10,6 +10,7 @@ import { requestNow } from '@/server/clock'
 import { plannerHref } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { getPlanner, normalizePlannerKind } from '@/server/queries/planner'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 /**
  * The design's own order — Week before Day — reproduced rather than
@@ -46,7 +47,8 @@ export default async function PlannerPage({
   const user = await requireUser()
   const t = await getTranslations('planner')
   const params = await searchParams
-  const view = await getPlanner(user.id, requestNow(), params)
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const view = await getPlanner(user.id, requestNow(), timeZone, params)
   const activeKind = normalizePlannerKind(params.kind)
 
   return (

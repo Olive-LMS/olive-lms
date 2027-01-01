@@ -42,7 +42,14 @@ const mine = <T extends { userId: string }>(list: readonly T[]): T[] =>
   list.filter((r) => r.userId === CURRENT_USER_ID)
 
 const psyWeeks = () =>
-  groupItemsIntoWeeks(psy(gradeItems), psy(gradeCategories), mine(grades), scheme, TERM_START)
+  groupItemsIntoWeeks(
+    psy(gradeItems),
+    psy(gradeCategories),
+    mine(grades),
+    scheme,
+    TERM_START,
+    'UTC',
+  )
 
 describe('groupItemsIntoWeeks', () => {
   it('numbers weeks from the term start, Monday to Sunday', () => {
@@ -84,9 +91,23 @@ describe('groupItemsIntoWeeks', () => {
         dueAt: '2026-04-13T00:30:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [category], [], scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(items, [category], [], scheme, TERM_START, 'UTC')
     expect(weeks.find((w) => w.weekNumber === 1)!.items.map((i) => i.id)).toEqual(['gitm_b_1'])
     expect(weeks.find((w) => w.weekNumber === 2)!.items.map((i) => i.id)).toEqual(['gitm_b_2'])
+  })
+
+  it('draws that boundary at midnight where the institution is', () => {
+    const category: GradeCategory = { id: 'gcat_z', courseId: 'crs_z', name: 'Z', weight: 100 }
+    const weekOf = (dueAt: string, timeZone: string) => {
+      const item = { id: 'gitm_z', courseId: 'crs_z', categoryId: 'gcat_z', name: 'Z' }
+      const items: GradeItem[] = [{ ...item, pointsPossible: 10, dueAt }]
+      return groupItemsIntoWeeks(items, [category], [], scheme, TERM_START, timeZone)[0]!.weekNumber
+    }
+    // Sunday 12 April, at 23:59 and then a minute later, by each zone's clocks.
+    expect(weekOf('2026-04-13T02:29:00.000Z', 'America/St_Johns')).toBe(1)
+    expect(weekOf('2026-04-13T02:30:00.000Z', 'America/St_Johns')).toBe(2)
+    expect(weekOf('2026-04-12T18:14:00.000Z', 'Asia/Kathmandu')).toBe(1)
+    expect(weekOf('2026-04-12T18:15:00.000Z', 'Asia/Kathmandu')).toBe(2)
   })
 
   it('derives each item’s percentage from its points, not from a stored field', () => {
@@ -157,7 +178,7 @@ describe('groupItemsIntoWeeks', () => {
         gradedAt: '2026-04-22T00:00:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START, 'UTC')
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.items[0]!.isPassing).toBe(true)
     expect(week.isPassing).toBe(true)
@@ -214,7 +235,14 @@ describe('groupItemsIntoWeeks', () => {
         gradedAt: '2026-04-22T00:00:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [categoryA, categoryB], itemGrades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(
+      items,
+      [categoryA, categoryB],
+      itemGrades,
+      scheme,
+      TERM_START,
+      'UTC',
+    )
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.percent).toBeCloseTo((29 * 100) / 110)
   })
@@ -256,7 +284,7 @@ describe('groupItemsIntoWeeks', () => {
         gradedAt: '2026-04-22T00:00:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START, 'UTC')
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.percent).toBe(50)
   })
@@ -296,7 +324,7 @@ describe('groupItemsIntoWeeks', () => {
         gradedAt: '2026-04-22T00:00:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START, 'UTC')
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.items[0]!.percent).toBeNull()
     expect(week.percent).toBeNull()
@@ -350,7 +378,7 @@ describe('groupItemsIntoWeeks', () => {
         gradedAt: '2026-04-22T00:00:00.000Z',
       },
     ]
-    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(items, [category], itemGrades, scheme, TERM_START, 'UTC')
     const week = weeks.find((w) => w.weekNumber === 3)!
     expect(week.isPassing).toBe(true)
     expect(week.items.find((i) => i.id === 'gitm_z_2')!.isPassing).toBe(false)
@@ -373,6 +401,7 @@ describe('groupItemsIntoWeeks', () => {
       regraded,
       scheme,
       TERM_START,
+      'UTC',
     )
     expect(weeks.map((w) => w.weekNumber)).toEqual([3, 4, 5, 6, 11])
     expect(weeks.find((w) => w.weekNumber === 3)!.items.map((i) => i.id)).toContain(
@@ -390,6 +419,7 @@ describe('groupItemsIntoWeeks', () => {
       failing,
       scheme,
       TERM_START,
+      'UTC',
     )
     const week3 = weeks.find((w) => w.weekNumber === 3)!
     expect(week3.percent).toBe(10)
@@ -404,6 +434,7 @@ describe('groupItemsIntoWeeks', () => {
       mine(grades),
       scheme,
       TERM_START,
+      'UTC',
     )
     expect(weeks.map((w) => w.weekNumber)).toEqual([3, 4, 5, 6, 11])
   })
@@ -411,7 +442,7 @@ describe('groupItemsIntoWeeks', () => {
   it('drops an item whose category is not in the list it was given', () => {
     // A category filtered out by course must take its items with it, or one
     // course's gradebook grows another course's rows.
-    const weeks = groupItemsIntoWeeks(psy(gradeItems), [], mine(grades), scheme, TERM_START)
+    const weeks = groupItemsIntoWeeks(psy(gradeItems), [], mine(grades), scheme, TERM_START, 'UTC')
     expect(weeks).toEqual([])
   })
 

@@ -13,15 +13,16 @@ import type { ActivityKind, LessonKind, LessonProgress } from '@/fixtures/types'
 import { deriveLessonProgress } from '@/server/derive/lesson-progress'
 import { enrolledCourses, isOpen } from './enrollment'
 import { currentTerm, isWithin } from './terms'
-import { formatDateSpan, formatEventTime, timeSince, weekOfTerm, type Ago } from '@/lib/format'
+import { timeSince, weekOfTerm, type Ago } from '@/lib/format'
 import { courseHref, lessonHref } from '@/lib/routes'
+import { addDays, dayOf, mondayOf, startOf } from '@/lib/zoned-time'
 
 export type DashboardLesson = {
   id: string
   href: string
   ordinal: number
   title: string
-  scheduledLabel: string
+  startsAt: string
   durationSeconds: number
   status: 'complete' | 'in-progress' | 'available'
   progress: number
@@ -56,23 +57,10 @@ export type ContinueView = {
 
 export type DashboardView = {
   /** `number` is which week of the term it is, or null outside one. */
-  week: { number: number | null; dates: string }
+  week: { number: number | null; start: string; end: string }
   columns: DashboardColumn[]
   activity: ActivityRowView[]
   continueLesson: ContinueView | null
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** The Monday–Sunday window (UTC) containing `now`, as `[start, end)` epoch ms. */
-function currentWeekWindow(now: string): { start: number; end: number } {
-  const current = new Date(now)
-  const dayOfWeek = current.getUTCDay() // 0 = Sunday .. 6 = Saturday
-  const daysSinceMonday = (dayOfWeek + 6) % 7
-  const start =
-    Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), current.getUTCDate()) -
-    daysSinceMonday * DAY_MS
-  return { start, end: start + 7 * DAY_MS }
 }
 
 function lessonStatus(progress: LessonProgress | null): DashboardLesson['status'] {
@@ -120,16 +108,16 @@ async function findContinueLesson(userId: string): Promise<ContinueView | null> 
 }
 
 /**
- * One column per unit with a lesson scheduled this week. Rows arrive in
+ * One column per unit with a lesson scheduled in the week from `monday`. Rows arrive in
  * scheduled order, so columns appear earliest first and lessons within one
  * follow their own schedule.
  */
 async function findWeekColumns(
   userId: string,
   courseIds: readonly string[],
-  now: string,
+  monday: string,
+  timeZone: string,
 ): Promise<DashboardColumn[]> {
-  const { start, end } = currentWeekWindow(now)
   const rows = await getDb()
     .select({
       startsAt: calendarEvents.startsAt,
@@ -149,8 +137,8 @@ async function findWeekColumns(
     .where(
       and(
         inArray(calendarEvents.courseId, [...courseIds]),
-        gte(calendarEvents.startsAt, new Date(start).toISOString()),
-        lt(calendarEvents.startsAt, new Date(end).toISOString()),
+        gte(calendarEvents.startsAt, startOf(monday, timeZone)),
+        lt(calendarEvents.startsAt, startOf(addDays(monday, 7), timeZone)),
       ),
     )
     .orderBy(asc(calendarEvents.startsAt), asc(calendarEvents.id))
@@ -174,7 +162,7 @@ async function findWeekColumns(
       href: lessonHref(course.id, unit.id, lesson.id),
       ordinal: lesson.ordinal,
       title: lesson.title,
-      scheduledLabel: formatEventTime(startsAt),
+      startsAt,
       durationSeconds: lesson.durationSeconds,
       status: lessonStatus(progress),
       progress: deriveLessonProgress(lesson, progress ?? undefined),
@@ -185,13 +173,20 @@ async function findWeekColumns(
 }
 
 /** The weekly schedule and recent activity behind one learner's dashboard. */
-export async function getDashboard(userId: string, now: string): Promise<DashboardView> {
+export async function getDashboard(
+  userId: string,
+  now: string,
+  timeZone: string,
+): Promise<DashboardView> {
+  const today = dayOf(now, timeZone)
+  const monday = mondayOf(today)
   const enrolled = await enrolledCourses(userId)
   const [columns, activity, continueLesson, term] = await Promise.all([
     findWeekColumns(
       userId,
       enrolled.map((c) => c.id),
-      now,
+      monday,
+      timeZone,
     ),
     getDb()
       .select()
@@ -200,24 +195,24 @@ export async function getDashboard(userId: string, now: string): Promise<Dashboa
       .orderBy(desc(activityEvents.occurredAt), asc(activityEvents.id))
       .limit(FEED_LIMIT),
     findContinueLesson(userId),
-    currentTerm(enrolled, now),
+    currentTerm(enrolled, now, timeZone),
   ])
 
   // Outside a term there is no week number to give: counting on from the last
   // one would head the summer break "Week 24".
-  const { start, end } = currentWeekWindow(now)
-  const week =
-    term && isWithin(term, now)
-      ? weekOfTerm(term.startsOn, now)
-      : { number: null, dates: formatDateSpan(start, end - DAY_MS) }
+  const week = term && isWithin(term, now, timeZone) ? weekOfTerm(term.startsOn, today) : null
 
   return {
-    week,
+    week: {
+      number: week?.number ?? null,
+      start: startOf(week?.firstDay ?? monday, timeZone),
+      end: startOf(addDays(week?.firstDay ?? monday, 6), timeZone),
+    },
     columns,
     activity: activity.map((event) => ({
       id: event.id,
       body: event.body,
-      ago: timeSince(event.occurredAt, now),
+      ago: timeSince(event.occurredAt, now, timeZone),
       kind: event.kind,
       // Every activity row opens the same notifications list in the design,
       // regardless of what the row is about.

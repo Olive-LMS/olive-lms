@@ -1,63 +1,93 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 
 /**
- * Guards every date-handling module against local-timezone accessors, the
- * same way `fixtures.test.ts` guards fixture keys and
- * `data-slot-convention.test.ts` guards a DOM attribute: by reading source,
- * not by constructing a `Date` and hoping the machine running the suite
- * happens to sit in a zone that exposes the bug.
+ * Refuses any way of reading or building a calendar day or a time of day that
+ * does not say whose clock it means.
  *
- * `weekNumberOf` in `grade-weeks.ts`, and every function in `format.ts` that
- * resolves a calendar day, exist because the same instant reads as a
- * different calendar day depending on the reader's timezone — a bare due
- * date read through `getMonth`/`getDate` instead of `getUTCMonth`/
- * `getUTCDate` moves an item into the wrong week for roughly half the
- * world's readers, and is invisible on a UTC-zoned CI runner and on most
- * contributors' own machines. A regression test built around one boundary
- * date only catches this if whatever machine runs it happens to sit on the
- * wrong side of UTC at the moment it runs — most runs would pass by
- * accident, silently, forever. Reading the source instead makes the answer
- * independent of wherever the suite executes.
+ * `src/lib/zoned-time.ts` is where an instant meets a calendar, and everything
+ * in it takes the zone. What JavaScript offers instead reads either the zone of
+ * the machine it runs on or UTC. Both look right to whoever wrote them, and both
+ * put some institution's work in the wrong day or week.
+ *
+ * This reads the source, because a test built around one instant only catches
+ * the mistake in the zones where that instant is on another day.
  */
 
-const LOCAL_ACCESSORS = new Set([
-  'getFullYear',
-  'getMonth',
-  'getDate',
-  'getDay',
-  'getHours',
-  'getMinutes',
-  'getSeconds',
-])
+/** `Date`'s own fields, in the machine's zone and in UTC. */
+const FIELD =
+  /^[gs]et(UTC)?(FullYear|Month|Date|Day|Hours|Minutes|Seconds)$|^(getTimezoneOffset|getYear|setYear)$/
+/** `Date` written out. `toISOString` is not among them: it is how an instant is stored. */
+const WRITTEN = /^to(UTC|GMT|Date|Time|Locale|LocaleDate|LocaleTime)String$/
+const TIME_LIBRARY = /^(date-fns|@date-fns\/.+|temporal-.+|dayjs|luxon|moment.*)(\/.*)?$/
+/** The pieces of `2026-03-05T19:59:00.000Z` that somebody would cut out of it. */
+const PIECES = [
+  '0,4',
+  '0,7',
+  '0,10',
+  '0,16',
+  '0,19',
+  '5,7',
+  '5,10',
+  '8,10',
+  '11,13',
+  '11,16',
+  '11,19',
+]
 
 /**
- * Every local-timezone accessor called in `source`, as the bare accessor
- * name (e.g. `getMonth`), one entry per call site. Walks a real AST rather
- * than matching text, so a call inside a comment or a string literal is
- * never mistaken for code, and `getUTCFullYear` — which is a different
- * identifier entirely, not `getFullYear` with a prefix — can never collide
- * with the accessor it's guarding against.
+ * Everything in `source` that reads a clock without naming a zone, in order.
  *
- * `fileName` is what decides whether TypeScript parses the source as JSX:
- * given a `.ts` name it reads `<` as a type assertion, recovers from the
- * resulting syntax errors without throwing, and yields an AST missing most
- * of the file. A component's accessors would simply not be found. Callers
- * pass the real path so the extension carries that decision.
+ * `fileName` decides whether it is parsed as JSX. Given a `.ts` name, TypeScript
+ * reads `<` as a type assertion, recovers without throwing, and returns a tree
+ * missing most of a component, which would look like a clean file.
  */
-function localAccessorsIn(source: string, fileName = 'probe.tsx'): string[] {
+function unzonedIn(source: string, fileName = 'probe.tsx'): string[] {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
   const found: string[] = []
 
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      LOCAL_ACCESSORS.has(node.expression.name.text)
-    ) {
-      found.push(node.expression.name.text)
+    if (ts.isPropertyAccessExpression(node)) {
+      const name = node.name.text
+      const whole = node.getText()
+      if (FIELD.test(name) || WRITTEN.test(name)) found.push(name)
+      if (whole === 'Date.UTC' || whole === 'Temporal.Now') found.push(whole)
+    }
+    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+      const name = node.argumentExpression.text
+      if (FIELD.test(name) || WRITTEN.test(name)) found.push(name)
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const name = node.expression.name.text
+      const given = node.arguments.map((argument) => argument.getText()).join()
+      if (/^(slice|substring)$/.test(name) && PIECES.includes(given))
+        found.push(`${name}(${given})`)
+      if (name === 'split' && /^['"]T['"]$/.test(given)) found.push(`split(${given})`)
+    }
+    if (ts.isNewExpression(node) && node.expression.getText() === 'Date') {
+      if ((node.arguments?.length ?? 0) > 1) found.push('new Date(year, month)')
+    }
+    if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
+      const options = node.arguments?.[1]
+      const saysWhere =
+        options !== undefined &&
+        ts.isObjectLiteralExpression(options) &&
+        options.properties.some((property) => property.name?.getText() === 'timeZone')
+      if (/(^|\.)DateTimeFormat$/.test(node.expression.getText()) && !saysWhere) {
+        found.push('DateTimeFormat without a zone')
+      }
+    }
+    if (ts.isImportDeclaration(node)) {
+      const from = (node.moduleSpecifier as ts.StringLiteral).text
+      if (TIME_LIBRARY.test(from)) found.push(`import ${from}`)
+    }
+    // A time of day put after a day, as in `${day}T00:00:00.000Z`.
+    if (ts.isStringLiteralLike(node) || ts.isTemplateMiddleOrTemplateTail(node)) {
+      if (/^T\d\d:\d\d/.test(node.text)) found.push(node.text)
+    }
+    if (ts.isStringLiteralLike(node) && /^((Etc\/)?(UTC|GMT)|Z|Zulu)$/i.test(node.text)) {
+      found.push(`'${node.text}'`)
     }
     ts.forEachChild(node, visit)
   }
@@ -66,138 +96,100 @@ function localAccessorsIn(source: string, fileName = 'probe.tsx'): string[] {
   return found
 }
 
-describe('the local-accessor scanner', () => {
+describe('the scanner', () => {
   it.each([
-    ['a bare call', 'd.getFullYear()'],
-    ['spaced before the parens', 'd.getMonth ()'],
-    ['mid-expression', 'const y = d.getDate() + 1'],
-    ['chained off a constructor', 'new Date(iso).getDay()'],
-  ])('finds a local accessor written as %s', (_form, source) => {
-    expect(localAccessorsIn(source).length).toBeGreaterThan(0)
+    ['a field in the machine’s zone', 'd.getFullYear()', 'getFullYear'],
+    ['a field in UTC', 'new Date(iso).getUTCDay()', 'getUTCDay'],
+    ['a field spaced from its call', 'd.getUTCDate ()', 'getUTCDate'],
+    ['a field that may not be there', 'd?.getHours()', 'getHours'],
+    ['a field looked up by name', "d['getUTCMonth']()", 'getUTCMonth'],
+    ['a field being set', 'd.setUTCHours(0)', 'setUTCHours'],
+    ['a field inside markup', '<time title={d.getMonth()} />', 'getMonth'],
+    ['the machine’s offset', 'd.getTimezoneOffset()', 'getTimezoneOffset'],
+    ['a day built in UTC', 'Date.UTC(2026, 4, 20)', 'Date.UTC'],
+    ['a day built in the machine’s zone', 'new Date(2026, 4, 20)', 'new Date(year, month)'],
+    ['a date written out', "d.toLocaleDateString('en')", 'toLocaleDateString'],
+    [
+      'a formatter that says no zone',
+      "new Intl.DateTimeFormat('en')",
+      'DateTimeFormat without a zone',
+    ],
+    [
+      'a formatter with other options',
+      "Intl.DateTimeFormat('en', { hour: 'numeric' })",
+      'DateTimeFormat without a zone',
+    ],
+    ['a formatter in UTC', "Intl.DateTimeFormat('en', { timeZone: 'UTC' })", "'UTC'"],
+    ['the day cut out of an instant', 'iso.slice(0, 10)', 'slice(0,10)'],
+    ['the time cut out of an instant', 'iso.substring(11, 16)', 'substring(11,16)'],
+    ['an instant cut in two', "iso.split('T')[0]", "split('T')"],
+    ['midnight put after a day', '`${day}T00:00:00.000Z`', 'T00:00:00.000Z'],
+    ['a time added to a day', "day + 'T23:59:00.000Z'", 'T23:59:00.000Z'],
+    ['UTC given as the zone', "dayOf(iso, 'UTC')", "'UTC'"],
+    ['the machine’s own clock', 'Temporal.Now.plainDateISO()', 'Temporal.Now'],
+    ['a second date library', "import { format } from 'date-fns'", 'import date-fns'],
+  ])('finds %s', (_what, source, name) => {
+    expect(unzonedIn(source)).toEqual([name])
   })
 
-  it('does not mistake a UTC accessor for the local one it shares a suffix with', () => {
-    // `getUTCFullYear` is not `getFullYear` with anything appended or
-    // prepended — `UTC` sits spliced in the middle — so it is not a
-    // substring match away from colliding with the accessor this guard is
-    // watching for. What the two names do share is `FullYear` as a common
-    // suffix, which is enough to trip a scanner that matched on that
-    // fragment instead of the exact accessor name. An AST-based scan never
-    // faces the question: `getUTCFullYear` and `getFullYear` are two
-    // distinct identifiers, compared whole, not two strings one of which
-    // might contain the other. Kept as its own case anyway: it is the one
-    // collision a text-based rewrite of this scanner would most plausibly
-    // reintroduce, and it is exactly the mistake this guard exists to catch
-    // in the code it scans.
-    expect(
-      localAccessorsIn('d.getUTCFullYear(); d.getUTCMonth(); d.getUTCDate(); d.getUTCHours()'),
-    ).toEqual([])
+  it.each([
+    ['a comment', '// d.getFullYear()\nconst a = 1'],
+    ['a sentence', 'const s = "d.getUTCDay() is refused"'],
+    ['an instant being stored', 'new Date(ms).toISOString()'],
+    ['an instant written in full', "const at = '2026-03-05T19:59:00.000Z'"],
+    ['a formatter told where', "new Intl.DateTimeFormat('en', { timeZone })"],
+    ['the first few of a list', 'rows.slice(0, 5)'],
+  ])('leaves %s alone', (_what, source) => {
+    expect(unzonedIn(source)).toEqual([])
   })
 
-  it('ignores a call named inside a comment', () => {
-    expect(localAccessorsIn('// call d.getFullYear() here\nconst a = 1')).toEqual([])
-  })
-
-  it('ignores a call named inside a string literal', () => {
-    expect(localAccessorsIn('const s = "d.getFullYear()"')).toEqual([])
-  })
-
-  it('finds more than one accessor in the same file', () => {
-    expect(localAccessorsIn('d.getMonth(); d.getDate();').sort()).toEqual(['getDate', 'getMonth'])
-  })
-
-  /**
-   * The one thing that could blind this scan to a whole component gets a
-   * case of its own: parsing JSX as if it were plain TypeScript. That
-   * misparse throws nothing and reports nothing — it returns an empty list,
-   * which reads exactly like a clean file.
-   */
-  it('finds an accessor called inside JSX', () => {
-    expect(localAccessorsIn('const el = <time title={d.getMonth()} />', 'probe.tsx')).toEqual([
-      'getMonth',
-    ])
+  it('finds everything wrong with a file', () => {
+    expect(unzonedIn('d.getMonth(); d.getUTCDate()')).toEqual(['getMonth', 'getUTCDate'])
   })
 })
 
 /**
- * Every module under `src/` that isn't a test file. Test files are excluded
- * the same way `componentSources()` in `theme.test.ts` excludes them: this
- * guard protects production date arithmetic, not what a spec happens to
- * construct while asserting on it.
- *
- * The whole tree, not a list of the directories that hold date code today.
- * Naming roots means deciding, at the moment this guard was written, where
- * date arithmetic is allowed to appear — and a date computation that lands
- * outside them is not caught, it is simply not looked at, which reads the
- * same way in a passing run. Several files under `src/server/` and
- * `src/lib/` extract a calendar field from an instant (`weekNumberOf` and
- * `groupItemsIntoWeeks` in `grade-weeks.ts`; `timeSince`,
- * `formatEventTime`, and `weekOfTerm` in `format.ts`; the current-week
- * arithmetic in `server/queries/dashboard.ts`; `deriveNowLine` in
- * `server/derive/day-layout.ts`; the weekday and day-of-month labelling in
- * `server/queries/planner.ts`), and `src/components/` now holds one too
- * (`dateFromIso` in `planner/mini-calendar.tsx`) — every one of them through
- * the matching `getUTC*` accessor, which is what this guard exists to hold
- * in place. Most files under `src/` have no date question to get wrong at
- * all; this guard scans them anyway and correctly finds nothing, which costs
- * a directory walk and buys the guarantee that a date computation cannot
- * land somewhere unwatched.
+ * What is let through, and why. Nothing here turns somebody's instant into a day.
+ * Each is listed call by call, so another in the same file is still refused.
  */
-const SCAN_ROOTS = ['src']
-
-/**
- * `.tsx` as well as `.ts`: the component tree is inside the scan now, and a
- * guard that walked past every file with markup in it would report a clean
- * tree while reading almost none of it.
- */
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(path)
-    const isSource = entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')
-    const isTest = entry.name.endsWith('.test.ts') || entry.name.endsWith('.test.tsx')
-    return isSource && !isTest ? [path] : []
-  })
+const ALLOWED: Record<string, string[]> = {
+  // Where every other file comes to.
+  'src/lib/zoned-time.ts': ['import temporal-polyfill'],
+  // A choice, a default and a demo: zones being named, not read in.
+  'src/lib/locale.ts': ["'UTC'", "'UTC'"],
+  'src/db/schema/organizations.ts': ["'UTC'"],
+  'src/db/demo.ts': ["'UTC'"],
+  'src/i18n/institution.ts': ["'UTC'"],
+  // The month calendar takes a day as a `Date` at midnight UTC and reads it back
+  // there. It is given days that have already been worked out.
+  'src/components/ui/calendar.tsx': ["'utc'"],
+  'src/components/olive/planner/mini-calendar.tsx': [
+    'Date.UTC',
+    'Date.UTC',
+    'getUTCFullYear',
+    'getUTCMonth',
+  ],
 }
 
-const scannedFiles = SCAN_ROOTS.flatMap((root) => sourceFiles(resolve(process.cwd(), root)))
+/** Every file under `src/` that runs in the application. */
+const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  .map((file) => `src/${file.replaceAll('\\', '/')}`)
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+  .filter((file) => !file.startsWith('src/test/'))
 
-describe('date arithmetic stays UTC-safe', () => {
-  /**
-   * A guard that scans nothing passes on every run, indistinguishable from a
-   * guard that scanned real files and found them clean — the same failure
-   * mode `fixtures.test.ts`'s "has fixture files to scan" and
-   * `data-slot-convention.test.ts`'s "discovers at least one exported
-   * component" both guard against. If `SCAN_ROOTS` is ever mistyped, or
-   * every file under it renamed to end in `.test.ts`, this fails loudly
-   * rather than letting the check below pass by vacuum.
-   */
-  it('has date-handling modules to scan', () => {
-    expect(scannedFiles.length).toBeGreaterThan(0)
+describe('the application', () => {
+  it('is all read, screens as well as the server', () => {
+    expect(files).toContain('src/lib/zoned-time.ts')
+    expect(files).toContain('src/components/olive/planner/mini-calendar.tsx')
+    expect(files).toContain('src/server/queries/planner.ts')
   })
 
-  /**
-   * Counting files is not enough on its own. Dropping `.tsx` from the walk
-   * above still leaves hundreds of `.ts` modules in the list, so the count
-   * check above would keep passing while every component went unread — the
-   * shape of the blind spot this guard had before. Naming the component tree
-   * explicitly is what makes that a failure.
-   */
-  it('reaches components, not only server and library modules', () => {
-    expect(scannedFiles.some((f) => f.includes('/components/') && f.endsWith('.tsx'))).toBe(true)
-  })
-
-  it('never reads a date field through a local-timezone accessor', () => {
-    const offenders: string[] = []
-    for (const file of scannedFiles) {
-      const source = readFileSync(file, 'utf8')
-      for (const accessor of localAccessorsIn(source, file)) {
-        offenders.push(`${relative(process.cwd(), file)}: ${accessor}`)
-      }
-    }
-    expect(
-      offenders,
-      `local-timezone date accessor found — every date field must read through the matching getUTC* accessor instead:\n${offenders.join('\n')}`,
-    ).toEqual([])
+  it('never reads a day or a time without saying in which zone', () => {
+    const found = Object.fromEntries(
+      files
+        .map((file) => [file, unzonedIn(readFileSync(file, 'utf8'), file)] as const)
+        .filter(([, offences]) => offences.length > 0),
+    )
+    expect(found, 'Use src/lib/zoned-time.ts, and pass it the institution’s zone.').toEqual(ALLOWED)
   })
 })

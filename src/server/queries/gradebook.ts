@@ -57,6 +57,7 @@ export async function getGradebook(
   userId: string,
   courseId: string,
   now: string,
+  timeZone: string,
 ): Promise<GradebookView | null> {
   // The enrolled courses are the tab strip and the gate at once: a course that
   // is not among them does not exist as far as this learner is concerned.
@@ -123,7 +124,7 @@ export async function getGradebook(
     })),
     isComplete,
     gradeLabel: courseGrade ? courseGrade.letter : '—',
-    weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn),
+    weeks: groupItemsIntoWeeks(items, categories, myGrades, scheme, term.startsOn, timeZone),
     handInHrefs: Object.fromEntries(
       collected.map((a) => [a.gradeItemId, assignmentHref(courseId, a.gradeItemId)]),
     ),

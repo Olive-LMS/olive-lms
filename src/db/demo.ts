@@ -10,6 +10,7 @@ import { notifications } from '@/fixtures/notifications'
 import { REFERENCE_NOW } from '@/fixtures/now'
 import { lessonProgress, notes } from '@/fixtures/progress'
 import { users } from '@/fixtures/users'
+import { addDays, dayOf, daysBetween, mondayOf } from '@/lib/zoned-time'
 import type { Database } from './client'
 import * as schema from './schema'
 
@@ -22,6 +23,9 @@ export const DEMO_ORG_SLUG = 'demo:olive'
 
 /** Shared by every demo account. Public, which is why `seed.ts` guards where it may run. */
 export const DEMO_PASSWORD = 'olive-demo-password'
+
+/** The zone the fixtures' times of day are written in. Its clocks never change. */
+const DEMO_TIME_ZONE = 'UTC'
 
 /** The demo term's first morning. */
 const COURSES_OPENED_AT = '2026-04-06T09:00:00.000Z'
@@ -36,15 +40,12 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
  * Wednesday and the term is always in its seventh week.
  */
 export function demoShift(now: string): { instant(iso: string): string; day(iso: string): string } {
-  const weeks = Math.floor((Date.parse(now) - mondayBefore(REFERENCE_NOW)) / WEEK_MS)
-  const instant = (iso: string) => new Date(Date.parse(iso) + weeks * WEEK_MS).toISOString()
-  return { instant, day: (iso) => instant(`${iso}T00:00:00.000Z`).slice(0, 10) }
-}
-
-function mondayBefore(iso: string): number {
-  const at = new Date(iso)
-  const midnight = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate())
-  return midnight - ((at.getUTCDay() + 6) % 7) * 24 * 60 * 60 * 1000
+  const monday = mondayOf(dayOf(REFERENCE_NOW, DEMO_TIME_ZONE))
+  const weeks = Math.floor(daysBetween(monday, dayOf(now, DEMO_TIME_ZONE)) / 7)
+  return {
+    instant: (iso) => new Date(Date.parse(iso) + weeks * WEEK_MS).toISOString(),
+    day: (day) => addDays(day, weeks * 7),
+  }
 }
 
 /**
@@ -63,7 +64,7 @@ export async function loadDemo(
   await db.transaction(async (tx) => {
     const [org] = await tx
       .insert(schema.organizations)
-      .values({ name: 'Olive Demo University', slug: DEMO_ORG_SLUG })
+      .values({ name: 'Olive Demo University', slug: DEMO_ORG_SLUG, timeZone: DEMO_TIME_ZONE })
       .returning()
     const orgId = org!.id
     const owned = <T extends object>(rows: readonly T[]) => rows.map((row) => ({ ...row, orgId }))

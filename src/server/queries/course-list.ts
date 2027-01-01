@@ -22,7 +22,11 @@ export type CourseListView = { termName: string | null; courses: CourseListCours
  * Every course a learner is enrolled in, with the progress and unit states
  * `src/server/derive/parity.test.ts` pins against the design.
  */
-export async function getCourseList(userId: string, now: string): Promise<CourseListView> {
+export async function getCourseList(
+  userId: string,
+  now: string,
+  timeZone: string,
+): Promise<CourseListView> {
   const enrolled = await enrolledCourses(userId)
   const [standings, term] = await Promise.all([
     courseStandings(
@@ -30,7 +34,7 @@ export async function getCourseList(userId: string, now: string): Promise<Course
       userId,
       now,
     ),
-    currentTerm(enrolled, now),
+    currentTerm(enrolled, now, timeZone),
   ])
 
   return {

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { Badge } from '@/components/ui/badge'
@@ -62,6 +62,7 @@ export function LessonCard({
 }) {
   const common = useTranslations('common')
   const t = useTranslations('dashboard.lesson')
+  const format = useFormatter()
   const status = t(`status.${lesson.status}`)
   const accessibleName = t('name', { ordinal: lesson.ordinal, title: lesson.title, status })
 
@@ -120,7 +121,7 @@ export function LessonCard({
       <div className="flex items-center justify-between text-xs font-semibold text-primary-strong">
         <span className="flex items-center gap-1.5">
           <Icon name="flag" size={12} strokeWidth={2} aria-hidden />
-          {lesson.scheduledLabel}
+          {format.dateTime(new Date(lesson.startsAt), 'event')}
         </span>
         <span className="flex items-center gap-1.5">
           <Icon name="clock" size={12} strokeWidth={2} aria-hidden />

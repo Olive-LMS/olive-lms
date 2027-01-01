@@ -18,17 +18,17 @@ const ASSIGNMENTS = `${COURSE}/assignments`
 /** What the English catalogue's `text` is called on this server. */
 const accented = (text: string) => pseudoLocalize({ text }).text
 
-/** Dates are in English for every institution. A receipt is an id, a link an address, a key a key. */
+/** Dates are in the language of the catalogue, unaccented. A receipt is an id, a link an address, a key a key. */
 const NOT_FROM_THE_CATALOGUE = new RegExp(
   [
     '(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day',
     'Mon|Tue|Wed|Thu|Fri|Sat|Sun|Mo|Tu|We|Th|Fr|Sa|Su',
     'January|February|March|April|May|June|July|August|September|October|November|December',
     'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec',
-    'UTC',
+    'AM|PM|UTC',
   ]
     .map((words) => `\\b(${words})\\b`)
-    .concat('\\d(am|pm|st|nd|rd|th)\\b', '\\bsub_\\w+', 'https://example\\.com\\S*', 'alt\\+T$')
+    .concat('\\d(st|nd|rd|th)\\b', '\\bsub_\\w+', 'https://example\\.com\\S*', 'alt\\+T$')
     .join('|'),
   'g',
 )

@@ -1,6 +1,6 @@
 import { render, screen } from '@/test/render'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadDemoDatabase } from '@/test/db'
+import { demoUser, loadDemoDatabase } from '@/test/db'
 import CoursesPage from './courses/page'
 import DashboardPage from './dashboard/page'
 import GradesPage from './grades/page'
@@ -9,13 +9,13 @@ import PlannerPage from './planner/page'
 vi.mock('@/db/client', () => import('@/test/db'))
 vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
 // The demo administrator is enrolled in nothing.
-vi.mock('@/server/auth/current-user', () => ({ requireUser: async () => ({ id: 'usr_tomas' }) }))
+vi.mock('@/server/auth/current-user', () => ({ requireUser: () => demoUser('usr_tomas') }))
 beforeAll(loadDemoDatabase)
 
 describe('someone enrolled in nothing', () => {
   it('sees the week without a term to number it by', async () => {
     render(await DashboardPage())
-    expect(screen.getByText('May 18–24')).toBeInTheDocument()
+    expect(screen.getByText('May 18 – 24')).toBeInTheDocument()
     expect(screen.getByText('Nothing scheduled this week')).toBeInTheDocument()
   })
 
@@ -33,6 +33,6 @@ describe('someone enrolled in nothing', () => {
 
   it('sees an empty planner', async () => {
     render(await PlannerPage({ searchParams: Promise.resolve({}) }))
-    expect(screen.getByText('Wednesday, 20 May 2026')).toBeInTheDocument()
+    expect(screen.getByText('Wednesday, May 20, 2026')).toBeInTheDocument()
   })
 })

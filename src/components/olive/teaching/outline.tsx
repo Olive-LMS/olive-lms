@@ -27,7 +27,15 @@ const KIND_LABEL = {
   quiz: 'Quiz',
 } as const
 
-function UnitFields({ units, unit }: { units: readonly OutlineUnit[]; unit?: OutlineUnit }) {
+function UnitFields({
+  units,
+  unit,
+  timeZone,
+}: {
+  units: readonly OutlineUnit[]
+  unit?: OutlineUnit
+  timeZone: string
+}) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Field label="Unit title" name="title" maxLength={200} defaultValue={unit?.title} />
@@ -49,7 +57,7 @@ function UnitFields({ units, unit }: { units: readonly OutlineUnit[]; unit?: Out
         type="date"
         required={false}
         defaultValue={unit?.releaseOn}
-        hint="Opens at midnight UTC."
+        hint={`Opens at midnight, ${timeZone.replaceAll('_', ' ')} time.`}
       />
     </div>
   )
@@ -148,7 +156,15 @@ function Lesson({
 }
 
 /** A course's units and lessons, each with everything that can be done to it. */
-export function Outline({ courseId, units }: { courseId: string; units: readonly OutlineUnit[] }) {
+export function Outline({
+  courseId,
+  units,
+  timeZone,
+}: {
+  courseId: string
+  units: readonly OutlineUnit[]
+  timeZone: string
+}) {
   return (
     <>
       {units.length === 0 && (
@@ -199,7 +215,7 @@ export function Outline({ courseId, units }: { courseId: string; units: readonly
                 </Disclosure>
                 <Disclosure label="Edit unit" about={`“${unit.title}”`}>
                   <ActionForm action={updateUnit} hidden={values} submitLabel="Save unit">
-                    <UnitFields units={units} unit={unit} />
+                    <UnitFields units={units} unit={unit} timeZone={timeZone} />
                   </ActionForm>
                 </Disclosure>
               </div>
@@ -210,7 +226,7 @@ export function Outline({ courseId, units }: { courseId: string; units: readonly
       <div className="mt-4 rounded-lg bg-card p-5 shadow-card-lg">
         <h2 className="mb-4 text-[15px] font-bold text-foreground">Add a unit</h2>
         <ActionForm action={addUnit} hidden={{ courseId }} submitLabel="Add unit" adds>
-          <UnitFields units={units} />
+          <UnitFields units={units} timeZone={timeZone} />
         </ActionForm>
       </div>
     </>

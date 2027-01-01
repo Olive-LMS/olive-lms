@@ -34,7 +34,11 @@ export async function countUnread(userId: string): Promise<number> {
  * A learner's notifications, newest first, with unread derived rather than
  * stored.
  */
-export async function getNotifications(userId: string, now: string): Promise<NotificationsView> {
+export async function getNotifications(
+  userId: string,
+  now: string,
+  timeZone: string,
+): Promise<NotificationsView> {
   const [mine, unreadCount] = await Promise.all([
     getDb()
       .select()
@@ -51,7 +55,7 @@ export async function getNotifications(userId: string, now: string): Promise<Not
       kind: n.kind,
       body: n.body,
       href: n.href,
-      ago: timeSince(n.occurredAt, now),
+      ago: timeSince(n.occurredAt, now, timeZone),
       isUnread: n.readAt === null,
     })),
     unreadCount,

@@ -1,4 +1,6 @@
 import type { Grade, GradeCategory, GradeItem, GradingScheme } from '@/fixtures/types'
+import { weekOfTerm } from '@/lib/format'
+import { dayOf } from '@/lib/zoned-time'
 
 /**
  * The percentage at which a result starts passing under this scheme.
@@ -14,8 +16,6 @@ import type { Grade, GradeCategory, GradeItem, GradingScheme } from '@/fixtures/
 export function passingFloor(scheme: GradingScheme): number {
   return Math.min(...scheme.bands.filter((b) => b.isPassing).map((b) => b.min))
 }
-
-const DAY_MS = 86_400_000
 
 export type GradeItemView = {
   id: string
@@ -37,22 +37,6 @@ export type GradeWeekView = {
   items: GradeItemView[]
   percent: number | null
   isPassing: boolean | null
-}
-
-/**
- * Which week of the term a date falls in, counting from 1. Weeks run
- * Monday-to-Sunday from the term's start date. `termStartsOn` is a bare date,
- * so it is parsed as UTC midnight rather than local midnight, and both sides
- * are reduced to UTC day numbers before subtracting — reading either through
- * local time can shift which calendar day it lands on, and a shift of one day
- * at a week boundary moves an item into the wrong week.
- */
-function weekNumberOf(iso: string, termStartsOn: string): number {
-  const start = new Date(`${termStartsOn}T00:00:00.000Z`)
-  const at = new Date(iso)
-  const startDay = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())
-  const atDay = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate())
-  return Math.floor((atDay - startDay) / DAY_MS / 7) + 1
 }
 
 /**
@@ -79,6 +63,7 @@ export function groupItemsIntoWeeks(
   grades: readonly Grade[],
   scheme: GradingScheme,
   termStartsOn: string,
+  timeZone: string,
 ): GradeWeekView[] {
   const floor = passingFloor(scheme)
   const categoryById = new Map(categories.map((c) => [c.id, c]))
@@ -105,7 +90,7 @@ export function groupItemsIntoWeeks(
       feedback: grade ? grade.feedback : null,
     }
 
-    const week = weekNumberOf(item.dueAt, termStartsOn)
+    const week = weekOfTerm(termStartsOn, dayOf(item.dueAt, timeZone)).number
     const list = byWeek.get(week)
     if (list) list.push(view)
     else byWeek.set(week, [view])

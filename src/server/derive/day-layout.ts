@@ -3,8 +3,11 @@ import type { CalendarEvent } from '@/fixtures/types'
 const HOUR_MS = 3_600_000
 
 export type DayWindow = {
-  /** UTC midnight of the day being viewed. */
-  dayStartsAt: string
+  /**
+   * The moment `startHour` comes round on the day being viewed. Not a number of
+   * hours after midnight: on a day the clocks change, that is another time.
+   */
+  opensAt: string
   /** First labelled hour, inclusive. */
   startHour: number
   /** Last labelled hour, inclusive — the window runs to `endHour + 1`. */
@@ -25,6 +28,11 @@ export type PositionedEvent = {
 }
 
 type Span = { id: string; start: number; end: number }
+
+function boundsOf({ opensAt, startHour, endHour }: DayWindow): { start: number; end: number } {
+  const start = Date.parse(opensAt)
+  return { start, end: start + (endHour + 1 - startHour) * HOUR_MS }
+}
 
 /**
  * Where one day's events sit on an hour grid, and how they share the width
@@ -50,7 +58,7 @@ type Span = { id: string; start: number; end: number }
  * check and reach the caller with `NaN` geometry instead of being treated as
  * no overlap. It has to be caught by testing for finiteness explicitly.
  *
- * The window itself is checked the same way: if `grid.dayStartsAt` cannot be
+ * The window itself is checked the same way: if `grid.opensAt` cannot be
  * parsed, `windowStart`/`windowEnd` are `NaN`, and `Math.max`/`Math.min`
  * against a `NaN` bound produce `NaN` regardless of how well-formed the
  * event's own dates are — every event, not just a malformed one, would
@@ -72,9 +80,7 @@ export function layoutDayEvents(
   events: readonly CalendarEvent[],
   grid: DayWindow,
 ): PositionedEvent[] {
-  const dayMs = Date.parse(grid.dayStartsAt)
-  const windowStart = dayMs + grid.startHour * HOUR_MS
-  const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
+  const { start: windowStart, end: windowEnd } = boundsOf(grid)
   // A window whose day cannot be parsed has no finite bounds to clamp
   // against, so every event would otherwise come back with NaN geometry
   // rather than none at all.
@@ -147,9 +153,7 @@ export function layoutDayEvents(
  *
  * Null matters more than the number: the source design hardcodes the marker
  * at 12:30 in both its markup and its stylesheet, so it draws a "now" line on
- * every day a reader navigates to, including next Tuesday. Both fields are
- * read through `getUTC*` accessors — a marker positioned from local time
- * would sit at a different height depending on where the page rendered.
+ * every day a reader navigates to, including next Tuesday.
  *
  * The grid's opening and closing instants both carry a marker: `nowMs`
  * exactly equal to `windowStart` or `windowEnd` is inside the range, not
@@ -159,33 +163,20 @@ export function layoutDayEvents(
  * overlap" distinction to make; the instant it names is on the grid or it
  * isn't, and 08:00/19:00 genuinely are.
  *
- * `now` or `grid.dayStartsAt` failing to parse must not draw a marker
+ * `now` or `grid.opensAt` failing to parse must not draw a marker
  * either. `Date.parse` returns `NaN` for input it cannot read, and every
  * comparison against `NaN` — including the range check below — evaluates to
  * `false`, so a guard written only as the range check would silently let
- * unparseable input through and place a marker at `NaN`px next to a
- * `NaN:NaN` label. All three values the range check depends on — `nowMs`,
+ * unparseable input through and place a marker at `NaN`px. All three values the range check depends on — `nowMs`,
  * `windowStart`, `windowEnd` — are checked for finiteness first.
  */
-export function deriveNowLine(
-  now: string,
-  grid: DayWindow,
-): { topPx: number; timeLabel: string } | null {
-  const dayMs = Date.parse(grid.dayStartsAt)
+export function deriveNowLine(now: string, grid: DayWindow): { at: string; topPx: number } | null {
   const nowMs = Date.parse(now)
-  const windowStart = dayMs + grid.startHour * HOUR_MS
-  const windowEnd = dayMs + (grid.endHour + 1) * HOUR_MS
+  const { start: windowStart, end: windowEnd } = boundsOf(grid)
   if (!Number.isFinite(nowMs) || !Number.isFinite(windowStart) || !Number.isFinite(windowEnd)) {
     return null
   }
   if (nowMs < windowStart || nowMs > windowEnd) return null
 
-  const current = new Date(now)
-  const hours = String(current.getUTCHours()).padStart(2, '0')
-  const minutes = String(current.getUTCMinutes()).padStart(2, '0')
-
-  return {
-    topPx: ((nowMs - windowStart) / HOUR_MS) * grid.hourPx,
-    timeLabel: `${hours}:${minutes}`,
-  }
+  return { at: now, topPx: ((nowMs - windowStart) / HOUR_MS) * grid.hourPx }
 }

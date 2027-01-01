@@ -11,6 +11,7 @@ import { gradesHref } from '@/lib/routes'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { getCourseDetail } from '@/server/queries/course-detail'
+import { getInstitutionSettings } from '@/server/queries/institution'
 
 /**
  * The four course sections the design tabs between. None of the four are
@@ -44,7 +45,8 @@ export default async function CourseDetailPage({
   const t = await getTranslations('course')
   const common = await getTranslations('common')
   const { course } = await params
-  const view = await getCourseDetail(user.id, course, requestNow())
+  const { timeZone } = await getInstitutionSettings(user.orgId)
+  const view = await getCourseDetail(user.id, course, requestNow(), timeZone)
   if (!view) notFound()
 
   return (
@@ -127,7 +129,7 @@ export default async function CourseDetailPage({
                       <span className="min-w-0 text-foreground">
                         <span className="block text-xs font-semibold">{assignment.name}</span>
                         <span className="block text-[10px]">
-                          {t('due', { date: assignment.dueLabel })}
+                          {t('due', { date: new Date(assignment.dueAt) })}
                         </span>
                       </span>
                       <StatusBadge status={assignment.status} />

@@ -2,7 +2,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemo } from '@/db/demo'
-import { lessonProgress, lessons, notes, units, users } from '@/db/schema'
+import { lessonProgress, lessons, notes, organizations, units, users } from '@/db/schema'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import type { Actor, MessageKey, MessageValues, Refusal, Result } from './operation'
 import type { Unit } from './outline'
@@ -142,6 +142,28 @@ describe('when a unit opens', () => {
     written(await change({ unitId: 'unit_psy101_7', release: after('unit_psy101_3') }))
     await refuses(LOOP, () => change({ release: after('unit_psy101_8') }))
     expect((await change({ release: after('unit_psy101_2') })).ok).toBe(true)
+  })
+})
+
+describe('a unit that opens on a day', () => {
+  const release = { kind: 'onDate', on: '2026-04-05' } as const
+  const settle = (timeZone: string) => getDb().update(organizations).set({ timeZone })
+
+  it('opens when that day begins where the institution is', async () => {
+    await settle('Australia/Lord_Howe')
+    // Ten and a half hours ahead, or eleven until the clocks go back at two that morning.
+    expect(written(await add({ release })).releaseAt).toBe('2026-04-04T13:00:00.000Z')
+    expect(written(await change({ release })).releaseAt).toBe('2026-04-04T13:00:00.000Z')
+  })
+
+  it('keeps its moment until the day is changed', async () => {
+    // Half past two in the afternoon there, as an import can leave it.
+    const releaseAt = '2026-04-05T04:00:00.000Z'
+    await getDb().update(units).set({ releaseKind: 'onDate', releaseAt, releaseAfterUnitId: null })
+    await settle('Australia/Lord_Howe')
+    expect(written(await change({ release })).releaseAt).toBe(releaseAt)
+    const moved = { ...release, on: '2026-04-06' }
+    expect(written(await change({ release: moved })).releaseAt).toBe('2026-04-05T13:30:00.000Z')
   })
 })
 
