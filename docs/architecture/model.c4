@@ -127,11 +127,11 @@ model {
         metadata { path 'src/server/learning' }
       }
       teaching = writes 'Teaching actions' {
-        description 'Everything that changes a course. Checks that this person teaches it, or has an operation do so.'
+        description 'Everything that changes a course. Hands over to an operation, or checks that this person teaches it and makes the change.'
         metadata { path 'src/server/teaching' }
       }
       admin = writes 'Admin actions' {
-        description 'Terms'
+        description 'Terms. Reads the form, and hands over to an operation.'
         metadata { path 'src/server/admin' }
       }
       files = writes 'Files' {
@@ -355,11 +355,11 @@ model {
 
   olive.server.teaching -[uses]-> olive.server.auth
   olive.server.teaching -[uses]-> olive.server.queries 'which courses?'
-  olive.server.teaching -[uses]-> olive.server.operations 'changes the outline and material'
-  olive.server.teaching -[uses]-> olive.server.db 'writes'
+  olive.server.teaching -[uses]-> olive.server.operations 'changes the outline, material, roster, marks'
+  olive.server.teaching -[uses]-> olive.server.db 'writes the course itself'
 
   olive.server.admin -[uses]-> olive.server.auth
-  olive.server.admin -[uses]-> olive.server.db 'writes'
+  olive.server.admin -[uses]-> olive.server.operations 'saves terms'
 
   olive.server.files -[uses]-> olive.server.db 'records'
   olive.server.files -[uses]-> olive.server.adapters.storage 'keeps, deletes'

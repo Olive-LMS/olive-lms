@@ -152,8 +152,10 @@ views 'What happens when' {
     variant sequence
     educator -> olive.parts.teaching 'fills in the mark sheet'
     olive.parts.teaching -> olive.server.teaching 'sends each mark with the one it replaces' { technology 'saveMarks' }
-    olive.server.teaching -> olive.server.auth 'an educator or administrator?' { technology 'requireRole' }
-    olive.server.teaching -> olive.server.db 'locks the item, compares, writes all or none' { technology 'grades' }
+    olive.server.teaching -> olive.server.auth 'who is this?' { technology 'requireUser' }
+    olive.server.teaching -> olive.server.operations 'hands over what was sent, and who sent it' { technology 'saveMarks' }
+    olive.server.operations -> olive.server.queries 'do they teach this course?' { technology 'taughtCourse' }
+    olive.server.operations -> olive.server.db 'locks the item, compares, writes all or none' { technology 'grades' }
     alt {
       when 'nobody else changed them' {
         educator <- olive.parts.teaching 'Saved'

@@ -10,12 +10,6 @@ export const field = (form: FormData, name: string): string => String(form.get(n
 /** For an action that writes its own sentence. An operation has one that names messages. */
 export const requiredText = (message: string) => z.string().min(1, message).max(200)
 
-/** A calendar day as a date input sends it. Rejects a day the month does not have. */
-export const day = (message: string) => z.iso.date(message)
-
-/** Work due on a day can arrive until that day ends. */
-export const endOf = (date: string) => `${date}T23:59:00.000Z`
-
 export const refuse = (error: z.ZodError | string): FormState => ({
   error: typeof error === 'string' ? error : error.issues[0]!.message,
 })

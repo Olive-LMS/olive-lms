@@ -1,0 +1,8 @@
+{
+  "name": "Enter a term name.",
+  "nameTooLong": "Use a name of at most {maximum, number} characters.",
+  "startsOn": "Choose the first day.",
+  "endsOn": "Choose the last day.",
+  "backwards": "The last day can’t be before the first.",
+  "gone": "That term is no longer here. Reload the page."
+}
