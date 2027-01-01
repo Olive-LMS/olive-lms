@@ -15,14 +15,17 @@ locked dependencies; the step that compiles Olive has no network at all. For
 another processor than the one you are on, add `--platform linux/amd64` or
 `--platform linux/arm64`.
 
+## Its commands
+
+| Command                           | What it does                                                     |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `docker run … olive`              | Checks that the database has this image's migrations, and serves |
+| `docker run --rm … olive migrate` | Applies the migrations the database is missing, and ends         |
+
+`migrate` uses the SQL in the image, so it needs no checkout, and no setting but
+`DATABASE_URL`. It is safe to run again: with nothing missing it changes nothing.
+
 ## Run it
-
-The image does not create the database's tables. Do that first, from the same
-checkout, after `pnpm install`:
-
-```bash
-DATABASE_URL=postgres://… pnpm db:migrate
-```
 
 Put the settings in a file of your own, such as `olive.env`, and keep it out of
 the checkout. Docker passes each line on as it is, so write no quotation marks:
@@ -34,7 +37,11 @@ SETUP_TOKEN=…
 DATABASE_URL=postgres://…
 ```
 
+Create the database's tables, then start the server:
+
 ```bash
+docker run --rm --env-file olive.env olive migrate
+
 docker run -d --name olive -p 3000:3000 \
   --env-file olive.env \
   -v olive-files:/app/storage \
@@ -58,11 +65,36 @@ kept there.
 **It speaks plain HTTP on port 3000.** Put whatever holds your certificate in
 front of it. `PORT` changes the port inside the container.
 
+## Upgrade it
+
+Build the new image, run its `migrate`, and then replace the container. The one
+still running keeps serving while the migrations are applied. Do not restart it
+in between: the old image no longer starts on a database the new one has
+migrated. Run one `migrate` at a time.
+
+`migrate` ends with status 1 if it fails, and says what Postgres said. See
+[Database Migrations](Database-Migrations#if-a-migration-stops).
+
+## When it does not start
+
+Before its port opens, the server compares the migrations in the image with those
+the database has. If they differ it prints why and ends with status 1:
+
+| It says                                                        | What to do                                                                                     |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `The database is missing 2 migrations, starting with …`        | Run `migrate` from this image, and start it again                                              |
+| `The database has 1 migration that this release does not know` | A newer image has migrated it. Start that one, or a later one. `migrate` refuses this one too  |
+| `The database could not be checked: …`                         | Postgres could not be reached, or refused the user in `DATABASE_URL`. The reason is at the end |
+
+It checks once and does not wait for the database. To have Docker try again, add
+`--restart unless-stopped`. Once it is serving it does not check again.
+
 ## What is in it
 
 - Node on Debian, pinned to an exact release and digest, and the files Next
   found the server to need. Development dependencies, source maps and `.env`
   files are not in it.
+- The migrations, as SQL, and the `migrate` command.
 - It runs as user and group 1000, called `node`. The code belongs to root, so
   the server cannot change it. It writes only to `/app/storage` and
   `/app/.next/cache`.
@@ -76,5 +108,7 @@ pnpm check:image                 # for the processor you are on
 pnpm check:image linux/amd64     # for another, emulated by Docker
 ```
 
-This builds the image, looks for what should not be in it, starts it on an empty
-database of its own, and opens the setup page. It removes everything it made.
+This builds the image and looks for what should not be in it. On a database of
+its own it then checks that the server refuses to start when the database cannot
+be reached, is empty, or is newer than the image, that `migrate` fills an empty
+one, and that the setup page opens. It removes everything it made.

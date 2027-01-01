@@ -7,12 +7,13 @@ started.
 
 **Public surface:** `Dockerfile`; `.dockerignore`; `pnpm check:image [platform]`
 from `scripts/check-image.ts`; the `image` job in `.github/workflows/ci.yml`;
-`NEXT_OUTPUT`.
+`NEXT_OUTPUT`. What the image is run with is in the next entry.
 
 **What a reader must understand:** The first stage installs the locked
 dependencies and runs `pnpm build` with `NEXT_OUTPUT=standalone`, which makes Next
 write a server and the files it was found to need. The last stage copies that, the
-static files and `public/` onto a clean base.
+static files and `public/` onto a clean base, with the migrations and the two
+commands of the next entry.
 
 Nothing about an installation is known while the image builds. Every setting goes
 through `getEnv()` when the server runs, and the build step has no environment to
@@ -52,3 +53,56 @@ through `pnpm`, so the signal Docker sends to stop a container reaches the serve
 which finishes the requests it has.
 
 **Wiki page this feeds:** Production-Image.md
+
+## Migrating from the image, and refusing the wrong database
+
+**Audience:** Self-hosters, and contributors changing how Olive starts or how
+migrations are applied.
+
+**Public surface:** `migrate` in the image, which is `src/db/migrate.ts`;
+`src/db/check-at-start.ts`; `getMigrationState(db)` and `describeMismatch(state)`
+from `src/db/migration-state.ts`.
+
+**What a reader must understand:** Drizzle records each migration it applies in
+`drizzle.__drizzle_migrations`, with the `when` of its entry in
+`src/db/migrations/meta/_journal.json`. `getMigrationState` compares the two and
+answers with the names of the `pending` ones and the number of `unknown` ones,
+which only a newer release can have put there. The journal is part of the
+compiled code, so the answer does not depend on a file being found.
+
+The image's start command gives `check-at-start` to Node's `--import`. Node waits
+for it before it loads the server, so a refusal comes before the port opens. It
+costs one connection and one query, and runs once. A database it cannot read is
+refused too, because nothing is known about it.
+
+`applyMigrations` makes the same comparison first and refuses a database with an
+unknown migration. Drizzle's migrator would report success there and do nothing.
+
+**How to use it:** `describeMismatch(await getMigrationState(getDb()))` is null
+when the code and the database match, and otherwise says what to do. It works in
+the running application as well as at the start.
+
+**Gotchas:** Only the image checks. `pnpm start` and `pnpm dev` serve whatever
+the database has.
+
+Drizzle applies a migration only if its `when` is later than the last one the
+database has. One that is out of order would stay pending for good, so
+`src/db/migration-state.test.ts` requires each to be later than the one before.
+
+`migrate` finds its SQL in `src/db/migrations` under the working directory, which
+is `/app` in the image. Two at once are not kept apart: nothing takes a lock.
+
+esbuild puts `migrate` and the check in one file each, with the packages they
+need. A package that reads files of its own when it runs would not work there.
+
+**Why it is this way:** Next traces only what the server imports, so Drizzle's
+migrator is not among the packages in the image. Installing the production
+dependencies again would bring all of them for the sake of two. Migrating when
+the server starts was rejected: a migration is for the operator to time, and
+several servers starting together would each try. The check is not in
+`src/instrumentation.ts`, which Next runs once the port is already open.
+
+`migrate` is a program on the path and not an entrypoint of Olive's own. The base
+image's entrypoint runs whatever program it is given.
+
+**Wiki page this feeds:** Production-Image.md, Database-Migrations.md
