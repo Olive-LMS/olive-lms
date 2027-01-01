@@ -109,7 +109,7 @@ model {
       description 'Runs only on the server. Nothing here is sent to a browser.'
 
       auth = gate 'Identity and roles' {
-        description 'Sessions, roles, the sign-in throttle, first-time setup'
+        description 'Sessions, roles, which accounts may sign in, the sign-in throttle, first-time setup'
         link ../adr/0005-better-auth-for-sign-in.md 'Why Better Auth'
         metadata { path 'src/server/auth' }
       }

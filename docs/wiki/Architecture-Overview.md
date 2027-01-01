@@ -412,12 +412,24 @@ them cannot be gone around.
   "Keep me signed in" is off. They are rows, so deleting one signs that
   browser out at once.
 - **Sign-in is throttled** per email address: ten attempts in fifteen minutes,
-  known address or not. That means somebody can lock an address out for a
+  known address or not. An account that is not active is answered as an address
+  nobody has. That means somebody can lock an address out for a
   while by guessing at it, which is the price of stopping the guessing.
 - **The first administrator** is created at `/setup`, which works only while
   nobody has an account. In production it also asks for `SETUP_TOKEN`. It
   stores the institution's time zone and locale, and refuses one the server
   does not know.
+
+**An account is `invited`, `active` or `deactivated`**, and only an active one
+can be signed in to. An administrator's `deactivateAccount` ends the person's
+sessions as it changes the status, and `getCurrentUser()` checks the status
+again on every request. Marks, submissions and everything else stay, and
+`reactivateAccount` lets the person sign in again with the password they had.
+Both are in `src/server/operations/accounts.ts`; no screen calls them.
+
+`users.last_seen_at` says when somebody last used Olive. `getCurrentUser()`
+writes it at most once every 15 minutes for each person, so it can be that far
+behind.
 
 A person has one role, which decides the areas they can open:
 

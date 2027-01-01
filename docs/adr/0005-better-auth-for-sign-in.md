@@ -16,8 +16,8 @@ through the same Drizzle schema and migrations as everything else. It is
 called on the server only: its HTTP routes are not mounted, its registration
 is off, and sign-in goes through Olive's server actions.
 
-Three things stay Olive's own: roles and who may open what, creating the first
-administrator, and the sign-in throttle. The library applies its rate limit to
+Four things stay Olive's own: roles and who may open what, whether an account is
+active, creating the first administrator, and the sign-in throttle. The library applies its rate limit to
 its HTTP routes and not to calls made from the server.
 
 ## Consequences

@@ -6,10 +6,16 @@ import { getAuth } from './auth'
 import { getCurrentUser } from './current-user'
 
 vi.mock('@/server/request-log', () => ({ identify: vi.fn() }))
+vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
+vi.mock('./last-seen', () => ({ recordSeen: async () => {} }))
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
 vi.mock('./auth', () => ({
   getAuth: vi.fn(() => ({
-    api: { getSession: async () => ({ user: { id: 'usr_1', orgId: 'org_1', role: 'learner' } }) },
+    api: {
+      getSession: async () => ({
+        user: { id: 'usr_1', orgId: 'org_1', role: 'learner', status: 'active' },
+      }),
+    },
   })),
 }))
 

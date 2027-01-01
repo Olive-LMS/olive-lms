@@ -55,6 +55,7 @@ export const larch: Institution = {
       person('usr_larch_student', 'Sam Larch', 'learner'),
       person('usr_larch_classmate', 'Pat Larch', 'learner'),
       person('usr_larch_newcomer', 'Noor Larch', 'learner'),
+      { ...person('usr_larch_leaver', 'Lee Larch', 'learner'), status: 'deactivated' },
     ]),
     rows(t.verifications, [verification('ver_larch')]),
     rows(t.signInAttempts, [
@@ -165,11 +166,13 @@ export const birchAndWillow: Institution = {
   rows: [
     rows(t.users, [
       person('usr_birch_student', 'Bo Birch', 'learner'),
-      person('usr_birch_educator', 'Bea Birch', 'educator'),
+      { ...person('usr_birch_educator', 'Bea Birch', 'educator'), lastSeenAt: null },
       person('usr_birch_admin', 'Abe Birch', 'admin'),
       person('usr_willow_student', 'Wes Willow', 'learner'),
       person('usr_willow_educator', 'Win Willow', 'educator'),
-      person('usr_willow_newcomer', 'Zoe Willow', 'learner'),
+      { ...person('usr_willow_newcomer', 'Zoe Willow', 'learner'), lastSeenAt: null },
+      { ...person('usr_birch_leaver', 'Bix Birch', 'learner'), status: 'deactivated' },
+      { ...person('usr_willow_leaver', 'Wyn Willow', 'admin'), status: 'deactivated' },
     ]),
     rows(t.sessions, [
       session('ses_birch', 'usr_birch_student'),
@@ -325,7 +328,9 @@ export const birchAndWillow: Institution = {
 
 function person(id: string, name: string, role: 'learner' | 'educator' | 'admin') {
   const initials = name.replace(/[^A-Z]/g, '')
-  return { id, name, initials, email: `${id}@example.test`, program: `${name}’s program`, role }
+  const email = `${id}@example.test`
+  // Seen just now, so that being seen again is not what an operation changes.
+  return { id, name, initials, email, program: `${name}’s program`, role, lastSeenAt: NOW }
 }
 function session(id: string, userId: string) {
   return { id, userId, token: `token of ${id}`, expiresAt: new Date('2026-06-01T00:00:00.000Z') }
