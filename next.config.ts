@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // Next follows its own import of the compiler, which reads this file and has
   // no use once the build is done.
   outputFileTracingExcludes: { '*': ['node_modules/.pnpm/typescript@*/**'] },
+  // Closes `/_next/image`, which anyone could call without signing in.
+  // package.json keeps `sharp`, which it resizes with, from being installed.
+  images: { unoptimized: true },
 }
 
 /** Finds what it needs for each request in `src/i18n/request.ts`. */

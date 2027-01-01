@@ -29,8 +29,8 @@ COPY --from=build /app/src/db/migrations/*.sql ./src/db/migrations/
 COPY --from=build /app/src/db/migrations/meta/_journal.json ./src/db/migrations/meta/
 # So that `docker run … migrate` finds it.
 RUN chmod +x commands/migrate.js && ln -s /app/commands/migrate.js /usr/local/bin/migrate
-# The two folders it writes to: uploaded files, and the pictures Next resizes.
-RUN install -d -o node -g node storage .next/cache
+# The one folder it writes to, for uploaded files.
+RUN install -d -o node -g node storage
 # The image's `node` user, by number so that Kubernetes can tell it is not root.
 USER 1000:1000
 EXPOSE 3000
