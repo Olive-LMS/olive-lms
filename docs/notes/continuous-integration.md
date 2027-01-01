@@ -115,17 +115,21 @@ possible here. It also accepts an exception with no reason given.
 
 **Public surface:** `.github/rulesets/main.json`.
 
-**What a reader must understand:** The file is the rules for `main` in the form
-GitHub imports, under Settings, Rules, Rulesets. GitHub does not read it from the
-repository, so a change here does nothing until it is imported again. It asks
-for a pull request, an approval from a code owner, the `ci` check, and squashing,
-and it merges through a queue.
+**What a reader must understand:** A ruleset on `main`, held in the repository's
+settings, asks for a pull request, the `ci` check, resolved review conversations
+and squashing, and refuses deletion and force-pushes. It asks for no approval and
+has no merge queue.
 
-The queue tests each change on top of the ones ahead of it. A pull request does
-not have to be brought up to date by hand each time another one lands.
+The file is a stricter set of rules in the form GitHub imports, under Settings,
+Rules, Rulesets. It adds an approval from a code owner, approval of the last
+push, and a merge queue. GitHub does not read it from the repository, so nothing
+in it applies until it is imported.
 
-**Gotchas:** Rulesets and the queue are not available to a private repository on
-GitHub's free plan. Until the repository is public, none of this is enforced.
+A merge queue tests each change on top of the ones ahead of it. A pull request
+does not have to be brought up to date by hand each time another one lands.
+
+**Gotchas:** An author cannot approve their own pull request, so under the rules
+in the file every change needs a second person.
 
 **Why it is this way:** Two changes can each be right and be wrong together. With
 many open at once, a green result from before the last merge says little about

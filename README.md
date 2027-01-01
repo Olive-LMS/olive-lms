@@ -1,5 +1,8 @@
 # Olive
 
+[![ci](https://github.com/Olive-LMS/olive-lms/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Olive-LMS/olive-lms/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+
 Open-source learning management and experience system.
 
 Olive is a self-hostable LMS built around a learner experience that makes
@@ -34,7 +37,8 @@ Next.js 15, TypeScript, Tailwind CSS v4, shadcn/ui, PostgreSQL, Drizzle ORM, Bet
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). [SUPPORT.md](SUPPORT.md) says where to ask
+for help, and [SECURITY.md](SECURITY.md) how to report a vulnerability.
 
 ## License
 
