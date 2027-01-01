@@ -283,6 +283,11 @@ unfolds, a panel slides in from its edge, a menu grows out from its button. It i
 short, and nothing moves by itself but a loading placeholder. Do not add an
 animation that someone has to wait for.
 
+Someone who has asked their device for reduced motion gets no movement at all:
+every change is instant. One rule in `src/app/globals.css` covers everything, so
+a component does nothing for it, and nothing may depend on an animation or a
+transition to finish or to be understood.
+
 ## Voice & Content Strategy
 
 Write the way a helpful colleague speaks. Short sentences, everyday words,
@@ -326,6 +331,7 @@ A few that are easy to miss:
 - Do let every status be read as a word. Colour alone is not a status.
 - Do reach everything with the keyboard, in the order it is on the screen.
 - Don't write a colour, a shadow or a `dark:` class by hand. Add a token instead.
+- Don't handle reduced motion in a component.
 - Don't add a focus style. One in `src/app/globals.css` covers everything.
 - Don't fade text to make it matter less.
 - Don't edit a shadcn/ui component to change one screen.
