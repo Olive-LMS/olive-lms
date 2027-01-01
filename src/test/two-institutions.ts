@@ -103,6 +103,12 @@ export const larch: Institution = {
       file('file_larch_of_educator', 'crs_larch', 'usr_larch_educator'),
       file('file_larch_of_admin', 'crs_larch', 'usr_larch_admin'),
       { ...file('file_larch_old', 'crs_larch', 'usr_larch_student'), ...LONG_AGO() },
+      personal('file_larch_self_student', 'usr_larch_student'),
+      personal('file_larch_self_educator', 'usr_larch_educator'),
+      personal('file_larch_self_admin', 'usr_larch_admin'),
+      { ...personal('file_larch_self_old', 'usr_larch_classmate'), ...LONG_AGO() },
+      institutional('file_larch_logo', 'usr_larch_admin'),
+      { ...institutional('file_larch_logo_old', 'usr_larch_admin'), ...LONG_AGO() },
     ]),
     rows(t.lessonBlocks, [
       video('blk_larch', 'lsn_larch', 1),
@@ -237,6 +243,10 @@ export const birchAndWillow: Institution = {
       { ...file('file_birch_old', 'crs_birch', 'usr_birch_student'), ...LONG_AGO() },
       file('file_willow', 'crs_willow', 'usr_willow_student'),
       file('file_willow_waiting', 'crs_willow', 'usr_willow_student'),
+      personal('file_birch_self', 'usr_birch_student'),
+      { ...personal('file_willow_self_old', 'usr_willow_student'), ...LONG_AGO() },
+      institutional('file_birch_logo', 'usr_birch_admin'),
+      { ...institutional('file_willow_logo_old', 'usr_willow_leaver'), ...LONG_AGO() },
     ]),
     rows(t.lessonBlocks, [
       video('blk_birch', 'lsn_birch', 1),
@@ -375,6 +385,14 @@ function lesson(
 function file(id: string, courseId: string, uploadedBy: string) {
   const facts = { contentType: 'application/pdf', size: id.length }
   return { id, courseId, uploadedBy, name: `${id}.pdf`, ...facts }
+}
+function personal(id: string, personId: string) {
+  const facts = { name: `${id}.png`, contentType: 'image/png', size: id.length }
+  return { id, ownerKind: 'person' as const, personId, uploadedBy: personId, ...facts }
+}
+function institutional(id: string, uploadedBy: string) {
+  const facts = { name: `${id}.png`, contentType: 'image/png', size: id.length }
+  return { id, ownerKind: 'institution' as const, uploadedBy, ...facts }
 }
 function LONG_AGO() {
   return { createdAt: '2026-04-20T10:00:00.000Z' }

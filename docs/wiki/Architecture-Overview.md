@@ -352,16 +352,32 @@ Late, missing and closed are worked out from the times in
 ## Files
 
 `POST /api/files` takes one file as the body of the request and writes it to
-storage as it arrives. A file is sent as soon as it is chosen, and belongs to
+storage as it arrives. A file is sent as soon as it is chosen, and is part of
 nothing until the form it was chosen in is saved. One that nothing has claimed
 after a day is removed by a job that the next upload to that course leaves.
 
-`GET /api/files/<id>` checks who is asking every time. A file can be read by the
-person who uploaded it, by whoever runs its course, and, when it is in a lesson,
-by anyone who could open that lesson now. It answers a request for one byte range
-with that part of the file, read from storage on its own, so a video can be
-sought without downloading all of it. A handler in `src/app/api/` starts by
-asking who is signed in, and `src/app/access.test.ts` fails on one that does not.
+A file belongs to a course, a person or the institution. `files.owner_kind` says
+which, and `files_owner_check` refuses a row that names any other owner than that
+kind has: a course in `course_id`, a person in `person_id`, and for the
+institution neither, because `org_id` is already there. The kind decides who may
+do what:
+
+| Belongs to      | Who may upload it                     | Who may read it, besides whoever uploaded it                              |
+| --------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| A course        | The people in it, and whoever runs it | Whoever runs it, and for a file in a lesson, anyone who can open that now |
+| A person        | That person                           | That person, and not even an administrator                                |
+| The institution | An administrator                      | Everyone signed in there, and nobody who is not                           |
+
+`POST /api/files` is for a course. For the other two there is the `uploadFile`
+operation in `src/server/operations/files.ts`. No screen uses it, and nothing
+claims a file of either kind, so after a day each is removed by the job that the
+next upload of its kind leaves.
+
+`GET /api/files/<id>` checks who is asking every time. It answers a request for
+one byte range with that part of the file, read from storage on its own, so a
+video can be sought without downloading all of it. A handler in `src/app/api/`
+starts by asking who is signed in, and `src/app/access.test.ts` fails on one that
+does not.
 
 Only pictures are ever shown from Olive's address. Everything else is
 downloaded, because whoever uploaded a file chose what is in it.

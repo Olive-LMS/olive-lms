@@ -15,7 +15,11 @@ the change, and pass it that transaction:
 ```ts
 await db.transaction(async (tx) => {
   // … the change …
-  await getJobQueue().enqueue(tx, { kind: 'sweepFiles', actor: user, input: { courseId } })
+  await getJobQueue().enqueue(tx, {
+    kind: 'sweepFiles',
+    actor: user,
+    input: { ownerKind: 'course', courseId },
+  })
 })
 ```
 
