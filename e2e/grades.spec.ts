@@ -31,6 +31,22 @@ test.describe('the gradebook week accordion', () => {
   })
 })
 
+test("a course's Grade book tab opens that course's marks", async ({ page }) => {
+  // Not the course `/grades` opens on by itself, so a link that drops the course
+  // lands on another one's marks.
+  await page.goto('/courses/crs_soc101')
+  await page
+    .getByRole('navigation', { name: 'Course sections' })
+    .getByRole('link', { name: 'Grade book' })
+    .click()
+
+  await expect(page).toHaveURL(/\/grades\?course=crs_soc101$/)
+  await expect(
+    page.getByRole('navigation', { name: 'Courses' }).locator('[aria-current="page"]'),
+  ).toHaveText('SOC101')
+  await expect(page.getByRole('cell', { name: '179', exact: true })).toBeVisible()
+})
+
 const SCANS = [
   // Donna's default course (PSY101) — marked, non-empty weeks, a passing and
   // a failing badge both on screen.
