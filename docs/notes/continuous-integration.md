@@ -41,6 +41,38 @@ source, and a test nobody ran looks the same as one that passed.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
+## Slow tests on a busy machine
+
+**Audience:** Contributors writing a test, or reading one that timed out.
+
+**Public surface:** Vitest's 5 second default for a test; `hookTimeout` in
+`vitest.config.ts`; a `timeout` on a `describe` or a test.
+
+**What a reader must understand:** A test that is comfortable on an idle machine
+can be many times slower when other test runs hold every core. These are the
+costs that reach the default, and what each test does about its own:
+
+- `toEqual` on a large byte array compares it one element at a time. The storage
+  suite compares its 200,000 bytes with `Buffer.equals`.
+- Hashing a password is slow on purpose, and so is checking one. The test of the
+  sign-in limit counts all but the last allowed attempt with `allowAttempt`, and
+  sends only that one and the refused one through the form.
+- The architecture checks read and parse the source. Each file is parsed once,
+  in `beforeAll`, and which part owns it is worked out once.
+- The tests in `src/db/demo.test.ts` that load and clear the demo have a 30
+  second timeout. Filling the in-process Postgres, and hashing and checking the
+  password, are what they test, so there is nothing to leave out.
+
+**Gotchas:** Time a test while other runs are going, not only alone.
+`--reporter=verbose` prints how long each one took. Preparation belongs in
+`beforeAll` or `beforeEach`, which have the longer `hookTimeout`.
+
+**Why it is this way:** A higher default would let every test grow slow without
+anybody noticing, and would make a test that hangs take longer to say so. A
+timeout beside the tests that need it says which they are and why.
+
+**Wiki page this feeds:** none
+
 ## Migrations that would block an installation
 
 **Audience:** Contributors writing a migration, and anyone changing the rules.

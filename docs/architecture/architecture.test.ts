@@ -27,9 +27,21 @@ function sourceFiles(directory: string): string[] {
 
 const FILES = sourceFiles('src').filter((file) => !file.startsWith('src/test/'))
 
+/** Works each answer out once. Reading and parsing the source is most of what these checks cost. */
+function remembered<T>(work: (key: string) => T): (key: string) => T {
+  const known = new Map<string, T>()
+  return (key) => {
+    if (!known.has(key)) known.set(key, work(key))
+    return known.get(key)!
+  }
+}
+
+const sourceOf = remembered((file) =>
+  ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest),
+)
+
 /** The file or package each import in a file reaches when it runs. Types vanish, so they do not count. */
 function importsOf(file: string): string[] {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
   const found: string[] = []
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) && !erased(node.importClause)) add(node.moduleSpecifier)
@@ -47,7 +59,7 @@ function importsOf(file: string): string[] {
     }
     found.push(resolveImport(file, specifier.text))
   }
-  visit(source)
+  visit(sourceOf(file))
   return found
 }
 
@@ -84,7 +96,7 @@ function resolveImport(from: string, specifier: string): string {
 
 /** Names a file exports, which is what a flow may say one part calls on another. */
 function exportsOf(file: string): string[] {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
+  const source = sourceOf(file)
   return source.statements.flatMap((statement) => {
     const exported =
       ts.canHaveModifiers(statement) &&
@@ -110,7 +122,7 @@ const tagsOf = (id: string): readonly string[] => model.element(id).tags
  * for its own files, so a new directory there belongs to nothing until the map
  * says what it is.
  */
-function partOf(file: string): string | null {
+const partOf = remembered((file): string | null => {
   const all = [...paths.values()].flat()
   let best: { id: string; length: number } | null = null
   for (const [id, own] of paths) {
@@ -123,7 +135,9 @@ function partOf(file: string): string | null {
     }
   }
   return best?.id ?? null
-}
+})
+
+const filesOf = remembered((id) => FILES.filter((file) => partOf(file) === id))
 
 const inside = (a: string, b: string) => a.startsWith(`${b}.`) || b.startsWith(`${a}.`)
 
@@ -143,6 +157,8 @@ beforeAll(async () => {
     if (own.length > 0) paths.set(element.id, own)
     for (const name of listOf(element.getMetadata('package'))) services.set(name, element.id)
   }
+  // Here, under the time a hook is given, so that no one check pays for parsing the lot.
+  FILES.forEach(sourceOf)
 })
 
 describe('the parts', () => {
@@ -293,12 +309,11 @@ describe('the flows', () => {
         }
         if (!step.technology) continue
         calls += 1
-        const within = (id: string) => FILES.filter((file) => partOf(file) === id)
-        if (!within(step.target).some((file) => exportsOf(file).includes(step.technology!))) {
+        if (!filesOf(step.target).some((file) => exportsOf(file).includes(step.technology!))) {
           problems.push(`${name} calls ${step.technology}, which is not exported there`)
         }
         const mentions = new RegExp(`\\b${step.technology}\\b`)
-        if (from && !within(step.source).some((f) => mentions.test(readFileSync(f, 'utf8')))) {
+        if (from && !filesOf(step.source).some((f) => mentions.test(sourceOf(f).text))) {
           problems.push(`${name} calls ${step.technology}, which nothing there mentions`)
         }
       }
