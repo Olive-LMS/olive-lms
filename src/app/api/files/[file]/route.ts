@@ -41,6 +41,10 @@ export async function GET(
   }
   const body = await getStorage().get(file.id, range ?? undefined)
   if (!body) return missing()
+  // `HEAD` wants only the headers, and a reader who has left gets nothing. Next.js
+  // drops the body in both cases and does not close what is behind it.
+  const unread = request.method === 'HEAD' || request.signal.aborted
+  if (unread) await body.cancel()
   if (range) headers.set('content-range', `bytes ${range.start}-${range.end}/${file.size}`)
 
   const shown = IMAGE_TYPES.includes(file.contentType)
@@ -54,5 +58,5 @@ export async function GET(
   // and never run as a page of this site.
   headers.set('x-content-type-options', 'nosniff')
   headers.set('content-security-policy', "default-src 'none'; sandbox")
-  return new Response(body, { status: range ? 206 : 200, headers })
+  return new Response(unread ? null : body, { status: range ? 206 : 200, headers })
 }
