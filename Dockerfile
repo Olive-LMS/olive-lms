@@ -11,6 +11,9 @@ RUN corepack enable && pnpm install --frozen-lockfile
 COPY . .
 # Without a network, so a build that starts to download something fails here.
 RUN --network=none NEXT_OUTPUT=standalone pnpm build
+# What runs beside the server, each in one file with the packages it needs.
+RUN --network=none pnpm exec esbuild src/db/migrate.ts src/db/check-at-start.ts \
+  --bundle --platform=node --format=esm --outdir=commands --banner:js='#!/usr/bin/env node'
 
 FROM base
 # Docker sets HOSTNAME to the container's own name, which is where Next would listen.
@@ -21,11 +24,17 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/src/server/request-log.ts /app/src/server/start-request-log.ts ./src/server/
+COPY --from=build /app/commands ./commands
+COPY --from=build /app/src/db/migrations/*.sql ./src/db/migrations/
+COPY --from=build /app/src/db/migrations/meta/_journal.json ./src/db/migrations/meta/
+# So that `docker run … migrate` finds it.
+RUN chmod +x commands/migrate.js && ln -s /app/commands/migrate.js /usr/local/bin/migrate
 # The two folders it writes to: uploaded files, and the pictures Next resizes.
 RUN install -d -o node -g node storage .next/cache
 # The image's `node` user, by number so that Kubernetes can tell it is not root.
 USER 1000:1000
 EXPOSE 3000
-# The request log is loaded before the server, so it has a line for a request
-# that arrives while the server is starting.
-CMD ["node", "--import", "./src/server/start-request-log.ts", "server.js"]
+# Both are loaded before the server. The request log has a line for a request
+# that arrives while the server is starting, and the check ends the process if the
+# database does not have the migrations this image has.
+CMD ["node", "--import", "./src/server/start-request-log.ts", "--import", "./commands/check-at-start.js", "server.js"]

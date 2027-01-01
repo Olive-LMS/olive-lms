@@ -675,7 +675,8 @@ then `pnpm db:migrate` to apply it. `pnpm db:studio` opens Drizzle's own
 browser UI against whatever `DATABASE_URL` is currently set.
 `pnpm db:migrate` is `src/db/migrate.ts`, which hands a connection string and a
 folder of SQL to `applyMigrations`. That runs Drizzle's migrator and, on a
-failure, says what Postgres said and which migration it was. `drizzle-kit
+failure, says what Postgres said and which migration it was. It refuses a
+database with a migration the folder does not have. `drizzle-kit
 migrate` is not used, because it exits on a failure without printing the error.
 **Gotchas:** `drizzle.config.ts` reads `process.env.DATABASE_URL` directly
 rather than through the application's environment module — it is a

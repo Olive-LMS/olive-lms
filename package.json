@@ -94,6 +94,7 @@
     "@vitejs/plugin-react": "^6.0.5",
     "concurrently": "^10.1.0",
     "drizzle-kit": "^0.31.10",
+    "esbuild": "^0.28.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.22",
     "jsdom": "^31.3.0",

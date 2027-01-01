@@ -119,4 +119,17 @@ describe('pnpm db:migrate with its output piped', { timeout: 120_000 }, () => {
     expect(status).toBe(1)
     expect(output).toContain('Migration 0001_broken failed.')
   })
+
+  it('leaves a database that a newer release has migrated as it is, and exits with 1', async () => {
+    writeMigrations({ '0000_notes': CREATE })
+    await migrate()
+    await db.query('update drizzle.__drizzle_migrations set created_at = 9')
+    writeMigrations({ '0000_notes': 'CREATE TABLE "more" ("id" integer);' })
+
+    const { status, output } = await migrate()
+
+    expect(status).toBe(1)
+    expect(output).toMatch(/has 1 migration that this release does not know/)
+    expect((await db.query(`select to_regclass('more') as more`)).rows).toEqual([{ more: null }])
+  })
 })
