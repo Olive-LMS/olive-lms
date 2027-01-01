@@ -21,6 +21,7 @@ another processor than the one you are on, add `--platform linux/amd64` or
 | --------------------------------- | ---------------------------------------------------------------- |
 | `docker run … olive`              | Checks that the database has this image's migrations, and serves |
 | `docker run --rm … olive migrate` | Applies the migrations the database is missing, and ends         |
+| `docker run … olive worker`       | Makes the same check, and runs background jobs without serving   |
 
 `migrate` uses the SQL in the image, so it needs no checkout, and no setting but
 `DATABASE_URL`. It is safe to run again: with nothing missing it changes nothing.
@@ -65,12 +66,24 @@ kept there.
 **It speaks plain HTTP on port 3000.** Put whatever holds your certificate in
 front of it. `PORT` changes the port inside the container.
 
+**It runs [background jobs](Adapters#job-queue) too.** To run them in a container
+of their own, add `JOB_WORKER=separate` to the settings of the first and start a
+second from the same image, with the same settings and volume:
+
+```bash
+docker run -d --name olive-worker \
+  --env-file olive.env \
+  -v olive-files:/app/storage \
+  olive worker
+```
+
 ## Upgrade it
 
 Build the new image, run its `migrate`, and then replace the container. The one
 still running keeps serving while the migrations are applied. Do not restart it
 in between: the old image no longer starts on a database the new one has
-migrated. Run one `migrate` at a time.
+migrated. Run one `migrate` at a time. Replace a worker's container too, if you
+have one.
 
 `migrate` ends with status 1 if it fails, and says what Postgres said. See
 [Database Migrations](Database-Migrations#if-a-migration-stops).
@@ -94,7 +107,7 @@ It checks once and does not wait for the database. To have Docker try again, add
 - Node on Debian, pinned to an exact release and digest, and the files Next
   found the server to need. Development dependencies, source maps and `.env`
   files are not in it.
-- The migrations, as SQL, and the `migrate` command.
+- The migrations, as SQL, and the `migrate` and `worker` commands.
 - It runs as user and group 1000, called `node`. The code belongs to root, so
   the server cannot change it. It writes only to `/app/storage` and
   `/app/.next/cache`.
@@ -111,4 +124,5 @@ pnpm check:image linux/amd64     # for another, emulated by Docker
 This builds the image and looks for what should not be in it. On a database of
 its own it then checks that the server refuses to start when the database cannot
 be reached, is empty, or is newer than the image, that `migrate` fills an empty
-one, and that the setup page opens. It removes everything it made.
+one, that the setup page opens, and that a worker starts and stops. It removes
+everything it made.

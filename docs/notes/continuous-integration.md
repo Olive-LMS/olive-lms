@@ -20,7 +20,10 @@ the branch rules know, so jobs can be added or split without touching the
 repository's settings. A job that was skipped or cancelled counts as failed.
 
 `pnpm check` runs everything but the browser tests, with one command and the
-same scripts. `E2E_PORT` gives a browser run its own ports and databases, so
+same scripts. File storage and the job queue are also tested against the `s3` and
+`postgres` services of `docker-compose.yml`, which the `unit` job starts. On your
+own machine that needs `S3_TEST_ENDPOINT` and `POSTGRES_TEST_URL`, and is skipped
+without them. `E2E_PORT` gives a browser run its own ports and databases, so
 several checkouts on one machine can test at once.
 
 The browser suite starts three servers from the one build. The first holds the

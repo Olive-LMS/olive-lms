@@ -6,8 +6,8 @@ self-hosting is one container plus a database. See
 `docs/adr/0001-single-nextjs-application.md` in the repository for why.
 
 Reads happen in React Server Components, mutations through Server Actions,
-both reaching Postgres through Drizzle ORM. Every external service — email
-and file storage today, identity, video and search as they are built — is reached
+both reaching Postgres through Drizzle ORM. Every external service — email,
+file storage and the job queue today, identity, video and search as they are built — is reached
 through an adapter interface in `src/server/adapters/`, never a vendor SDK
 imported directly into application code.
 
@@ -352,7 +352,7 @@ Late, missing and closed are worked out from the times in
 `POST /api/files` takes one file as the body of the request and writes it to
 storage as it arrives. A file is sent as soon as it is chosen, and belongs to
 nothing until the form it was chosen in is saved. One that nothing has claimed
-after a day is removed.
+after a day is removed by a job that the next upload to that course leaves.
 
 `GET /api/files/<id>` checks who is asking every time. A file can be read by the
 person who uploaded it, by whoever runs its course, and, when it is in a lesson,
@@ -365,6 +365,25 @@ Only pictures are ever shown from Olive's address. Everything else is
 downloaded, because whoever uploaded a file chose what is in it.
 `docs/adr/0007-files-pass-through-the-application.md` in the repository says why
 files go through the application at all.
+
+## Background jobs
+
+Work that can wait until a change is saved is a row in the `jobs` table, added in
+the change's own transaction. The web server looks for due jobs once a second and
+runs up to four at once. `pnpm worker` does the same without answering requests.
+`src/instrumentation.ts` starts the first and `src/worker.ts` is the second.
+
+**A job is done as somebody.** It names the person it was added for and belongs to
+their institution. Its handler in `src/server/jobs/index.ts` takes that person,
+the input and `now`, like an operation, and the person's role is the one they
+have when it runs.
+
+**A job can start twice, and its writes are saved once.** A process can die after
+the work and before that is recorded. What a handler returns to be written is
+saved in the transaction that deletes the job, by the attempt that holds it. See
+[Adapters](Adapters#job-queue) for retries and for stopping, and
+`docs/adr/0011-jobs-in-a-postgres-table.md` in the repository for why it is built
+this way.
 
 ## The database
 
@@ -384,6 +403,7 @@ they do not.
 | `assessment`    | `grading_schemes`, `grade_categories`, `grade_items`, `grades`, `assignments`, `submissions`, `submission_files` |
 | `files`         | `files`, whose bytes are in storage                                                                              |
 | `activity`      | `calendar_events`, `activity_events`, `notifications`                                                            |
+| `jobs`          | `jobs`, which are waiting, running or given up on                                                                |
 
 The rule that a derived value stays derived applies here first. A database is
 a reason to store _facts_ durably, not a reason to add a `progress` column.
@@ -399,7 +419,9 @@ that queries needs no environment.
 **Tests run against real Postgres, in process.** `src/test/db.ts` starts
 [PGlite](https://pglite.dev), applies the committed migrations, and loads the
 demo rows. A query test therefore meets the same constraints and SQL a
-deployment does, without a container.
+deployment does, without a container. The job queue's tests run there too, and
+again on a Postgres server in the checks on a pull request, because only a server
+has several connections.
 
 ## Who is asking
 
@@ -627,8 +649,9 @@ drops there and stays reachable from the header's account menu.
 | `src/server/learning/`                                | The actions behind a student's forms — completion, place, notes, handed-in work — each handing over to an operation                         |
 | `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
+| `src/server/jobs/`, `src/worker.ts`                   | What each background job does, and the process that runs them without a web server                                                          |
 | `src/server/request-log.ts`                           | The one line of JSON written for each request                                                                                               |
-| `src/server/adapters/`                                | External service interfaces; email and file storage have implementations                                                                    |
+| `src/server/adapters/`                                | External service interfaces; email, file storage and the job queue have implementations                                                     |
 | `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
 | `src/test/`                                           | The in-process database for tests                                                                                                           |
 | `src/lib/`                                            | Cross-cutting utilities: environment validation, formatting, route helpers, the `cn()` class-merge helper                                   |
@@ -696,7 +719,7 @@ answer and write is compared like everything else.
 
 Every pull request, and every push to `main`, runs the type check, the linter,
 the formatting check, the unit suite with file storage tested against a real
-S3 service, and a Playwright suite that migrates a real
+S3 service and the job queue against a real Postgres server, and a Playwright suite that migrates a real
 Postgres, loads the demo data and drives a production build. They run side by
 side, and a job named `ci` passes when all of them have. A change to
 documentation alone skips the build and the browser. The browser suite scans with

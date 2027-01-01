@@ -76,19 +76,20 @@ for creating accounts yet.
 
 Everything is read from the environment, or from `.env`.
 
-| Variable           | Needed        | Purpose                                                                            |
-| ------------------ | ------------- | ---------------------------------------------------------------------------------- |
-| `APP_URL`          | Always        | The address people open. Cookies are HTTPS-only when it starts `https://`          |
-| `AUTH_SECRET`      | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`           |
-| `DATABASE_URL`     | Always        | Postgres                                                                           |
-| `EMAIL_PROVIDER`   | No            | `smtp` (the default), `resend` or `sendgrid`                                       |
-| `EMAIL_FROM`       | For email     | The address mail comes from                                                        |
-| `SMTP_URL`         | For email     | The relay for `smtp`; `RESEND_API_KEY` or `SENDGRID_API_KEY` for the others        |
-| `SETUP_TOKEN`      | In production | Asked for at `/setup`, so only whoever runs the server can claim it                |
-| `STORAGE_PROVIDER` | No            | `disk` (the default) or `s3`: where uploaded files go. See [Adapters](Adapters)    |
-| `STORAGE_DIR`      | No            | The folder for `disk`, `./storage` unless you set it. Back it up with the database |
-| `UPLOAD_MAX_MB`    | No            | The largest file anyone can upload, 100 unless you set it                          |
-| `OLIVE_NOW`        | Never         | Holds the date still, for tests                                                    |
+| Variable           | Needed        | Purpose                                                                                   |
+| ------------------ | ------------- | ----------------------------------------------------------------------------------------- |
+| `APP_URL`          | Always        | The address people open. Cookies are HTTPS-only when it starts `https://`                 |
+| `AUTH_SECRET`      | Always        | Signs session cookies. At least 32 characters: `openssl rand -base64 32`                  |
+| `DATABASE_URL`     | Always        | Postgres                                                                                  |
+| `EMAIL_PROVIDER`   | No            | `smtp` (the default), `resend` or `sendgrid`                                              |
+| `EMAIL_FROM`       | For email     | The address mail comes from                                                               |
+| `SMTP_URL`         | For email     | The relay for `smtp`; `RESEND_API_KEY` or `SENDGRID_API_KEY` for the others               |
+| `SETUP_TOKEN`      | In production | Asked for at `/setup`, so only whoever runs the server can claim it                       |
+| `STORAGE_PROVIDER` | No            | `disk` (the default) or `s3`: where uploaded files go. See [Adapters](Adapters)           |
+| `STORAGE_DIR`      | No            | The folder for `disk`, `./storage` unless you set it. Back it up with the database        |
+| `UPLOAD_MAX_MB`    | No            | The largest file anyone can upload, 100 unless you set it                                 |
+| `JOB_WORKER`       | No            | `in-process` (the default) or `separate`: what runs [background jobs](Adapters#job-queue) |
+| `OLIVE_NOW`        | Never         | Holds the date still, for tests                                                           |
 
 Email is optional: with no email variable set, Olive starts and the
 administrator's Operations screen says that email is not configured. See
@@ -121,6 +122,22 @@ server is still starting has no line; in the
 [production image](Production-Image) it has one. There is nothing to configure;
 keep or ship the output with whatever runs the server. Next prints its own
 messages to the same stream, so expect some lines that are not JSON.
+
+## Background jobs
+
+The web server does some work after it has answered, such as clearing up files
+nobody used. There is nothing to start. `pnpm worker` can do that work in a
+process of its own instead, once `pnpm build` has written it: see
+[Adapters](Adapters#job-queue).
+
+A job that fails writes a line of JSON to stderr, and is tried again unless
+`givenUp` is true:
+
+```text
+{"jobId":"job_…","orgId":"…","kind":"sweepFiles","attempts":1,"givenUp":false}
+```
+
+The reason is in the `last_error` column of the `jobs` table.
 
 ## What Docker gives you
 

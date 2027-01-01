@@ -105,6 +105,46 @@ stream, return it through `webStream` from
 `src/server/adapters/storage/web-stream.ts` and not `Readable.toWeb`, which can
 throw an uncaught exception when a reader leaves.
 
+## Job queue
+
+`JobQueue` keeps work that is done after the change that asked for it, such as
+clearing up files after an upload. Jobs are rows in the `jobs` table of Olive's
+own database, so there is nothing to install or to back up separately.
+`docs/adr/0011-jobs-in-a-postgres-table.md` in the repository says why.
+
+- A job is added in the same transaction as the change. It runs once that is
+  saved, and never if it is not.
+- A job that fails is tried again after 15 seconds, then 1, 4, 16 and 64 minutes.
+  After six attempts it is given up on and stays in the table with the error.
+- A job whose process dies is taken by another one, or by the same one once it is
+  back, within about a minute.
+- On `SIGTERM`, a process takes no more jobs and has eight seconds to finish those
+  it has. Any left over can be taken by another process at once.
+
+The web server runs jobs itself. To keep slow work away from requests, run them
+in a process of their own, from the same build:
+
+```bash
+JOB_WORKER=separate pnpm start      # the web server, which leaves jobs alone
+pnpm worker                         # runs jobs, and answers no requests
+```
+
+In the production image the command is `worker`: see
+[Production Image](Production-Image#run-it).
+
+Run as many of either as you need: each job is still taken by one of them. Give
+the worker the same settings as the web server, and the same folder when files
+are kept on disk. With `JOB_WORKER=separate` and no worker running, jobs wait.
+
+### Adding a job
+
+1. Add its name and input to `JobKinds` in `src/server/adapters/jobs/index.ts`.
+2. Add its handler to `HANDLERS` in `src/server/jobs/index.ts`. It gets the
+   person the job is for, the input and the time, as an operation does.
+3. Call `getJobQueue().enqueue(tx, …)` in the transaction that saves the change.
+
+`docs/notes/jobs.md` in the repository says what a handler may rely on.
+
 ## Declared, not yet implemented
 
 `IdentityProvider`, `VideoHost`, and `SearchIndex` are

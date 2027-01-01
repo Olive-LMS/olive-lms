@@ -56,8 +56,9 @@ what they are now part of. It returns null unless this person uploaded every
 one of them to this course and none is in use, so an id copied from somebody
 else's page gets nowhere.
 
-`sweepFiles` runs after each upload and removes that course's files that have
-belonged to nothing for a day. That covers a form nobody sent, and a file whose
+Recording an upload also adds a job, in the same transaction. It runs
+`sweepFiles`, which removes that course's files that have belonged to nothing for
+a day. That covers a form nobody sent, and a file whose
 block in a lesson has been deleted.
 
 **Gotchas:** A new table that refers to files has to be added to `unclaimed` in

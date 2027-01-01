@@ -6,7 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 /**
  * Builds the production image and checks it: what is in it, who it runs as, that
  * it refuses a database whose migrations are not its own, and that it fills an
- * empty one and starts on it with settings it is given only then.
+ * empty one and starts on it with settings it is given only then, as the web
+ * server and as a worker.
  *
  * `pnpm check:image [platform]` needs Docker. Everything it makes has a name of
  * its own and is removed at the end, so it can run beside other copies.
@@ -15,6 +16,7 @@ const platform = process.argv[2] ?? `linux/${process.arch === 'arm64' ? 'arm64' 
 const name = `olive-check-${randomBytes(4).toString('hex')}`
 const database = `${name}-db`
 const server = `${name}-app`
+const worker = `${name}-worker`
 /** Every container that is expected to end by itself, one at a time. */
 const brief = `${name}-brief`
 
@@ -170,6 +172,11 @@ async function checkMigrations() {
     status: 1,
     says: `The database is missing ${length} migrations`,
   })
+  await checkEnding('Refuses to run jobs there as well', {
+    command: ['worker'],
+    status: 1,
+    says: `The database is missing ${length} migrations`,
+  })
   await checkEnding('Migrates an empty database with nothing but the image', {
     ...migrate,
     status: 0,
@@ -210,6 +217,18 @@ async function checkStart() {
   )
 }
 
+/** The same image, running jobs and answering no requests. */
+async function checkWorker() {
+  run(worker, SETTINGS, name, 'worker')
+  await until('the worker', () => logs(worker).includes('Running jobs'))
+  // Long enough to have looked for jobs, which it cannot without the database.
+  await sleep(3_000)
+  check('Runs jobs on its own', logs(worker).trim() === 'Running jobs', logs(worker))
+  docker('stop', worker)
+  const code = docker('inspect', '--format', '{{.State.ExitCode}}', worker)
+  check('Ends the worker when Docker asks', code === '0', `It exited with ${code}`)
+}
+
 try {
   execFileSync('docker', ['build', '--platform', platform, '--tag', name, '.'], {
     stdio: 'inherit',
@@ -218,11 +237,12 @@ try {
   await startDatabase()
   await checkMigrations()
   await checkStart()
+  await checkWorker()
 } catch (error) {
-  console.error(logs(brief), logs(server))
+  console.error(logs(brief), logs(server), logs(worker))
   throw error
 } finally {
-  spawnSync('docker', ['rm', '--force', '--volumes', brief, server, database])
+  spawnSync('docker', ['rm', '--force', '--volumes', brief, worker, server, database])
   spawnSync('docker', ['network', 'rm', name])
   spawnSync('docker', ['image', 'rm', name])
 }

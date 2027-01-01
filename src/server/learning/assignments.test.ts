@@ -9,6 +9,7 @@ import {
   files,
   gradeItems,
   grades,
+  jobs,
   lessonBlocks,
   submissionFiles,
   submissions,
@@ -18,6 +19,7 @@ import type { CurrentUser } from '@/server/auth/current-user'
 import { GET } from '@/app/api/files/[file]/route'
 import { POST } from '@/app/api/files/route'
 import { cleanName, storeFile, sweepFiles } from '@/server/files/files'
+import { startJobs } from '@/server/jobs'
 import { getAssignment, getAssignments } from '@/server/queries/assignment'
 import { getGradebook } from '@/server/queries/gradebook'
 import { getBlocks } from '@/server/queries/lesson'
@@ -30,7 +32,6 @@ import { handIn } from './assignment-actions'
 
 vi.mock('@/db/client', () => import('@/test/db'))
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
-vi.mock('next/server', () => ({ after: () => {} }))
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('not found')
@@ -41,7 +42,7 @@ vi.mock('@/lib/env', () => ({
 }))
 
 const clock = vi.hoisted(() => ({ now: '' }))
-vi.mock('@/server/clock', () => ({ requestNow: () => clock.now }))
+vi.mock('@/server/clock', () => ({ requestNow: () => clock.now, currentNow: () => clock.now }))
 
 const who = vi.hoisted(() => ({ id: null as string | null }))
 vi.mock('@/server/auth/current-user', () => {
@@ -589,14 +590,24 @@ describe('sweeping up', () => {
     await run(addBlock, { ...block, kind: 'file', title: 'X', fileId: shown.id })
     for (const { id } of [abandoned, given, shown, elsewhere]) await age(id)
 
-    await sweepFiles(PSY)
+    const [maya] = await getDb().select().from(users).where(eq(users.id, 'usr_maya'))
+    await sweepFiles(maya!, PSY)
     expect([...kept.keys()].sort()).toEqual([recent.id, given.id, shown.id, elsewhere.id].sort())
     expect(await getDb().$count(files)).toBe(4)
 
     const [row] = await getDb().select().from(lessonBlocks).where(eq(lessonBlocks.fileId, shown.id))
     await run(deleteBlock, { ...block, blockId: row!.id })
-    await sweepFiles(PSY)
+    await sweepFiles(maya!, PSY)
     expect(kept.has(shown.id)).toBe(false)
+  })
+
+  it('is a job each upload leaves behind, for its own course', async () => {
+    const [here, there] = [await upload('usr_maya'), await upload('usr_donna', 'crs_soc101')]
+    for (const { id } of [here, there]) await age(id)
+    await getDb().delete(jobs).where(eq(jobs.actorId, 'usr_maya'))
+    await startJobs().stop(20_000)
+    expect([...kept.keys()]).toEqual([here.id])
+    expect(await getDb().$count(jobs)).toBe(0)
   })
 })
 

@@ -4,14 +4,15 @@ views 'The whole system' {
     description '''
       Who uses it, the layers inside it, and what it talks to.
 
-      Two things are left out so the rest can be read. Every page and every
-      change asks Identity and roles who is there before anything else, and the
-      parts of the server check with each other: see The server.
+      Some things are left out so the rest can be read. Every page and every
+      change asks Identity and roles who is there before anything else. The parts
+      of the server check with each other, and background jobs run there: see The
+      server.
     '''
     include *, olive.screens.*, olive.server.*
     include olive.parts, olive.server.adapters.storage, olive.server.adapters.email
     exclude * where tag is #shared
-    exclude olive.screens.front, olive.screens.reference
+    exclude olive.screens.front, olive.screens.reference, olive.server.startup, olive.server.jobs
     exclude olive.screens.* -> olive.server.auth
     exclude olive.parts -> olive.server.auth
     exclude olive.server.* -> olive.server.*
@@ -127,6 +128,25 @@ views 'What happens when' {
     }
   }
 
+  dynamic view runningAJob {
+    title 'A job runs after an upload'
+    variant sequence
+    olive.server.files -> olive.server.adapters.jobQueue 'adds a job beside the file’s own row' { technology 'getJobQueue' }
+    olive.server.adapters.jobQueue -> olive.server.db 'both are saved, or neither' { technology 'jobs' }
+    olive.server.startup -> olive.server.jobs 'has been running jobs since the process started' { technology 'startJobs' }
+    olive.server.jobs -> olive.server.adapters.jobQueue 'looks once a second' { technology 'getJobQueue' }
+    olive.server.adapters.jobQueue -> olive.server.db 'takes it, so that nobody else does' { technology 'jobs' }
+    olive.server.jobs -> olive.server.files 'does it as the person who uploaded' { technology 'sweepFiles' }
+    alt {
+      when 'it worked' {
+        olive.server.adapters.jobQueue -> olive.server.db 'deletes the job' { technology 'jobs' }
+      }
+      else 'it failed' {
+        olive.server.adapters.jobQueue -> olive.server.db 'puts it off, or gives up after the sixth time' { technology 'jobs' }
+      }
+    }
+  }
+
   dynamic view changingACourse {
     title 'An educator saves marks'
     variant sequence
@@ -149,6 +169,9 @@ deployment {
   machine selfHosted 'The institution’s server' {
     process app 'The production image, or pnpm start' {
       instanceOf olive
+    }
+    process worker 'pnpm worker, only if jobs are to run apart' {
+      instanceOf olive.server.jobs
     }
     process database 'PostgreSQL 16' {
       instanceOf postgres
