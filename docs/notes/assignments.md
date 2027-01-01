@@ -97,6 +97,13 @@ parts, or one it cannot read, gets the whole file. An `If-Range` that is not the
 file's `etag` gets the whole file too. Who may read the file is settled first, on
 every request, so a range tells a stranger nothing, not even the size.
 
+**Gotchas:** Next.js answers `HEAD` by calling `GET` and dropping the body, and
+drops it too when the browser left before the route answered. It cancels neither,
+so the route does: a `HEAD`, or a request whose `signal` is aborted by the time
+storage answers, gets the headers and no body. `HEAD` still opens the file, so a
+file whose bytes are missing is a 404 for both.
+`src/app/api/files/[file]/route.test.ts` counts what is left open.
+
 **Why it is this way:** Whoever uploaded a file chose what is in it. An HTML page
 or an SVG opened from Olive's own address could run script as the person reading
 it, so nothing is ever served as a page: the type is one of a short list or none,
@@ -138,6 +145,11 @@ and so does a whole object from S3, because the client wraps the response in a
 stream that verifies its checksum. `Range: bytes=0-` is a whole object when the
 service sends the checksum with it. Any other range is the bare HTTP response,
 whose data listeners Node removes when it is abandoned.
+
+Whoever calls `get` has to read the stream to its end or cancel it. One that is
+merely dropped keeps its file or connection open until it is garbage collected.
+Node warns when that happens to a file. The S3 client opens at most 50
+connections, so 50 dropped streams leave every later download waiting.
 
 **Why it is this way:** `docs/adr/0007-files-pass-through-the-application.md`.
 
