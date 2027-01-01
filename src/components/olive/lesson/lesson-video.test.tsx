@@ -135,7 +135,9 @@ describe('LessonVideo', () => {
       </LessonVideoProvider>,
     )
     const video = load(container)
-    await userEvent.click(screen.getByRole('button', { name: 'Play from 01:02' }))
+    // With no stylesheet the hidden "Play from " is inline, and the name is read
+    // without the space that ends it.
+    await userEvent.click(screen.getByRole('button', { name: /^Play from ?01:02$/ }))
     expect(video.currentTime).toBe(62)
 
     // The note belongs to where the writing began, not where it was finished.
