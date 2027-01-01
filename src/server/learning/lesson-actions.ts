@@ -5,8 +5,10 @@ import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { lessonProgress, notes } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
+import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
-import { field, refuse, saved } from '@/server/form'
+import { answer, field, refuse, saved } from '@/server/form'
+import * as noteOperations from '@/server/operations/notes'
 import { requireOpenLesson } from './access'
 
 export async function completeLesson(_previous: FormState, form: FormData): Promise<FormState> {
@@ -38,11 +40,7 @@ export async function reopenLesson(_previous: FormState, form: FormData): Promis
   return saved('Lesson marked not complete')
 }
 
-const position = z.coerce
-  .number()
-  .int()
-  .min(0)
-  .max(24 * 60 * 60)
+const position = z.coerce.number().pipe(noteOperations.videoPosition)
 
 /**
  * Remembers how far into the video someone is. Sent in the background while it
@@ -60,26 +58,16 @@ export async function savePosition(_previous: FormState, form: FormData): Promis
   return {}
 }
 
-const noteBody = z
-  .string()
-  .min(1, 'Write something first.')
-  .max(5000, 'Keep a note under 5,000 characters.')
-
 export async function addNote(_previous: FormState, form: FormData): Promise<FormState> {
-  const { user, lesson } = await requireOpenLesson(form.get('lessonId'))
-  const body = noteBody.safeParse(field(form, 'body'))
-  if (!body.success) return refuse(body.error)
-  // Absent on a lesson with no video, where a note is about the whole of it.
-  const at = field(form, 'atSeconds') === '' ? null : position.parse(field(form, 'atSeconds'))
-  await getDb().insert(notes).values({
-    orgId: user.orgId,
-    userId: user.id,
-    lessonId: lesson.id,
-    atSeconds: at,
-    body: body.data,
-    createdAt: requestNow(),
-  })
-  return saved('Note added.')
+  const user = await requireUser()
+  // Empty on a lesson with no video, where a note is about the whole of it.
+  const at = field(form, 'atSeconds')
+  const input = {
+    lessonId: field(form, 'lessonId'),
+    body: field(form, 'body'),
+    atSeconds: at === '' ? null : Number(at),
+  }
+  return answer(await noteOperations.addNote(user, input, requestNow()), () => 'Note added.')
 }
 
 const GONE = 'That note is no longer here. Reload the page.'
@@ -89,7 +77,7 @@ const myNote = (userId: string, lessonId: string, noteId: string) =>
 
 export async function updateNote(_previous: FormState, form: FormData): Promise<FormState> {
   const { user, lesson } = await requireOpenLesson(form.get('lessonId'))
-  const body = noteBody.safeParse(field(form, 'body'))
+  const body = noteOperations.noteBody.safeParse(field(form, 'body'))
   if (!body.success) return refuse(body.error)
   const changed = await getDb()
     .update(notes)

@@ -117,8 +117,13 @@ model {
         description 'One view model for each screen, already limited to what this person may see'
         metadata { path 'src/server/queries' }
       }
+      operations = writes 'Operations' {
+        description 'Changes that need no form or request. Each checks first, and answers with what it wrote or why not.'
+        link ../adr/0009-operations-behind-server-actions.md 'Why operations'
+        metadata { path 'src/server/operations' }
+      }
       learning = writes 'Learning actions' {
-        description 'Completion, notes, place in a video, handing in. Opens with a check that the lesson or assignment is open to this student.'
+        description 'Completion, notes, place in a video, handing in. Refuses a lesson or assignment that is not open to this student.'
         metadata { path 'src/server/learning' }
       }
       teaching = writes 'Teaching actions' {
@@ -318,7 +323,11 @@ model {
   olive.server.queries -[uses]-> olive.server.derive 'works out progress'
   olive.server.queries -[uses]-> olive.server.grading 'works out grades'
 
+  olive.server.operations -[uses]-> olive.server.queries 'is this open to them?'
+  olive.server.operations -[uses]-> olive.server.db 'writes'
+
   olive.server.learning -[uses]-> olive.server.auth
+  olive.server.learning -[uses]-> olive.server.operations 'adds notes'
   olive.server.learning -[uses]-> olive.server.queries 'is this open to them?'
   olive.server.learning -[uses]-> olive.server.derive 'is it still open?'
   olive.server.learning -[uses]-> olive.server.files 'claims uploads'
@@ -333,8 +342,7 @@ model {
 
   olive.server.files -[uses]-> olive.server.db 'records'
   olive.server.files -[uses]-> olive.server.adapters.storage 'keeps, deletes'
-  olive.server.files -[uses]-> olive.server.queries 'enrolled?'
-  olive.server.files -[uses]-> olive.server.learning 'lesson open?'
+  olive.server.files -[uses]-> olive.server.queries 'enrolled? lesson open?'
   olive.server.files -[uses]-> olive.server.teaching 'teaches it?'
 
   olive.server.db -[uses]-> postgres 'SQL'

@@ -3,8 +3,7 @@ import { getDb, type Database } from '@/db/client'
 import { files, lessonBlocks, submissionFiles } from '@/db/schema'
 import { getStorage } from '@/server/adapters/storage'
 import type { CurrentUser } from '@/server/auth/current-user'
-import { openLesson } from '@/server/learning/access'
-import { isEnrolled } from '@/server/queries/enrollment'
+import { isEnrolled, openLesson } from '@/server/queries/enrollment'
 import { taughtCourses } from '@/server/teaching/access'
 
 export type StoredFile = typeof files.$inferSelect
@@ -77,15 +76,19 @@ export async function storeFile(
 /**
  * A file this person may read, or null. That is whoever uploaded it, the
  * people running its course, and for a file in a lesson, anyone who could
- * open that lesson right now.
+ * open that lesson at `now`.
  */
-export async function readableFile(user: CurrentUser, fileId: string): Promise<StoredFile | null> {
+export async function readableFile(
+  user: CurrentUser,
+  fileId: string,
+  now: string,
+): Promise<StoredFile | null> {
   const db = getDb()
   const [file] = await db.select().from(files).where(eq(files.id, fileId))
   if (!file) return null
   if (file.uploadedBy === user.id || (await teaches(user, file.courseId))) return file
   const [block] = await db.select().from(lessonBlocks).where(eq(lessonBlocks.fileId, fileId))
-  return block && (await openLesson(user, block.lessonId)) ? file : null
+  return block && (await openLesson(user.id, block.lessonId, now)) ? file : null
 }
 
 /**

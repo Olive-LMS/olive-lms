@@ -1,6 +1,8 @@
 import { revalidatePath } from 'next/cache'
+import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import type { FormState } from '@/lib/form-state'
+import type { Result } from '@/server/operations/operation'
 
 export const field = (form: FormData, name: string): string => String(form.get(name) ?? '').trim()
 
@@ -20,4 +22,13 @@ export const refuse = (error: z.ZodError | string): FormState => ({
 export function saved(done: string): FormState {
   revalidatePath('/', 'layout')
   return { done }
+}
+
+/**
+ * Answers a form with what its operation did. A refusal with nothing to say is
+ * the page an unknown address gets; any other is shown beside the button.
+ */
+export function answer<T>(result: Result<T>, done: (value: T) => string): FormState {
+  if (result.ok) return saved(done(result.value))
+  return result.refusal.message === undefined ? notFound() : refuse(result.refusal.message)
 }

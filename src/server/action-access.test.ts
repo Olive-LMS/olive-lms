@@ -13,6 +13,9 @@ const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
 const GUARD =
   /^\s*const (user|\{ (user, )?(course|lesson|assignment) \}) = await (requireTaughtCourse|requireRole|requireOpenLesson|requireOpenAssignment)\(/
 
+/** Asks only who it is, which is enough when an operation decides the rest. */
+const SIGNED_IN = 'const user = await requireUser()'
+
 describe('who may call a server action', () => {
   it('finds the action files', () => {
     expect(files.length).toBeGreaterThanOrEqual(5)
@@ -29,7 +32,13 @@ describe('who may call a server action', () => {
       const body = action.slice(
         action.indexOf('Promise<FormState> {\n') + 'Promise<FormState> {\n'.length,
       )
-      expect(body.split('\n')[0], name).toMatch(GUARD)
+      const first = body.split('\n')[0]!
+      if (first.trim() !== SIGNED_IN) {
+        expect(first, name).toMatch(GUARD)
+        continue
+      }
+      expect(body, `${name} passes on who is asking`).toMatch(/await \w*[oO]perations\.\w+\(user,/)
+      expect(body, `${name} leaves the database to the operation`).not.toMatch(/\bgetDb\b/)
     }
   })
 })

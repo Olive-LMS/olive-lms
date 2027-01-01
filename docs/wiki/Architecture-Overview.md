@@ -263,6 +263,18 @@ a server action       src/server/learning/, teaching/, admin/
 FormState             { error } beside the button, or { done } as a toast
 ```
 
+**A change that is an operation does steps 1 to 3 without the form.** An
+operation is a function in `src/server/operations/` that takes who is acting,
+plain typed input and `now`, and returns a `Result`: the value it wrote, or a
+refusal with a code of `not_found`, `invalid` or `conflict`. It looks up what the
+input names as that person before anything else, checks the input against its own
+schema, and reads no form, session or clock, so something other than a form can
+call it. The server action in front of it asks who is signed in, turns fields
+into input, and passes the result to `answer` in `src/server/form.ts`. Adding a
+note works this way, and is the example to copy:
+`docs/adr/0009-operations-behind-server-actions.md` in the repository says why.
+Every other action does the three steps itself.
+
 A student marks lessons complete, keeps notes, has their place in a video
 saved as they watch, and hands in assignments. The teaching screens change a course's details, outline,
 lesson material, roster, grade setup and marks. The administrator's Catalog
@@ -275,7 +287,8 @@ course that is not theirs answers as one that does not exist. One a student take
 starts with `requireOpenLesson(lessonId)`, which lets through exactly the
 lessons `getLesson` would show them, and handing work in starts with
 `requireOpenAssignment(itemId)`. An action that is not about a course yet
-starts with `requireRole(…)`.
+starts with `requireRole(…)`. One that hands the person to an operation starts
+with `requireUser()`, and leaves the database to the operation.
 `src/server/action-access.test.ts` reads the source of every action outside
 sign-in and fails on one that begins any other way.
 
@@ -589,6 +602,7 @@ drops there and stays reachable from the header's account menu.
 | `src/fixtures/`                                       | The demo institution, also what query tests run against. No derived values, no presentation state                                           |
 | `src/server/derive/`, `src/server/grading/`           | Pure functions over rows. `grading/` is separate because it carries policy — weighting, renormalization — that is expected to keep growing  |
 | `src/server/queries/`                                 | The eight view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
+| `src/server/operations/`                              | Changes that take an actor, typed input and `now`, and answer with a result, for a form or any other caller                                 |
 | `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check on who may run them                                                         |
 | `src/server/learning/`                                | What a student changes — completion, place, notes, handed-in work — and the checks that it is open to them                                  |
 | `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |

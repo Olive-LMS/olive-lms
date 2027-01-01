@@ -19,6 +19,7 @@ views 'The whole system' {
       olive.server.queries -> olive.server.derive,
       olive.server.queries -> olive.server.grading,
       olive.server.* -> olive.server.db,
+      olive.server.* -> olive.server.operations,
       olive.server.files -> olive.server.adapters.storage,
       olive.screens.signIn -> olive.server.auth
     exclude olive.screens.teach -> olive.server.teaching
@@ -35,7 +36,7 @@ views 'Inside the application' {
   view learning {
     title 'Learning'
     description 'Everything behind a student’s screens.'
-    include student, olive.screens.learn, olive.parts.*, olive.server.queries, olive.server.learning, olive.server.auth, videoSites
+    include student, olive.screens.learn, olive.parts.*, olive.server.queries, olive.server.learning, olive.server.operations, olive.server.auth, videoSites
     exclude element.tag = #shared
     exclude olive.parts.teaching, olive.parts.signInForms
     autoLayout LeftRight
@@ -111,7 +112,7 @@ views 'What happens when' {
     olive.screens.filesApi -> olive.server.auth 'who is this?' { technology 'getCurrentUser' }
     olive.screens.filesApi -> olive.server.files 'may they read it?' { technology 'readableFile' }
     olive.server.files -> olive.server.teaching 'do they run the course?' { technology 'taughtCourses' }
-    olive.server.files -> olive.server.learning 'or can they open its lesson now?' { technology 'openLesson' }
+    olive.server.files -> olive.server.queries 'or can they open its lesson now?' { technology 'openLesson' }
     alt {
       when 'yes' {
         olive.screens.filesApi -> olive.server.adapters.storage 'streams the bytes' { technology 'getStorage' }
