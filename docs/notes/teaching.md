@@ -5,18 +5,21 @@
 **Audience:** Contributors adding something an educator or administrator can
 change.
 
-**Public surface:** `requireTaughtCourse`, `taughtCourses` and `chosenCourse`
-from `src/server/teaching/access.ts`; `field`, `requiredText`, `day`, `refuse`
-and `saved` from `src/server/form.ts`; the actions in
+**Public surface:** `taughtCourses` and `taughtCourse` from
+`src/server/queries/taught-courses.ts`; `requireTaughtCourse` and `chosenCourse`
+from `src/server/teaching/access.ts`; `field`, `requiredText`, `day`, `refuse` and
+`saved` from `src/server/form.ts`; the actions in
 `src/server/teaching/*-actions.ts` and `src/server/admin/term-actions.ts`.
 
-**What a reader must understand:** The first line of an action is
+**What a reader must understand:** Units, lessons and material are changed by
+operations, which start with `taughtCourse(actor, input.courseId)`. The actions
+in front of them only connect a form, as `docs/notes/operations.md` describes.
+An action that holds its own rules starts with
 `requireTaughtCourse(form.get('courseId'))`, or `requireRole(…)` when there is
-no course yet. After it, every other id in the form is still something a
-stranger typed: look each one up together with `course.id`. Answer a mistake
-with `refuse(…)`, in words the person can act on, and success with `saved(…)`,
-which also refreshes the pages that show what changed. An action that only
-connects a form to an operation is described in `docs/notes/operations.md`.
+no course yet, answers a mistake with `refuse(…)`, in words the person can act
+on, and success with `saved(…)`, which also refreshes the pages that show what
+changed. Either way, every other id is still something a stranger typed: look
+each one up together with `course.id`.
 
 **Gotchas:** An empty number box arrives as `''`, and `Number('')` is 0. Parse
 with a pattern, so a blank mark is not a zero. Dates from a date input are read
@@ -51,8 +54,10 @@ get, not an imitation of it.
 
 **Audience:** Contributors changing how units and lessons are arranged.
 
-**Public surface:** `src/server/teaching/content-actions.ts`; `parseLength` from
-`src/lib/length.ts`.
+**Public surface:** the operations in `src/server/operations/units.ts` and
+`src/server/operations/lessons.ts`; `editOutline` and the rest of what they share
+with material in `src/server/operations/outline.ts`; the actions in
+`src/server/teaching/content-actions.ts`; `parseLength` from `src/lib/length.ts`.
 
 **What a reader must understand:** `editOutline` holds the course's row for the
 length of the edit. Units and lessons are renumbered 1, 2, 3… after a move or a

@@ -6,7 +6,8 @@ import { CourseHeader, NothingToTeach } from '@/components/olive/teaching/course
 import { Outline } from '@/components/olive/teaching/outline'
 import { requireRole } from '@/server/auth/current-user'
 import { getOutline, getTerms } from '@/server/queries/teaching'
-import { chosenCourse, taughtCourses } from '@/server/teaching/access'
+import { taughtCourses } from '@/server/queries/taught-courses'
+import { chosenCourse } from '@/server/teaching/access'
 import { publishCourse, unpublishCourse, updateCourse } from '@/server/teaching/course-actions'
 
 export default async function ContentPage({

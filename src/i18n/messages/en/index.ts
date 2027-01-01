@@ -7,8 +7,10 @@ import dashboard from './dashboard.json'
 import form from './form.json'
 import grades from './grades.json'
 import lesson from './lesson.json'
+import material from './material.json'
 import messages from './messages.json'
 import notifications from './notifications.json'
+import outline from './outline.json'
 import people from './people.json'
 import planner from './planner.json'
 import profile from './profile.json'
@@ -28,8 +30,10 @@ const en = {
   form,
   grades,
   lesson,
+  material,
   messages,
   notifications,
+  outline,
   people,
   planner,
   profile,

@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/server/clock', () => ({ requestNow: () => '2026-05-20T10:00:00.000Z' }))
 vi.mock('@/lib/env', () => ({ getEnv: () => ({ APP_URL: 'https://olive.example' }) }))
 vi.mock('@/server/auth/current-user', () => ({
-  requireRole: async () => (await getDb().select().from(users).where(eq(users.id, 'usr_maya')))[0],
+  requireUser: async () => (await getDb().select().from(users).where(eq(users.id, 'usr_maya')))[0],
 }))
 
 const PSY = 'crs_psy101'

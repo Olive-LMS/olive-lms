@@ -15,7 +15,8 @@ import {
 import { teachingHref } from '@/lib/routes'
 import { requireRole } from '@/server/auth/current-user'
 import { getCollection, getMarkbook } from '@/server/queries/teaching'
-import { chosenCourse, taughtCourses } from '@/server/teaching/access'
+import { taughtCourses } from '@/server/queries/taught-courses'
+import { chosenCourse } from '@/server/teaching/access'
 
 /** The whole class's marks, or with `?item=`, one item's marks to fill in. */
 export default async function GradingPage({

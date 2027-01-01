@@ -1,6 +1,23 @@
 import { and, asc, eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { getDb, type Database } from '@/db/client'
-import { courses, lessonBlocks, lessons, units } from '@/db/schema'
+import { courses, lessonBlocks, lessonProgress, lessons, notes, units } from '@/db/schema'
+import type { MessageKey } from './operation'
+
+/**
+ * What the operations on units, lessons and material share. Nothing in this
+ * file is an operation: each of these trusts that the course it is given, or
+ * what the id it is given is in, has been checked. `operations.test.ts` takes
+ * every `export async function` for an operation, so none is written as one.
+ */
+
+export type Unit = typeof units.$inferSelect
+export type Lesson = typeof lessons.$inferSelect
+
+export const GONE = {
+  code: 'not_found',
+  message: 'outline.gone' satisfies MessageKey,
+} as const
 
 /**
  * Runs an edit to a course's outline while holding the course. Order is a
@@ -28,10 +45,17 @@ export const lessonsOf = (tx: Database, unitId: string) =>
     .where(eq(lessons.unitId, unitId))
     .orderBy(asc(lessons.ordinal), asc(lessons.id))
 
+/** Which way to move something among its siblings. */
+export const direction = z.enum(['up', 'down'], 'outline.whichWay' satisfies MessageKey)
+
 /** The ids in their new order with one moved a place, or null when it is already at that end. */
-export function moved(ids: string[], id: string, direction: string): string[] | null {
+export function moved(
+  ids: readonly string[],
+  id: string,
+  way: z.infer<typeof direction>,
+): string[] | null {
   const from = ids.indexOf(id)
-  const to = direction === 'up' ? from - 1 : from + 1
+  const to = way === 'up' ? from - 1 : from + 1
   if (from < 0 || to < 0 || to >= ids.length) return null
   const next = [...ids]
   next.splice(from, 1)
@@ -40,11 +64,11 @@ export function moved(ids: string[], id: string, direction: string): string[] | 
 }
 
 /** Numbers siblings 1, 2, 3… in the order given: a unit's and a lesson's are shown. */
-export async function number(
+export const number = async (
   tx: Database,
   table: typeof units | typeof lessons | typeof lessonBlocks,
-  ids: string[],
-) {
+  ids: readonly string[],
+): Promise<void> => {
   for (const [index, id] of ids.entries()) {
     await tx
       .update(table)
@@ -54,7 +78,11 @@ export async function number(
 }
 
 /** The lesson, provided it is in this course. */
-export async function lessonIn(tx: Database, courseId: string, lessonId: string) {
+export const lessonIn = async (
+  tx: Database,
+  courseId: string,
+  lessonId: string,
+): Promise<Lesson | undefined> => {
   const [row] = await tx
     .select({ lesson: lessons })
     .from(lessons)
@@ -63,4 +91,8 @@ export async function lessonIn(tx: Database, courseId: string, lessonId: string)
   return row?.lesson
 }
 
-export const GONE = 'That is no longer in this course. Reload the page.'
+/** Whether anyone has progress or notes in a lesson, which would be deleted with it. */
+export const hasStudentWork = async (tx: Database, lessonId: string): Promise<boolean> => {
+  const started = await tx.$count(lessonProgress, eq(lessonProgress.lessonId, lessonId))
+  return started > 0 || (await tx.$count(notes, eq(notes.lessonId, lessonId))) > 0
+}
