@@ -132,15 +132,19 @@ and the sandbox could not hold it.
 
 **Audience:** Contributors adding something a student can change.
 
-**Public surface:** `requireOpenLesson` from `src/server/learning/access.ts`;
+**Public surface:** `openLesson` from `src/server/queries/enrollment.ts`;
+`requireOpenLesson` from `src/server/learning/access.ts`;
 `completeLesson`, `reopenLesson`, `savePosition`, `addNote`, `updateNote` and
-`deleteNote` from `src/server/learning/lesson-actions.ts`; `LessonActions`,
+`deleteNote` from `src/server/learning/lesson-actions.ts`; the `addNote`
+operation in `src/server/operations/notes.ts`; `LessonActions`,
 `NotesPanel` and `NoteComposer`.
 
-**What a reader must understand:** The first line of an action on a lesson is
-`requireOpenLesson(form.get('lessonId'))`. It answers as `getLesson` does: not
-enrolled, still a draft, or not yet released is a lesson that does not exist.
-Every row after that is found by the person's id as well as its own, because two
+**What a reader must understand:** `openLesson` decides whether someone
+can open a lesson at a given moment. An action that writes for itself reaches it
+through its first line, `requireOpenLesson(form.get('lessonId'))`; `addNote` asks
+only who is signed in, and its operation calls `openLesson`. Either way it
+answers as `getLesson` does: not enrolled, still a draft, or not yet released is
+a lesson that does not exist. Every row after that is found by the person's id as well as its own, because two
 students in one course both pass the gate.
 
 A note belongs to the moment its writing began, not the moment it was saved. In

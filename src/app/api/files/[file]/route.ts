@@ -1,6 +1,7 @@
 import { IMAGE_TYPES } from '@/lib/files'
 import { getStorage } from '@/server/adapters/storage'
 import { getCurrentUser } from '@/server/auth/current-user'
+import { requestNow } from '@/server/clock'
 import { readableFile } from '@/server/files/files'
 
 /** A file, for someone who may read it. Everybody else is told there is none. */
@@ -9,7 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ file: string }> },
 ): Promise<Response> {
   const user = await getCurrentUser()
-  const file = user && (await readableFile(user, (await params).file))
+  const file = user && (await readableFile(user, (await params).file, requestNow()))
   if (!file) return new Response('Not found', { status: 404 })
 
   // A file never changes, so its id is enough to tell a browser that the copy

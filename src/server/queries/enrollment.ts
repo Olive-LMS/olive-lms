@@ -122,3 +122,21 @@ export async function courseStanding(
 ): Promise<CourseStanding> {
   return (await courseStandings([courseId], userId, now)).get(courseId)!
 }
+
+export type OpenLesson = typeof lessons.$inferSelect
+
+/** The lesson, if this person could open it at `now`, which `getLesson` decides the same way. */
+export async function openLesson(
+  userId: string,
+  lessonId: string,
+  now: string,
+): Promise<OpenLesson | null> {
+  const [found] = await getDb()
+    .select({ lesson: lessons, courseId: units.courseId })
+    .from(lessons)
+    .innerJoin(units, eq(units.id, lessons.unitId))
+    .where(eq(lessons.id, lessonId))
+  if (!found || !(await isEnrolled(userId, found.courseId))) return null
+  const { states } = await courseStanding(found.courseId, userId, now)
+  return states[found.lesson.unitId] === 'locked' ? null : found.lesson
+}
