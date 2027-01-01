@@ -124,6 +124,21 @@ implementation has to leave nothing behind when the stream it is given fails;
 the shared suite in `storage.test.ts` checks that, and runs against a real
 S3 service when `S3_TEST_ENDPOINT` is set.
 
+A browser can leave at any point of a download, and a video player does so on
+purpose. Both implementations turn a Node stream into the web stream a response
+needs with `webStream` in `src/server/adapters/storage/web-stream.ts`, which
+closes the file or connection when the reader goes. Do not use `Readable.toWeb`,
+or the S3 client's `transformToWebStream`, which calls it. Cancelled just after it
+asked for more, `Readable.toWeb` destroys the Node stream, which still emits what
+it had read ahead, and puts that into a web stream that is already closed. That
+throws `Invalid state: Controller is already closed` where nothing can catch it.
+
+The fault is in `Readable.toWeb` and not in the S3 client. A file on disk has it,
+and so does a whole object from S3, because the client wraps the response in a
+stream that verifies its checksum. `Range: bytes=0-` is a whole object when the
+service sends the checksum with it. Any other range is the bare HTTP response,
+whose data listeners Node removes when it is abandoned.
+
 **Why it is this way:** `docs/adr/0007-files-pass-through-the-application.md`.
 
 **Wiki page this feeds:** Adapters.md
