@@ -74,7 +74,9 @@ describe.each(['disk', 's3'] as const)('%s storage', (provider) => {
 
     it('gives back exactly what it was given', async () => {
       await storage.put('file_1', stream(bytes), bytes.length, 'image/png')
-      expect(await read(storage, 'file_1')).toEqual(bytes)
+      const back = await read(storage, 'file_1')
+      // Compared as one block: matching this much byte by byte is slow.
+      expect(Buffer.from(back!).equals(bytes)).toBe(true)
     })
 
     it('gives back only the part asked for, both ends included', async () => {
@@ -87,7 +89,6 @@ describe.each(['disk', 's3'] as const)('%s storage', (provider) => {
         [last, last],
       ] as const) {
         const part = await read(storage, 'file_1', { start, end })
-        // Compared as one block: matching this much byte by byte is slow.
         const same = Buffer.from(part!).equals(bytes.subarray(start, end + 1))
         expect(same, `${start}-${end}`).toBe(true)
       }

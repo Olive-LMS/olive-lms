@@ -6,7 +6,7 @@ import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import * as actions from './actions'
 import { getAuth } from './auth'
 import * as current from './current-user'
-import { MAX_ATTEMPTS } from './throttle'
+import { allowAttempt, MAX_ATTEMPTS } from './throttle'
 
 vi.mock('@/db/client', () => import('@/test/db'))
 
@@ -106,7 +106,11 @@ describe('signIn', () => {
 
   it('refuses even the right password once an address has used up its attempts', async () => {
     const email = 'donna.l@olivelx.edu'
-    for (let i = 0; i < MAX_ATTEMPTS; i++) await actions.signIn({}, form({ email, password: 'no' }))
+    // All but the last are counted directly: each one through the form checks a
+    // password, which is slow on purpose.
+    for (let i = 1; i < MAX_ATTEMPTS; i++) await allowAttempt(email, new Date())
+    const last = await actions.signIn({}, form({ email, password: 'no' }))
+    expect(last.error).toMatch(/don’t match/)
     const refused = await actions.signIn({}, form({ email, password: DEMO_PASSWORD }))
     expect(refused.error).toMatch(/too many/i)
     expect(await getDb().$count(sessions)).toBe(0)
