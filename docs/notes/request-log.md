@@ -10,7 +10,8 @@ what is logged.
 log when it is loaded; `register()` in `src/instrumentation.ts`.
 
 **What a reader must understand:** The server writes one line of JSON to stdout
-for every request, when its response closes:
+for every request, when its response closes, except a health route answered with
+200:
 
 ```text
 {"requestId":"…","userId":"…","orgId":"…","method":"GET","path":"/courses","status":200,"durationMs":31}
@@ -21,6 +22,11 @@ for every request, when its response closes:
 names nobody, whoever fetched it. `status` is null when the client left before
 there was an answer. `requestId` is made by the server; an `x-request-id` sent
 by a client is ignored.
+
+A probe comes every few seconds for as long as the server runs, and one that
+succeeds says only that nothing happened. One that fails, or that the caller gave
+up on, has its line. The two paths come from `src/lib/routes.ts`, which the image
+holds beside the log for that reason.
 
 **How to use it:** Nothing to configure. A check for who is asking that does not
 go through `getCurrentUser()` has to call `identify` itself.
@@ -38,7 +44,8 @@ the server, and a request that arrives while it is starting has its line. With
 `pnpm start` and `pnpm dev` such a request is answered and has none. In the image
 both start the log, and the second does nothing. Node runs the two files as they
 are, removing the types and compiling nothing, so they use only syntax that
-disappears with the types, and import by full file name.
+disappears with the types, and import by full file name. That holds for
+`src/lib/routes.ts` too.
 
 **Why it is this way:** Next's middleware runs before a page is rendered and
 sees neither the status nor how long the answer took, and a custom server would

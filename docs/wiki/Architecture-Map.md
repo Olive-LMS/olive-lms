@@ -14,7 +14,7 @@ Who uses it, the layers inside it, and what it talks to.
 Some things are left out so the rest can be read. Every page and every
 change asks Identity and roles who is there before anything else. The parts
 of the server check with each other, and background jobs run there: see The
-server.
+server. The two health routes ask nobody.
 
 ```mermaid
 flowchart TB
@@ -23,6 +23,7 @@ flowchart TB
   administrator(["Administrator"])
   subgraph olive["Olive"]
     subgraph olive_screens["Pages and routes"]
+      olive_screens_healthApi["Health routes"]
       olive_screens_signIn["Sign-in and setup"]
       olive_screens_learn["Learning"]
       olive_screens_teach["Teaching"]
@@ -34,6 +35,7 @@ flowchart TB
       olive_server_queries["Queries"]
       olive_server_admin["Admin actions"]
       olive_server_files["Files"]
+      olive_server_health["Readiness"]
       olive_server_learning["Learning actions"]
       olive_server_teaching["Teaching actions"]
       olive_server_auth["Identity and roles"]
@@ -62,6 +64,7 @@ flowchart TB
   olive_screens_admin -->|"reads terms"| olive_server_queries
   olive_screens_admin -->|"saves terms"| olive_server_admin
   olive_screens_filesApi -->|"may they?"| olive_server_files
+  olive_screens_healthApi -->|"can it work?"| olive_server_health
   olive_server_db -->|"SQL"| postgres
   olive_screens_signIn --> olive_parts
   olive_screens_learn --> olive_parts
@@ -81,6 +84,7 @@ flowchart TB
   olive_server_operations -->|"writes"| olive_server_db
   olive_server_teaching -->|"writes the course itself"| olive_server_db
   olive_server_files -->|"records"| olive_server_db
+  olive_server_health -->|"answers? migrated?"| olive_server_db
   olive_server_learning -->|"completes, saves notes, hands in"| olive_server_operations
   olive_server_teaching -->|"changes the outline, material, roster, marks"| olive_server_operations
   olive_server_admin -->|"saves terms"| olive_server_operations
@@ -89,11 +93,11 @@ flowchart TB
   classDef slate fill:#475569,stroke:#475569,color:#fff
   class student,educator,administrator,olive_server_adapters_storage,olive_server_adapters_email,videoSites,mail slate
   classDef indigo fill:#4338ca,stroke:#4338ca,color:#fff
-  class olive_screens_signIn,olive_screens_learn,olive_screens_teach,olive_screens_admin,olive_screens_filesApi indigo
+  class olive_screens_healthApi,olive_screens_signIn,olive_screens_learn,olive_screens_teach,olive_screens_admin,olive_screens_filesApi indigo
   classDef muted fill:#475569,stroke:#475569,color:#fff
   class olive_parts muted
   classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
-  class olive_server_queries blue
+  class olive_server_queries,olive_server_health blue
   classDef amber fill:#92400e,stroke:#92400e,color:#fff
   class olive_server_admin,olive_server_files,olive_server_learning,olive_server_teaching,olive_server_operations amber
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
@@ -122,6 +126,7 @@ flowchart TB
       olive_server_teaching["Teaching actions"]
       olive_server_admin["Admin actions"]
       olive_server_startup["Starting up"]
+      olive_server_health["Readiness"]
       olive_server_auth["Identity and roles"]
       olive_server_operations["Operations"]
       olive_server_jobs["Jobs"]
@@ -164,9 +169,11 @@ flowchart TB
   olive_server_files -->|"records"| olive_server_db
   olive_server_jobs -->|"sweeps"| olive_server_files
   olive_server_startup -->|"starts, and stops in time"| olive_server_jobs
+  olive_server_health -->|"answers? migrated?"| olive_server_db
   olive_server_files -->|"keeps, deletes"| olive_server_adapters_storage
   olive_server_files -->|"asks for a sweep"| olive_server_adapters_jobQueue
   olive_server_jobs -->|"takes what is due"| olive_server_adapters_jobQueue
+  olive_server_health -->|"writes a file and deletes it"| olive_server_adapters_storage
   olive_server_adapters_jobQueue -->|"adds, takes, deletes"| olive_server_db
   olive_server_db -->|"SQL"| postgres
   olive_server_adapters_storage -->|"puts, gets, deletes"| fileStore
@@ -175,10 +182,10 @@ flowchart TB
   class olive_server_learning,olive_server_teaching,olive_server_admin,olive_server_operations,olive_server_jobs,olive_server_files amber
   classDef gray fill:#525252,stroke:#525252,color:#fff
   class olive_server_startup,olive_server_db gray
+  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
+  class olive_server_health,olive_server_queries blue
   classDef red fill:#b91c1c,stroke:#b91c1c,color:#fff
   class olive_server_auth red
-  classDef blue fill:#1d4ed8,stroke:#1d4ed8,color:#fff
-  class olive_server_queries blue
   classDef slate fill:#475569,stroke:#475569,color:#fff
   class olive_server_adapters_storage,olive_server_adapters_jobQueue,olive_server_adapters_email,mail slate
   classDef plum fill:#6b21a8,stroke:#6b21a8,color:#fff
@@ -545,6 +552,7 @@ flowchart TB
 | Pages and routes: Teaching           | `src/app/(teach)`                                              | Content, material, roster, grading                                                                                        |
 | Pages and routes: Administration     | `src/app/(admin)`                                              | Terms, and whether email is configured. People and identity are still empty pages.                                        |
 | Pages and routes: File routes        | `src/app/api/files`                                            | Takes an upload, and hands a file to someone who may read it                                                              |
+| Pages and routes: Health routes      | `src/app/api/health`                                           | Whether the process answers, and whether it can do its work. Anyone may ask.                                              |
 | Pages and routes: Design system      | `src/app/design-system`                                        | Every token and component on one page, for contributors                                                                   |
 | Interface components: Shell          | `src/components/olive/shell`                                   | Header, navigation, sign out                                                                                              |
 | Interface components: Sign-in forms  | `src/components/olive/auth`                                    | Signing in, and first-time setup                                                                                          |
@@ -567,6 +575,7 @@ flowchart TB
 | Server: Admin actions                | `src/server/admin`                                             | Terms. Reads the form, and hands over to an operation.                                                                    |
 | Server: Files                        | `src/server/files`                                             | Keeps an upload, decides who may read it, clears up what nothing uses                                                     |
 | Server: Jobs                         | `src/server/jobs`                                              | What each kind of background job does, and stopping them before the process ends                                          |
+| Server: Readiness                    | `src/server/health`                                            | Whether the database, file storage and migrations are in order                                                            |
 | Server: Progress and deadlines       | `src/server/derive`                                            | Percentages, locked units, late and missing. Worked out each time, never stored.                                          |
 | Server: Grading                      | `src/server/grading`                                           | Weighted course grades and letters                                                                                        |
 | Server: Request helpers              | `src/server/clock.ts`, `src/server/form.ts`                    | The time a request is answered at, and reading a form                                                                     |

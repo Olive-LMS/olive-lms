@@ -85,6 +85,10 @@ in between: the old image no longer starts on a database the new one has
 migrated. Run one `migrate` at a time. Replace a worker's container too, if you
 have one.
 
+Once `migrate` adds a migration, the old container answers 503 `migrations` to a
+[readiness](#health) probe. A load balancer that acts on it stops sending it
+requests, so have the new container ready to take over.
+
 `migrate` ends with status 1 if it fails, and says what Postgres said. See
 [Database Migrations](Database-Migrations#if-a-migration-stops).
 
@@ -100,7 +104,41 @@ the database has. If they differ it prints why and ends with status 1:
 | `The database could not be checked: …`                         | Postgres could not be reached, or refused the user in `DATABASE_URL`. The reason is at the end |
 
 It checks once and does not wait for the database. To have Docker try again, add
-`--restart unless-stopped`. Once it is serving it does not check again.
+`--restart unless-stopped`. Once it is serving, it compares the migrations again
+only when [readiness](#health) is asked for.
+
+## Health
+
+Two addresses answer anyone, without signing in, and are never cached:
+
+| Address             | Answers                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `/api/health/live`  | 200 and `{"status":"alive"}` whenever the process can answer. It looks at nothing else            |
+| `/api/health/ready` | 200 and `{"status":"ready"}` when every check below passes, and otherwise 503 naming those failed |
+
+A server that is not ready answers like
+`{"status":"unready","failed":["database","storage"]}`:
+
+| Code         | The check that failed                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `database`   | The database did not answer a query                                                            |
+| `storage`    | A small file could not be written to `STORAGE_DIR` or the bucket, and deleted again            |
+| `migrations` | The database does not have exactly this image's migrations. Looked at only when it does answer |
+
+Each check is given two seconds, and requests that arrive together share one run
+of them. The answer holds no more than this: no version, address or error
+message. The storage check writes a file whose name starts with `health_` each
+time, so a bucket that keeps old versions keeps one for every check, and the
+credentials need to be allowed to delete.
+
+**Point a load balancer at `/api/health/ready`.** The image's own `HEALTHCHECK`,
+which `docker ps` shows, asks `/api/health/live` every 30 seconds: replacing a
+container cannot bring a database back, and a new one would not start without it.
+A [worker](#run-it) answers no requests, so Docker calls it healthy as long as it
+runs.
+
+A probe answered with 200 has no line in the
+[request log](Getting-Started#request-logs); one that fails does.
 
 ## What is in it
 
@@ -114,7 +152,8 @@ It checks once and does not wait for the database. To have Docker try again, add
   answers 404, and `sharp`, the library Next resizes pictures with, is not
   installed.
 - It logs each request as [one line of JSON](Getting-Started#request-logs),
-  from the first one it takes.
+  from the first one it takes, except a [health](#health) probe answered with 200.
+- A `HEALTHCHECK` that asks [whether the process answers](#health).
 
 ## Check it
 
@@ -127,4 +166,6 @@ This builds the image and looks for what should not be in it. On a database of
 its own it then checks that the server refuses to start when the database cannot
 be reached, is empty, or is newer than the image, that `migrate` fills an empty
 one, that the setup page opens, that a request for a resized picture gets none,
-and that a worker starts and stops. It removes everything it made.
+and that a worker starts and stops. It checks that Docker calls the server and
+the worker healthy, and that readiness answers 200, then 503 with the database
+stopped or with storage it cannot write to. It removes everything it made.

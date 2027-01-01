@@ -494,11 +494,17 @@ Server actions are reachable by anyone who can send a request, whatever page
 they appear on, so an action needs the same first line. See
 [the write path](#the-write-path).
 
+A route handler asks too, and `src/app/access.test.ts` fails on one that does
+not. It names two that answer anyone, `/api/health/live` and
+`/api/health/ready`, because [what watches a server](Production-Image#health)
+has no account.
+
 ## Request logs
 
 `src/instrumentation.ts` starts the log in `src/server/request-log.ts` as the
 server starts, and the [production image](Production-Image) starts it just
-before. It writes one line of JSON for each request it sees from then on:
+before. It writes one line of JSON for each request it sees from then on,
+leaving out a [health probe](Production-Image#health) answered with 200:
 a request identifier, the user and institution where `getCurrentUser()` found
 them, the method, the path without its query string, the status and the
 duration. Nothing else about the request is read, so a new field is a decision
@@ -669,6 +675,7 @@ drops there and stays reachable from the header's account menu.
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
 | `src/server/jobs/`, `src/worker.ts`                   | What each background job does, and the process that runs them without a web server                                                          |
 | `src/server/request-log.ts`                           | The one line of JSON written for each request                                                                                               |
+| `src/server/health/`, `src/app/api/health/`           | Whether the server is alive, and whether it is ready to work                                                                                |
 | `src/server/adapters/`                                | External service interfaces; email, file storage and the job queue have implementations                                                     |
 | `src/db/`                                             | The Drizzle schema, its migrations, the client, and the demo loader                                                                         |
 | `src/test/`                                           | The in-process database for tests                                                                                                           |
@@ -676,8 +683,8 @@ drops there and stays reachable from the header's account menu.
 
 Two of those are worth calling out for a new contributor.
 
-`src/lib/routes.ts` is eight functions, and exists so a URL is written once
-rather than assembled by hand at each call site. Every course, lesson,
+`src/lib/routes.ts` is eight functions and the two health addresses, and exists
+so a URL is written once rather than assembled by hand at each call site. Every course, lesson,
 gradebook, planner and course-editing link in the app goes through `courseHref`,
 `lessonHref`, `assignmentHref`, `gradesHref`, `plannerHref`, `teachingHref`,
 `studentWorkHref` or `materialHref`; a hand-written template string at even one

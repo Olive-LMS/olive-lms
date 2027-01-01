@@ -2,12 +2,14 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { LIVENESS_PATH, READINESS_PATH } from '../src/lib/routes'
 
 /**
  * Builds the production image and checks it: what is in it, who it runs as, that
- * it refuses a database whose migrations are not its own, and that it fills an
- * empty one and starts on it with settings it is given only then, as the web
- * server and as a worker.
+ * it refuses a database whose migrations are not its own, that it fills an empty
+ * one and starts on it with settings it is given only then, as the web server and
+ * as a worker, and that its health routes say when the database or storage is
+ * gone.
  *
  * `pnpm check:image [platform]` needs Docker. Everything it makes has a name of
  * its own and is removed at the end, so it can run beside other copies.
@@ -199,6 +201,68 @@ async function checkMigrations() {
   query(`delete from drizzle.__drizzle_migrations where hash = 'newer'`)
 }
 
+/** The status, the caching and the body one health route of a server answers with. */
+async function probe(container: string, path: string) {
+  const response = await fetch(`http://${addressOf(container, 3000)}${path}`, {
+    signal: AbortSignal.timeout(30_000),
+  })
+  return `${response.status} ${response.headers.get('cache-control')} ${await response.text()}`
+}
+const ALIVE = '200 no-store {"status":"alive"}'
+const READY = '200 no-store {"status":"ready"}'
+const unready = (check: string) => `503 no-store {"status":"unready","failed":["${check}"]}`
+
+async function checkAnswer(what: string, container: string, path: string, expected: string) {
+  const answer = await probe(container, path)
+  check(what, answer === expected, answer)
+}
+
+/** Expects the server of `checkStart`, and leaves the database running. */
+async function checkHealth() {
+  await checkAnswer('Says it is alive', server, LIVENESS_PATH, ALIVE)
+  await checkAnswer('Says it is ready', server, READINESS_PATH, READY)
+  await until('Docker to call the container healthy', () => {
+    const health = docker('inspect', '--format', '{{.State.Health.Status}}', server)
+    return health === 'healthy'
+  })
+  check('Has a health check that Docker passes', true)
+  const probes = logs(server)
+  check(
+    'Keeps answered probes out of the request log',
+    !probes.includes(LIVENESS_PATH) && !probes.includes(READINESS_PATH),
+    probes,
+  )
+
+  docker('stop', database)
+  await checkAnswer(
+    'Says it is not ready without its database',
+    server,
+    READINESS_PATH,
+    unready('database'),
+  )
+  await checkAnswer('Still says it is alive', server, LIVENESS_PATH, ALIVE)
+  await until('the log of the failed probe', () =>
+    logs(server).includes(`"path":"${READINESS_PATH}","status":503`),
+  )
+  check('Logs a probe that fails', true)
+  docker('start', database)
+  await until('the server to be ready again', async () => {
+    return (await probe(server, READINESS_PATH)) === READY
+  })
+  check('Says it is ready when the database is back', true)
+
+  // A folder the server's user cannot make, since the code belongs to root.
+  docker('rm', '--force', server)
+  run(server, { ...SETTINGS, STORAGE_DIR: '/app/unwritable' }, '--publish', '127.0.0.1::3000', name)
+  await until('the server without storage', () => probe(server, LIVENESS_PATH))
+  await checkAnswer(
+    'Says it is not ready without writable storage',
+    server,
+    READINESS_PATH,
+    unready('storage'),
+  )
+}
+
 async function checkStart() {
   run(server, SETTINGS, '--publish', '127.0.0.1::3000', name)
   const page = await until('the setup page', async () => {
@@ -234,6 +298,11 @@ async function checkWorker() {
   // Long enough to have looked for jobs, which it cannot without the database.
   await sleep(3_000)
   check('Runs jobs on its own', logs(worker).trim() === 'Running jobs', logs(worker))
+  const health = await until('Docker to judge the worker', () => {
+    const status = docker('inspect', '--format', '{{.State.Health.Status}}', worker)
+    return status === 'starting' ? undefined : status
+  })
+  check('Is not called unhealthy for serving nothing', health === 'healthy', health)
   docker('stop', worker)
   const code = docker('inspect', '--format', '{{.State.ExitCode}}', worker)
   check('Ends the worker when Docker asks', code === '0', `It exited with ${code}`)
@@ -247,6 +316,7 @@ try {
   await startDatabase()
   await checkMigrations()
   await checkStart()
+  await checkHealth()
   await checkWorker()
 } catch (error) {
   console.error(logs(brief), logs(server), logs(worker))

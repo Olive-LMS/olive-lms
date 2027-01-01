@@ -7,7 +7,7 @@ views 'The whole system' {
       Some things are left out so the rest can be read. Every page and every
       change asks Identity and roles who is there before anything else. The parts
       of the server check with each other, and background jobs run there: see The
-      server.
+      server. The two health routes ask nobody.
     '''
     include *, olive.screens.*, olive.server.*
     include olive.parts, olive.server.adapters.storage, olive.server.adapters.email

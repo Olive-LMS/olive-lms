@@ -48,3 +48,13 @@ export const assignmentHref = (courseId: string, itemId: string): string =>
 /** One student's work for one assignment, as whoever marks it reads it. */
 export const studentWorkHref = (courseId: string, itemId: string, userId: string): string =>
   `/teaching/grading/${itemId}/${userId}?course=${courseId}`
+
+// The two addresses that answer anyone, for whatever watches the server. The
+// request log loads this file as it stands, so it keeps to syntax that
+// disappears with its types and imports nothing.
+
+/** Answers whenever the process can answer. */
+export const LIVENESS_PATH = '/api/health/live'
+
+/** Answers 200 only when the database, file storage and migrations are all in order. */
+export const READINESS_PATH = '/api/health/ready'

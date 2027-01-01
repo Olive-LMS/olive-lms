@@ -15,6 +15,12 @@ const GUARDS = {
 /** Pages anyone may open, signed in or not. */
 const PUBLIC = ['(auth)/setup/page.tsx', '(auth)/sign-in/page.tsx', 'design-system/page.tsx']
 
+/**
+ * The only handlers that answer without asking who is there: what watches a
+ * server has no account.
+ */
+const UNGATED = ['api/health/live/route.ts', 'api/health/ready/route.ts']
+
 const files = readdirSync('src/app', { recursive: true, encoding: 'utf8' })
   .filter((f) => /(^|\/)(page|layout)\.tsx$/.test(f))
   .sort()
@@ -45,19 +51,30 @@ describe('who may open a page', () => {
 
   it('every address that is not a page asks who is there first', () => {
     const routes = readdirSync('src/app', { recursive: true, encoding: 'utf8' })
-      .filter((f) => f.endsWith('route.ts'))
+      .filter((f) => /(^|\/)route\.[jt]sx?$/.test(f))
       // Signing in, which nobody has done yet.
       .filter((f) => f !== 'api/auth/[...all]/route.ts')
-    expect(routes.length).toBeGreaterThanOrEqual(2)
-    for (const file of routes) {
+    expect(routes).toEqual(expect.arrayContaining(UNGATED))
+    const gated = routes.filter((f) => !UNGATED.includes(f))
+    expect(gated.length).toBeGreaterThanOrEqual(2)
+    for (const file of gated) {
       const handlers = read(file)
         .split(/^export async function (?=[A-Z]+\()/m)
         .slice(1)
       expect(handlers.length, file).toBeGreaterThan(0)
+      // Any other way of exporting one would go unread by the split above.
+      expect(read(file).match(/^export (?!const dynamic )/gm), file).toHaveLength(handlers.length)
       for (const handler of handlers) {
         const body = handler.slice(handler.indexOf('Promise<Response> {\n') + 20)
         expect(body.trim().split('\n')[0], file).toBe('const user = await getCurrentUser()')
       }
     }
+  })
+
+  it.each(UNGATED)('%s, which asks nobody, only answers GET', (file) => {
+    expect(read(file).match(/^export .*/gm)).toEqual([
+      "export const dynamic = 'force-dynamic'",
+      expect.stringMatching(/^export (async )?function GET\(\)/),
+    ])
   })
 })
