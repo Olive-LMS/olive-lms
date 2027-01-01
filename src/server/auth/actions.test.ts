@@ -1,7 +1,10 @@
 // @vitest-environment node
+import { eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_PASSWORD, loadDemo } from '@/db/demo'
 import { organizations, sessions, users } from '@/db/schema'
+import type { AccountStatus } from '@/lib/account-status'
+import { deactivateAccount, reactivateAccount } from '@/server/operations/accounts'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import * as actions from './actions'
 import { getAuth } from './auth'
@@ -30,7 +33,7 @@ const server = vi.hoisted(() => ({
   env: {
     APP_URL: 'http://localhost:3000',
     AUTH_SECRET: 'a-secret-of-at-least-32-characters',
-  } as { APP_URL: string; AUTH_SECRET: string; SETUP_TOKEN?: string },
+  } as { APP_URL: string; AUTH_SECRET: string; SETUP_TOKEN?: string; OLIVE_NOW?: string },
 }))
 vi.mock('@/lib/env', () => ({ getEnv: () => server.env }))
 
@@ -46,8 +49,12 @@ beforeAll(migrateDatabase)
 beforeEach(async () => {
   request.headers = new Headers()
   delete server.env.SETUP_TOKEN
+  delete server.env.OLIVE_NOW
   await emptyDatabase()
 })
+
+const setStatus = (id: string, status: AccountStatus) =>
+  getDb().update(users).set({ status }).where(eq(users.id, id))
 
 /** Signs in through the library and carries the resulting cookie on later calls. */
 async function signedInAs(email: string) {
@@ -115,6 +122,24 @@ describe('signIn', () => {
     expect(refused.error).toMatch(/too many/i)
     expect(await getDb().$count(sessions)).toBe(0)
   })
+
+  it.each(['invited', 'deactivated'] as const)(
+    'answers the right password of an account that is %s as it does an unknown address',
+    async (status) => {
+      await setStatus('usr_donna', status)
+      const signIn = (email: string) => actions.signIn({}, form({ email, password: DEMO_PASSWORD }))
+      /** The first answer, and the one once the rest of the attempts are used up. */
+      const answersTo = async (email: string) => {
+        const first = await signIn(email)
+        for (let i = 1; i < MAX_ATTEMPTS; i++) await allowAttempt(email, new Date())
+        return [first.error, (await signIn(email)).error]
+      }
+      const unknown = await answersTo('nobody@olivelx.edu')
+      expect(unknown).toEqual([expect.stringMatching(/match/), expect.stringMatching(/too many/i)])
+      expect(await answersTo('donna.l@olivelx.edu')).toEqual(unknown)
+      expect(await getDb().$count(sessions)).toBe(0)
+    },
+  )
 })
 
 describe('registration', () => {
@@ -149,6 +174,49 @@ describe('the current user', () => {
       cookie: request.headers.get('cookie')!.slice(0, -6) + 'AAAA%3D',
     })
     expect(await current.getCurrentUser()).toBeNull()
+  })
+
+  it('is nobody from the moment their account is deactivated, until they sign in again', async () => {
+    const [tomas] = await getDb().select().from(users).where(eq(users.id, 'usr_tomas'))
+    await signedInAs('maya.h@olivelx.edu')
+    const theirs = { userId: 'usr_maya' }
+    const now = '2026-05-20T10:00:00.000Z'
+
+    expect((await deactivateAccount(tomas!, theirs, now)).ok).toBe(true)
+    expect(await current.getCurrentUser()).toBeNull()
+    await expect(current.requireUser()).rejects.toThrow('redirect /sign-in')
+
+    expect((await reactivateAccount(tomas!, theirs, now)).ok).toBe(true)
+    expect(await current.getCurrentUser()).toBeNull()
+    await signedInAs('maya.h@olivelx.edu')
+    expect(await current.requireUser()).toMatchObject({ id: 'usr_maya', role: 'educator' })
+  })
+
+  it.each(['invited', 'deactivated'] as const)(
+    'is nobody while their account is %s, even with a session left',
+    async (status) => {
+      await signedInAs('maya.h@olivelx.edu')
+      await setStatus('usr_maya', status)
+      expect(await getDb().$count(sessions)).toBe(1)
+      expect(await current.getCurrentUser()).toBeNull()
+      const [maya] = await getDb().select().from(users).where(eq(users.id, 'usr_maya'))
+      expect(maya!.lastSeenAt).toBeNull()
+    },
+  )
+
+  it('is marked as seen at the moment of the request', async () => {
+    const seen = async () => {
+      await current.requireUser()
+      const people = await getDb().select().from(users)
+      return people.flatMap((p) => (p.lastSeenAt ? [`${p.id} ${p.lastSeenAt}`] : []))
+    }
+    await signedInAs('maya.h@olivelx.edu')
+    server.env.OLIVE_NOW = '2026-05-20T21:08:30.000Z'
+    expect(await seen()).toEqual(['usr_maya 2026-05-20T21:08:30.000Z'])
+    server.env.OLIVE_NOW = '2026-05-20T21:09:30.000Z'
+    expect(await seen()).toEqual(['usr_maya 2026-05-20T21:08:30.000Z'])
+    server.env.OLIVE_NOW = '2026-05-21T00:03:00.000Z'
+    expect(await seen()).toEqual(['usr_maya 2026-05-21T00:03:00.000Z'])
   })
 
   it('reaches only the areas their role allows', async () => {

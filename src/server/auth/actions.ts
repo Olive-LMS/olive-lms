@@ -17,8 +17,8 @@ const credentials = z.object({
   password: z.string().min(1),
 })
 
-// One message for a wrong password and an unknown address, so the form cannot
-// be used to find out who has an account.
+// One message for a wrong password, an unknown address and an account that is not
+// active, so the form cannot be used to find out who has an account.
 const WRONG = 'That email and password don’t match an account.'
 
 export async function signIn(_previous: FormState, form: FormData): Promise<FormState> {

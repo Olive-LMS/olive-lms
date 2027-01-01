@@ -9,6 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
+import { ACCOUNT_STATUSES } from '../../lib/account-status'
 import { ROLES } from '../../lib/roles'
 import { id, instant, orgId } from '../columns'
 
@@ -33,6 +34,9 @@ export const users = pgTable(
     image: text('image'),
     program: text('program').notNull().default(''),
     role: text('role', { enum: ROLES }).notNull().default('learner'),
+    status: text('status', { enum: ACCOUNT_STATUSES }).notNull().default('active'),
+    /** Up to `SEEN_EVERY_MINUTES` behind. Null for somebody who has never been. */
+    lastSeenAt: instant('last_seen_at'),
     createdAt: authCreatedAt(),
     updatedAt: authUpdatedAt(),
   },
@@ -43,6 +47,7 @@ export const users = pgTable(
     check('users_email_lowercase_check', sql`${t.email} = lower(${t.email})`),
     index('users_org_id_idx').on(t.orgId),
     check('users_role_check', sql`${t.role} in ('learner', 'educator', 'admin')`),
+    check('users_status_check', sql`${t.status} in ('invited', 'active', 'deactivated')`),
   ],
 )
 

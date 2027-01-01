@@ -9,6 +9,7 @@ import grades from './grades.json'
 import lesson from './lesson.json'
 import messages from './messages.json'
 import notifications from './notifications.json'
+import people from './people.json'
 import planner from './planner.json'
 import profile from './profile.json'
 import search from './search.json'
@@ -29,6 +30,7 @@ const en = {
   lesson,
   messages,
   notifications,
+  people,
   planner,
   profile,
   search,

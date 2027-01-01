@@ -120,15 +120,68 @@ Email addresses are stored in lower case, and the database refuses one that is
 not. Sign-in lowers what was typed before looking it up, so an address stored
 with capitals would belong to an account nobody could open.
 
-A refused sign-in says the same thing whether the address or the password was
-wrong, and an unknown address is throttled like a known one, so neither answer
-reveals who has an account.
+A refused sign-in says the same thing whether the address was unknown, the
+password was wrong or the account is not active. All three are throttled alike,
+so no answer reveals who has an account.
 
 **Why it is this way:** `docs/adr/0005-better-auth-for-sign-in.md` covers the
 library. The throttle is a table rather than a counter in memory so that it
 holds across restarts and more than one server. It counts by address and not
 by network address, because Olive cannot know which proxy headers to trust,
 and a header a client can write makes a limit that a client can avoid.
+
+**Wiki page this feeds:** Architecture-Overview.md
+
+## Account status and last seen
+
+**Audience:** Contributors changing sign-in, or adding a screen that manages
+people.
+
+**Public surface:** `ACCOUNT_STATUSES`, `AccountStatus` and `maySignIn` from
+`src/lib/account-status.ts`; `deactivateAccount` and `reactivateAccount` from
+`src/server/operations/accounts.ts`; `managedAccount` from
+`src/server/queries/accounts.ts`; `recordSeen` and `SEEN_EVERY_MINUTES` from
+`src/server/auth/last-seen.ts`.
+
+**What a reader must understand:** `users.status` is `invited`, `active` or
+`deactivated`, and only an active account may be used. `maySignIn` is that rule,
+and it is asked in two places: a hook in `src/server/auth/auth.ts` before any
+session is made, and `getCurrentUser()` on every request.
+
+Two operations change a status, and both are for administrators of the same
+institution:
+
+| Operation           | From          | To            | Sessions |
+| ------------------- | ------------- | ------------- | -------- |
+| `deactivateAccount` | `active`      | `deactivated` | deleted  |
+| `reactivateAccount` | `deactivated` | `active`      | deleted  |
+
+Any other starting status is a `conflict`, worded in
+`src/i18n/messages/en/people.json`. Nothing else the person has is
+touched, so their marks, work, enrollments and password are there when the
+account is reactivated. They sign in again, because no session survives.
+
+`users.last_seen_at` is moved by `getCurrentUser()`, with the request's `now`, at
+most once in `SEEN_EVERY_MINUTES`. It can therefore be that far behind. The
+session check has already read the old value, so a request inside the interval
+sends no statement.
+
+**Gotchas:** An administrator cannot deactivate their own account, and
+`deactivateAccount` checks again inside its transaction that the actor is still
+an active one. Without the second check, two administrators deactivating each
+other at the same moment would leave nobody who could undo it.
+
+A new row in `users` is active unless it says otherwise, so an invitation has to
+set `invited` itself. No screen shows or changes a status, and nothing creates
+an invited account.
+
+**Why it is this way:** Deleting the sessions ends them, and checking the status
+on each request covers a sign-in that was under way at the time and finished
+just after. Reactivating deletes sessions as well, so that one left behind like
+that does not come back to life. The hook is on making a session rather than in
+the `signIn` action, so that it also holds for a way in that is added later. It
+runs after the password has been checked, and the library answers it with the
+same status as a wrong password.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
