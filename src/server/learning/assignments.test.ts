@@ -162,6 +162,51 @@ describe('handing in', () => {
     expect(await handedIn()).toHaveLength(0)
   })
 
+  /** A document whose JSON, as the editor sends it, is exactly this long. */
+  const docOfLength = (length: number) => doc('a'.repeat(length - doc('').length))
+  const linked = (href: string) =>
+    JSON.stringify({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'me', marks: [{ type: 'link', attrs: { href } }] }],
+        },
+      ],
+    })
+
+  it.each([
+    ['one character too long', docOfLength(200_001), /answer is too long/],
+    ['cut off part way', doc('My essay').slice(0, -3), /answer could not be read/],
+    ['not a document', '<p>My essay</p>', /answer could not be read/],
+    ['linked to a telephone', linked('tel:+15550100'), /link in your answer/],
+  ])('refuses text that is %s, with or without something beside it', async (_what, body, why) => {
+    const file = await upload('usr_donna')
+    const beside: Record<string, string>[] = [{}, { fileId: file.id }]
+    for (const more of beside) {
+      expect((await give({ body, ...more })).error).toMatch(why)
+    }
+    const proposal = { itemId: PROPOSAL, attempt: '3', link: 'https://example.com/a' }
+    expect((await give({ ...proposal, body })).error).toMatch(why)
+    expect(await handedIn()).toHaveLength(0)
+    expect(await handedIn(PROPOSAL)).toHaveLength(2)
+    expect(await getDb().$count(submissionFiles, eq(submissionFiles.fileId, file.id))).toBe(0)
+  })
+
+  it('takes text of exactly the longest length', async () => {
+    expect((await give({ body: docOfLength(200_000) })).done).toBeTruthy()
+  })
+
+  it.each([
+    ['never written in', ''],
+    ['emptied', JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] })],
+    ['only space', doc(' \n\t\u00a0 ')],
+  ])('takes a file beside text that was %s', async (_what, body) => {
+    const file = await upload('usr_donna')
+    expect((await give({ body, fileId: file.id })).done).toBeTruthy()
+    expect((await handedIn())[0]!.body).toBeNull()
+  })
+
   it('counts a second press of the button once', async () => {
     await give()
     expect((await give()).error).toMatch(/already handed this in/)
@@ -292,6 +337,25 @@ describe('setting it up', () => {
     }
     expect(await stored()).toBeUndefined()
     expect(await stored('gitm_mat201_homework_1')).toBeUndefined()
+  })
+
+  it('keeps the instructions there were when new ones cannot be read', async () => {
+    await run(saveAssignment, { ...settings, instructions: doc('Do this') })
+    const before = await stored()
+    const long = doc('a'.repeat(200_000))
+    expect((await run(saveAssignment, { ...settings, instructions: long })).error).toMatch(
+      /too long/,
+    )
+    expect(await stored()).toEqual(before)
+  })
+
+  it('says why lesson text cannot be read', async () => {
+    const block = { courseId: PSY, lessonId: LESSON, kind: 'text' }
+    const before = await getDb().$count(lessonBlocks)
+    const long = doc('a'.repeat(200_000))
+    expect((await run(addBlock, { ...block, doc: long })).error).toMatch(/too long/)
+    expect((await run(addBlock, { ...block, doc: '' })).error).toBe('Write something first.')
+    expect(await getDb().$count(lessonBlocks)).toBe(before)
   })
 
   it('cannot be undone once there is work, which would be lost with it', async () => {

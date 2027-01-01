@@ -1,7 +1,6 @@
 'use server'
 
 import type { FormState } from '@/lib/form-state'
-import { parseRichText } from '@/lib/rich-text'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import * as materialOperations from '@/server/operations/material'
@@ -14,7 +13,7 @@ import { answer, field } from '../form'
 const blockOf = (form: FormData) =>
   ({
     kind: field(form, 'kind'),
-    doc: parseRichText(field(form, 'doc')),
+    doc: field(form, 'doc') || null,
     url: field(form, 'url'),
     title: field(form, 'title'),
     alt: field(form, 'alt'),
