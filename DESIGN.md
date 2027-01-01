@@ -279,8 +279,9 @@ badges and single-line fields are full pills. A field that holds several lines i
 ## Motion & Micro-interaction
 
 Motion confirms something the person did: a button lifts by one pixel, a section
-unfolds. It is short, and nothing moves by itself but a loading placeholder. Do not add an animation that
-someone has to wait for.
+unfolds, a panel slides in from its edge, a menu grows out from its button. It is
+short, and nothing moves by itself but a loading placeholder. Do not add an
+animation that someone has to wait for.
 
 ## Voice & Content Strategy
 

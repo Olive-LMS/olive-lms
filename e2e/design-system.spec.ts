@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 test.describe('design system', () => {
@@ -58,4 +58,71 @@ test.describe('design system', () => {
     const dark = await new AxeBuilder({ page }).analyze()
     expect(dark.violations).toEqual([])
   })
+})
+
+interface Motion {
+  slot: string
+  name: string
+  from: string
+  to: string
+}
+
+/** Records each animation as it starts, with the transform at both of its ends. */
+async function recordMotion(page: Page) {
+  await page.evaluate(() => {
+    const log: Motion[] = []
+    Object.assign(window, { motion: log })
+    document.addEventListener('animationstart', (event) => {
+      const element = event.target as HTMLElement
+      for (const animation of element.getAnimations() as CSSAnimation[]) {
+        if (animation.animationName !== event.animationName) continue
+        const frames = (animation.effect as KeyframeEffect).getKeyframes()
+        log.push({
+          slot: element.dataset.slot ?? '',
+          name: event.animationName,
+          from: String(frames[0]?.transform),
+          to: String(frames.at(-1)?.transform),
+        })
+      }
+    })
+  })
+}
+
+function motionOf(page: Page, slot: string): Promise<Motion[]> {
+  return page.evaluate(
+    (wanted) =>
+      (window as unknown as { motion: Motion[] }).motion.filter((entry) => entry.slot === wanted),
+    slot,
+  )
+}
+
+test.describe('panel and menu motion', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/design-system')
+    await recordMotion(page)
+  })
+
+  for (const surface of [
+    { label: 'the sheet', trigger: 'Open panel', role: 'dialog', slot: 'sheet-content' },
+    { label: 'a menu', trigger: 'Row options', role: 'menu', slot: 'dropdown-menu-content' },
+  ] as const) {
+    test(`${surface.label} animates in and out`, async ({ page }) => {
+      await page.getByRole('button', { name: surface.trigger }).click()
+      await expect.poll(() => motionOf(page, surface.slot)).toHaveLength(1)
+      await page
+        .getByRole(surface.role)
+        .evaluate((element) =>
+          Promise.all(element.getAnimations().map((animation) => animation.finished)),
+        )
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole(surface.role)).toBeHidden()
+
+      const [opening, closing] = await motionOf(page, surface.slot)
+      expect(opening.name).toBe('enter')
+      expect(closing?.name).toBe('exit')
+      // Movement, not only a fade: each end away from rest is a real offset or scale.
+      expect(opening.from).not.toBe(opening.to)
+      expect(closing?.from).not.toBe(closing?.to)
+    })
+  }
 })

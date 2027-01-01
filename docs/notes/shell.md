@@ -152,7 +152,9 @@ chevron rotates 180° on open via `[&[data-state=open]>svg]:rotate-180`;
 v4 has no config file to hang animation utilities off, so they live directly
 in the stylesheet with every other token here. Neither component adds a
 `focus-visible:` ring of its own; the audited `:focus-visible` outline in
-`globals.css` already covers both.
+`globals.css` already covers both. `Sheet` and `DropdownMenu` take their
+movement from `tw-animate-css`, which `globals.css` imports; see
+Design-System.md.
 
 **Why it is this way:** The source design uses one segmented-control language
 for both a tab strip and an accordion's open/closed disclosure state, so the
