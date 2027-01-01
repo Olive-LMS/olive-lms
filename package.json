@@ -46,6 +46,11 @@
     "e2e:serve-empty": "tsx e2e/prepare-database.ts && pnpm db:migrate && pnpm start"
   },
   "packageManager": "pnpm@10.30.3",
+  "pnpm": {
+    "ignoredOptionalDependencies": [
+      "sharp"
+    ]
+  },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1200.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",

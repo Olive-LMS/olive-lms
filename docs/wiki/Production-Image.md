@@ -96,8 +96,10 @@ It checks once and does not wait for the database. To have Docker try again, add
   files are not in it.
 - The migrations, as SQL, and the `migrate` command.
 - It runs as user and group 1000, called `node`. The code belongs to root, so
-  the server cannot change it. It writes only to `/app/storage` and
-  `/app/.next/cache`.
+  the server cannot change it. It writes only to `/app/storage`.
+- It has no image optimizer. Pictures are served as they are, `/_next/image`
+  answers 404, and `sharp`, the library Next resizes pictures with, is not
+  installed.
 - It logs each request as [one line of JSON](Getting-Started#request-logs),
   from the first one it takes.
 
@@ -111,4 +113,5 @@ pnpm check:image linux/amd64     # for another, emulated by Docker
 This builds the image and looks for what should not be in it. On a database of
 its own it then checks that the server refuses to start when the database cannot
 be reached, is empty, or is newer than the image, that `migrate` fills an empty
-one, and that the setup page opens. It removes everything it made.
+one, that the setup page opens, and that a request for a resized picture gets
+none. It removes everything it made.
