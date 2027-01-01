@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_PASSWORD, loadDemo } from '@/db/demo'
-import { sessions, users } from '@/db/schema'
+import { organizations, sessions, users } from '@/db/schema'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
 import * as actions from './actions'
 import { getAuth } from './auth'
@@ -165,6 +165,8 @@ describe('the current user', () => {
 describe('setUp', () => {
   const fields = {
     institution: 'Olive College',
+    timeZone: 'Asia/Kolkata',
+    locale: 'EN-in',
     name: 'Ada Lovelace',
     email: 'Ada@Olive.test',
     password: 'correct-horse-battery',
@@ -183,10 +185,30 @@ describe('setUp', () => {
     expect(state.error).toMatch(/12 characters/)
     expect(state.values).toEqual({
       institution: 'Olive College',
+      timeZone: 'Asia/Kolkata',
+      locale: 'EN-in',
       name: 'Ada Lovelace',
       email: 'Ada@Olive.test',
     })
     expect(await getDb().$count(users)).toBe(0)
+  })
+
+  it('stores the time zone as given and the locale in its usual form', async () => {
+    await expect(actions.setUp({}, form(fields))).rejects.toThrow(HOME)
+    const [org] = await getDb().select().from(organizations)
+    expect(org).toMatchObject({ timeZone: 'Asia/Kolkata', locale: 'en-IN' })
+  })
+
+  it.each([
+    ['timeZone', 'Asia/Dubay', /time zone/],
+    ['timeZone', '', /time zone/],
+    ['locale', 'en_US', /language tag/],
+    ['locale', '', /language tag/],
+  ])('refuses the %s "%s" and creates nothing', async (name, typed, error) => {
+    const state = await actions.setUp({}, form({ ...fields, [name]: typed }))
+    expect(state.error).toMatch(error)
+    expect(state.values).toMatchObject({ institution: 'Olive College', [name]: typed })
+    expect(await getDb().$count(organizations)).toBe(0)
   })
 
   it('is closed once anyone has an account', async () => {

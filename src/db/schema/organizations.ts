@@ -10,6 +10,10 @@ export const organizations = pgTable('organizations', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
+  /** An IANA name, such as `Asia/Dubai`. */
+  timeZone: text('time_zone').notNull().default('UTC'),
+  /** A BCP 47 language tag, such as `en-GB`. */
+  locale: text('locale').notNull().default('en'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 

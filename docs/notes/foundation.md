@@ -636,8 +636,9 @@ database — `src/db/client.ts` exports `getDb()`, which connects to
 `getEnv().DATABASE_URL` on first call, and every table lives under `src/db/schema/` re-exported
 through `src/db/schema/index.ts`, which is also what `drizzle.config.ts`
 points at to generate migrations. The root of it is
-`organizations`: `id` (uuid, primary key), `name`, `slug` (unique), and
-`created_at`. It is the tenant root every institution-owned table references.
+`organizations`: `id` (uuid, primary key), `name`, `slug` (unique),
+`time_zone`, `locale`, and `created_at`. It is the tenant root every
+institution-owned table references.
 **How to use it:** From nothing — no containers, no database, no
 `.env` — the full sequence is:
 
@@ -657,7 +658,7 @@ succeeding. `pnpm db:migrate` applies every SQL file already committed
 under `src/db/migrations/`; a self-hoster runs this, they do not need
 `drizzle-kit generate` themselves. Confirm it worked with
 `docker compose exec postgres psql -U olive -d olive -c '\d organizations'`,
-which prints the table's four columns and its primary-key and
+which prints the table's six columns and its primary-key and
 unique-constraint indexes. Bringing up the rest of the stack —
 `docker compose up -d --wait` with no service name — also starts `s3`
 (at `localhost:9000`, healthcheck against `/health`) and `mailpit` (web UI
@@ -805,7 +806,7 @@ run is reused locally (faster iteration) but CI always builds and boots a
 fresh one, since GitHub Actions sets `CI=true` for every job automatically.
 The workflow's `env` block supplies `DATABASE_URL` and `APP_URL`, which
 `src/lib/env.ts` requires, `AUTH_SECRET`, which `playwright.config.ts` also
-sets for the server it starts, and a complete SMTP configuration, because a
+sets for the servers it starts, and a complete SMTP configuration, because a
 missing or partial one fails at startup with a validation error naming the
 variable, not a generic crash.
 **Why it is this way:** Unit tests verify tokens, primitives, icons, and

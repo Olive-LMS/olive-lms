@@ -40,7 +40,8 @@
     "map": "pnpm dlx likec4@1.62.0 start docs/architecture",
     "map:wiki": "tsx docs/architecture/write-wiki.ts",
     "labels": "tsx scripts/sync-labels.ts",
-    "e2e:serve": "tsx e2e/prepare-database.ts && pnpm db:migrate && pnpm db:seed && pnpm start"
+    "e2e:serve": "tsx e2e/prepare-database.ts && pnpm db:migrate && pnpm db:seed && pnpm start",
+    "e2e:serve-empty": "tsx e2e/prepare-database.ts && pnpm db:migrate && pnpm start"
   },
   "packageManager": "pnpm@10.30.3",
   "dependencies": {

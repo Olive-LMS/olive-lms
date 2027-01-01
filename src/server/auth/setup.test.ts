@@ -9,6 +9,8 @@ beforeEach(emptyDatabase)
 
 const input = {
   institution: 'Olive College',
+  timeZone: 'Asia/Dubai',
+  locale: 'ar-AE',
   name: 'Ada Lovelace',
   email: 'Ada@Olive.test',
   password: 'correct-horse-battery',
@@ -23,7 +25,12 @@ describe('createInstitution', () => {
     const [org] = await getDb().select().from(organizations)
     const [user] = await getDb().select().from(users)
     const [account] = await getDb().select().from(accounts)
-    expect(org).toMatchObject({ name: 'Olive College', slug: 'olive-college' })
+    expect(org).toMatchObject({
+      name: 'Olive College',
+      slug: 'olive-college',
+      timeZone: 'Asia/Dubai',
+      locale: 'ar-AE',
+    })
     expect(user).toMatchObject({
       orgId: org!.id,
       role: 'admin',

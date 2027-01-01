@@ -51,8 +51,14 @@ anyone can read here.
 ## Starting your own institution
 
 Skip `pnpm db:seed`. With no accounts in the database, every page leads to
-`/setup`, which names the institution and creates its first administrator, and
-then closes for good.
+`/setup`, which names the institution, asks for its time zone and locale, and
+creates its first administrator, and then closes for good.
+
+The time zone is an IANA name, such as `Asia/Dubai`, and the locale a language
+tag, such as `en-GB`. A name the server does not know is refused. Olive stores
+both but does not use them: every date on screen is in UTC. Running
+`pnpm db:migrate` on an installation already in use puts its institution in
+`UTC` and `en`.
 
 As that administrator, add a term under **Catalog**, then create a course under
 **Teaching**. A course starts as a draft: add its units and lessons under
@@ -137,9 +143,12 @@ and boots a production build of the application first — that is the point,
 since it is the only suite that exercises the app the way a self-hoster
 would actually run it. It runs on port 3100 against a database of its own,
 `olive_e2e`, which it creates and fills on the same Postgres server, so it
-neither needs nor disturbs your development data. To run it from two checkouts
-at once, give one of them another port, as in `E2E_PORT=3200 pnpm test:e2e`. It
-gets its own database too.
+neither needs nor disturbs your development data. The setup screen is tested on
+a second server, on port 4100, whose database `olive_e2e_empty` has no accounts.
+
+To run the suite from two checkouts at once, give one of them another port, as
+in `E2E_PORT=3200 pnpm test:e2e`. It gets its own databases too, and its second
+server is again 1000 ports higher.
 
 ## Starting from nothing
 

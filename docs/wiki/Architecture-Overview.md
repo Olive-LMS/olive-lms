@@ -175,7 +175,8 @@ current-week arithmetic in `dashboard.ts`, `deriveNowLine`
 exclusively through the matching `getUTC*` accessor instead.
 
 The cost is that every time on screen is UTC. An event at 10:00 reads 10:00
-to everyone, wherever they are; there is no per-institution time zone.
+to everyone, wherever they are. `organizations.time_zone` holds the
+institution's own zone, and nothing reads it.
 
 ## The seven queries
 
@@ -414,7 +415,9 @@ them cannot be gone around.
   known address or not. That means somebody can lock an address out for a
   while by guessing at it, which is the price of stopping the guessing.
 - **The first administrator** is created at `/setup`, which works only while
-  nobody has an account. In production it also asks for `SETUP_TOKEN`.
+  nobody has an account. In production it also asks for `SETUP_TOKEN`. It
+  stores the institution's time zone and locale, and refuses one the server
+  does not know.
 
 A person has one role, which decides the areas they can open:
 
@@ -656,7 +659,7 @@ persona shells at 1280 and 375 in both themes (twelve scans), the four
 learner screens at the same two widths and both themes (sixteen more), and
 the planner, gradebook, and notifications screens at 1280px in both themes
 (twelve more: three planner views, two gradebook states, and the
-notifications list), the sign-in page in both themes, and six teaching and catalog screens at both
+notifications list), the sign-in and setup pages in both themes, and six teaching and catalog screens at both
 widths and themes with every folded form open (twenty-four more), and the
 assignment, hand-in and marking screens. It also covers behaviour a scan cannot see — signing in and out, taking a course from nothing to a mark in a student's gradebook, which role can open which area, the root redirect, the rail /
 bottom-bar swap at the 768px breakpoint, reaching `<main>` from the skip
