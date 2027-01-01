@@ -195,6 +195,12 @@ model {
       description 'Settings, formatting, addresses, formatted text'
       metadata { path 'src/lib' }
     }
+    i18n = code 'Interface text' {
+      #shared
+      description 'The message catalogue, and the language and direction an institution reads it in'
+      link ../adr/0010-interface-text-in-a-message-catalogue.md 'Why a catalogue'
+      metadata { path 'src/i18n' }
+    }
     demo = code 'Demo data and row types' {
       #shared
       description 'The demo institution, and the types the whole application shares'
@@ -346,6 +352,8 @@ model {
   olive.server.adapters.storage -[uses]-> fileStore 'puts, gets, deletes'
   olive.server.adapters.email -[uses]-> mail 'would send'
   olive.lib -[uses]-> olive.server.adapters.email 'knows which settings each provider needs'
+  olive.i18n -[uses]-> olive.server.auth 'whose institution?'
+  olive.i18n -[uses]-> olive.server.queries 'its language and time zone'
   olive.demo -[uses]-> olive.server.grading 'grades the demo on the standard scheme'
 
   // ---- Tables ----

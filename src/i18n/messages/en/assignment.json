@@ -1,0 +1,50 @@
+{
+  "courseList": "My course list",
+  "status": {
+    "marked": "Marked",
+    "handed-in": "Handed in",
+    "missing": "Missing",
+    "to-do": "To do"
+  },
+  "facts": "Due {date} · {points, plural, one {# point} other {# points}}. {late}",
+  "late": {
+    "accepted": "Late work is accepted, and shown as late.",
+    "refused": "Late work isn’t accepted.",
+    "until": "Late work is accepted until {date}."
+  },
+  "mark": "Your mark",
+  "markOutOf": "{points, number} / {possible, number}",
+  "instructions": "What to do",
+  "closed": {
+    "teaching": "You teach this course, so there is nothing for you to hand in.",
+    "time": "This is closed, so nothing more can be handed in.",
+    "attempts": "You have used every attempt."
+  },
+  "wouldBeLate": "The due date has passed, so this will be shown as late.",
+  "attemptsLeft": "You have {count, plural, one {# attempt} other {# attempts}} left.",
+  "handIn": {
+    "title": "Hand in",
+    "submit": "Hand in",
+    "submitAgain": "Hand in again",
+    "answer": "Your answer",
+    "link": "Link",
+    "linkHint": "Starting with https://. Check that your teacher is allowed to open it.",
+    "files": "Files",
+    "filesHint": "Up to {max, plural, one {# file} other {# files}}, {limit, number} MB each.",
+    "done": "Handed in {date}.",
+    "badLink": "Paste the whole link, starting with https://.",
+    "tooManyFiles": "Hand in at most {maximum, plural, one {# file} other {# files}} at a time.",
+    "badAnswer": "Write your answer again. It was empty or could not be read.",
+    "whichAttempt": "Say which attempt this is, counting from 1.",
+    "nothing": "Add your work first.",
+    "studentsOnly": "Only students hand work in.",
+    "already": "You have already handed this in. Reload the page to see it.",
+    "uploadGone": "One of those uploads is no longer here. Remove it and choose the file again."
+  },
+  "attempts": {
+    "title": "What you handed in",
+    "attempt": "Attempt {number, number}",
+    "late": "Late",
+    "receipt": "Handed in {date} · Receipt {id}"
+  }
+}

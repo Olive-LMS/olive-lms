@@ -26,7 +26,7 @@ const CHECK =
 
 /** What only exists while a request is being answered. */
 const REQUEST =
-  /from '(next|next\/.*|react|@\/server\/(clock|form|auth\/.*)|\.\.\/(clock|form|auth\/.*))'/
+  /from '(next|next\/.*|next-intl(\/.*)?|react|@\/server\/(clock|form|auth\/.*)|\.\.\/(clock|form|auth\/.*))'/
 
 describe('operations', () => {
   it('are found', () => {

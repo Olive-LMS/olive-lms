@@ -1,8 +1,10 @@
+import { useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
-import { fileHref, formatBytes, type FileView } from '@/lib/files'
+import { fileHref, fileSize, type FileView } from '@/lib/files'
 
 /** An uploaded file to open or save, by its name unless it has been given a title. */
 export function FileLink({ file, title }: { file: FileView; title?: string }) {
+  const t = useTranslations('common')
   return (
     <a
       href={fileHref(file.id)}
@@ -17,7 +19,7 @@ export function FileLink({ file, title }: { file: FileView; title?: string }) {
         </span>
         <span className="block text-xs break-words text-foreground">
           {title && `${file.name} · `}
-          {formatBytes(file.size)}
+          {t('fileSize', fileSize(file.size))}
         </span>
       </span>
     </a>

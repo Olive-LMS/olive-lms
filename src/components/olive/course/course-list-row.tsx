@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import {
   Accordion,
@@ -9,13 +10,6 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { CourseListCourse, CourseListUnit } from '@/server/queries/course-list'
-
-const UNIT_STATE_LABEL: Record<CourseListUnit['state'], string> = {
-  done: 'Complete',
-  current: 'In progress',
-  available: 'Available',
-  locked: 'Locked',
-}
 
 /**
  * A unit's state, all four treatments AA. `done` and `available` share the
@@ -37,17 +31,18 @@ const UNIT_STATE_LABEL: Record<CourseListUnit['state'], string> = {
  * rather than each inventing its own.
  */
 function UnitState({ state }: { state: CourseListUnit['state'] }) {
+  const t = useTranslations('common.unitState')
   if (state === 'locked') {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground-subtle">
         <Icon name="lock" size={12} aria-hidden />
-        {UNIT_STATE_LABEL.locked}
+        {t('locked')}
       </span>
     )
   }
   return (
     <Badge variant={state === 'current' ? 'yellow' : 'grey'} className="shrink-0">
-      {UNIT_STATE_LABEL[state]}
+      {t(state)}
     </Badge>
   )
 }
@@ -97,6 +92,8 @@ function UnitState({ state }: { state: CourseListUnit['state'] }) {
  * arbitrary value rather than rounded to whichever step sits nearest.
  */
 export function CourseListRow({ course }: { course: CourseListCourse }) {
+  const t = useTranslations('courses.row')
+  const format = useFormatter()
   return (
     <Accordion type="single" collapsible className="rounded-[14px] bg-card shadow-card">
       <AccordionItem value={course.id} className="group px-4 sm:px-5">
@@ -129,11 +126,11 @@ export function CourseListRow({ course }: { course: CourseListCourse }) {
               name happens to end rather than at the row's right edge, which
               is where the design puts them (`margin-left: auto`). */}
           <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground-subtle">
-            {course.progress}%
+            {format.number(course.progress / 100, { style: 'percent' })}
           </span>
           <Button asChild variant="olive" size="sm" className="shrink-0">
-            <Link href={course.href} aria-label={`Open ${course.name}`}>
-              Go to course
+            <Link href={course.href} aria-label={t('openNamed', { name: course.name })}>
+              {t('open')}
             </Link>
           </Button>
         </div>
@@ -142,7 +139,7 @@ export function CourseListRow({ course }: { course: CourseListCourse }) {
             {course.units.map((unit) => (
               <li key={unit.id} className="flex items-center gap-3 text-sm text-foreground">
                 <Badge variant="grey" className="min-w-[52px] shrink-0 justify-center">
-                  Unit {unit.ordinal}
+                  {t('unit', { ordinal: unit.ordinal })}
                 </Badge>
                 <span className="min-w-0 flex-1 truncate">{unit.title}</span>
                 <UnitState state={unit.state} />

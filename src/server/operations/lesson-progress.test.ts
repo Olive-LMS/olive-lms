@@ -111,9 +111,9 @@ describe('saving the place in a video', () => {
 
   it.each([-1, 86_401, 61.5, NaN])('refuses %s seconds, and writes nothing', async (seconds) => {
     const before = await everyRow()
-    expect(await save(seconds)).toEqual({
+    expect(await save(seconds)).toMatchObject({
       ok: false,
-      refusal: { code: 'invalid', message: expect.any(String) },
+      refusal: { code: 'invalid', message: 'lesson.video.noSuchPlace' },
     })
     expect(await everyRow()).toEqual(before)
   })

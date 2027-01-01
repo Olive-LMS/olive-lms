@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
-import { formatBytes, type FileView } from '@/lib/files'
+import { fileSize, type FileView } from '@/lib/files'
 
 type Upload = {
   key: string
@@ -14,8 +15,6 @@ type Upload = {
   error?: string
   request?: XMLHttpRequest
 }
-
-const OFFLINE = 'The upload didn’t get through. Remove it and try again.'
 
 /**
  * Files in a form. Each one is uploaded as soon as it is chosen, and the form
@@ -44,6 +43,8 @@ export function FileField({
   required?: boolean
   defaultValue?: FileView
 }) {
+  const common = useTranslations('common')
+  const t = useTranslations('form.file')
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const [uploads, setUploads] = useState<Upload[]>(
@@ -55,13 +56,13 @@ export function FileField({
   const waiting = uploads.some((u) => !u.id && !u.error)
   const failed = uploads.some((u) => u.error)
   const problem = waiting
-    ? 'Wait for the upload to finish.'
+    ? t('wait')
     : failed
-      ? 'Remove the file that didn’t upload.'
+      ? t('removeFailed')
       : uploads.length > max
-        ? `Choose at most ${max}.`
+        ? t('tooMany', { max })
         : required && uploads.length === 0
-          ? 'Choose a file.'
+          ? t('required')
           : ''
   useEffect(() => input.current?.setCustomValidity(problem), [problem])
 
@@ -91,9 +92,9 @@ export function FileField({
     // Checked here as well, because a server that turns a large file away
     // does so before reading it, which a browser reports as a lost connection.
     if (file.size > maxMb * 1_000_000) {
-      return { ...facts, error: `Files can be at most ${maxMb} MB.` }
+      return { ...facts, error: t('tooLarge', { limit: maxMb }) }
     }
-    if (file.size === 0) return { ...facts, error: 'That file is empty.' }
+    if (file.size === 0) return { ...facts, error: t('empty') }
     // `fetch` cannot say how much of a request has been sent.
     const request = new XMLHttpRequest()
     request.open('POST', `/api/files?course=${encodeURIComponent(courseId)}`)
@@ -101,11 +102,11 @@ export function FileField({
     request.setRequestHeader('content-type', file.type || 'application/octet-stream')
     request.responseType = 'json'
     request.upload.onprogress = (e) => change(key, { sent: e.loaded / e.total })
-    request.onerror = () => change(key, { error: OFFLINE })
+    request.onerror = () => change(key, { error: t('offline') })
     request.onload = () => {
       const answer = request.response as (Partial<FileView> & { error?: string }) | null
       if (request.status === 200 && answer?.id) change(key, { ...answer, sent: 1 })
-      else change(key, { error: answer?.error ?? OFFLINE })
+      else change(key, { error: answer?.error ?? t('offline') })
     }
     request.send(file)
     return { ...facts, request }
@@ -147,10 +148,10 @@ export function FileField({
                 <span className="block font-semibold break-words">{upload.name}</span>
                 {upload.error ??
                   (upload.id ? (
-                    formatBytes(upload.size)
+                    common('fileSize', fileSize(upload.size))
                   ) : (
                     <progress
-                      aria-label={`Uploading ${upload.name}`}
+                      aria-label={t('uploadingFile', { name: upload.name })}
                       value={upload.sent}
                       className="h-1.5 w-full accent-primary"
                     />
@@ -160,14 +161,14 @@ export function FileField({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label={`Remove ${upload.name}`}
+                aria-label={t('removeFile', { name: upload.name })}
                 onClick={() => {
                   upload.request?.abort()
                   setUploads((all) => all.filter((u) => u.key !== upload.key))
                   input.current?.focus()
                 }}
               >
-                Remove
+                {t('remove')}
               </Button>
               {upload.id && <input type="hidden" name="fileId" value={upload.id} />}
             </li>
@@ -176,11 +177,11 @@ export function FileField({
       )}
       <p role="status" className="sr-only">
         {waiting
-          ? 'Uploading.'
+          ? t('uploading')
           : failed
-            ? 'A file didn’t upload.'
+            ? t('failed')
             : uploads.length > 0
-              ? `${uploads.length} ${uploads.length === 1 ? 'file' : 'files'} ready.`
+              ? t('ready', { count: uploads.length })
               : ''}
       </p>
     </div>

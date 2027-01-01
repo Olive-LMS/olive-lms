@@ -2,6 +2,7 @@
 # out unless it is named here.
 *
 !LICENSE
+!eslint-rules
 !eslint.config.mjs
 !next.config.ts
 !package.json

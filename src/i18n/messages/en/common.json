@@ -1,0 +1,15 @@
+{
+  "close": "Close",
+  "ago": "{unit, select, now {Just now} minute {{count, plural, one {# min} other {# mins}} ago} hour {{count, plural, one {# hour} other {# hours}} ago} yesterday {Yesterday} other {{count, plural, one {# day} other {# days}} ago}}",
+  "duration": "{hours, plural, =0 {{minutes, number} min} other {{minutes, plural, =0 {{hours, number} hr} one {{hours, number} hr # min} other {{hours, number} hr # mins}}}}",
+  "fileSize": "{unit, select, megabyte {{value, number} MB} kilobyte {{value, number} KB} other {{value, plural, one {# byte} other {# bytes}}}}",
+  "fileNotFound": "Not found",
+  "unitState": {
+    "done": "Complete",
+    "current": "In progress",
+    "available": "Available",
+    "locked": "Locked"
+  },
+  "noCourses": "No courses yet",
+  "breadcrumb": "Breadcrumb"
+}

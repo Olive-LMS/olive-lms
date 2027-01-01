@@ -1,12 +1,7 @@
 'use client'
 
-import {
-  labelGridcell,
-  UI,
-  type DateLib,
-  type DateLibOptions,
-  type Modifiers,
-} from 'react-day-picker'
+import { useTranslations } from 'next-intl'
+import { UI, type DateLib, type DateLibOptions, type Modifiers } from 'react-day-picker'
 import { Calendar } from '@/components/ui/calendar'
 
 /**
@@ -21,25 +16,6 @@ import { Calendar } from '@/components/ui/calendar'
 function dateFromIso(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
-}
-
-/**
- * The dot `.mini-cal td.has-event::after` paints is decorative and
- * colour-only — invisible to a screen reader on its own. `labelGridcell` is
- * `react-day-picker`'s own default text for a day cell's `aria-label` when
- * the calendar is not interactive (this one has no `mode`, so it never is);
- * this wraps it rather than replacing it, so a day keeps its ordinary
- * "Wednesday, May 20th, 2026" label and only gains the extra fact when
- * `hasEvent` is actually set.
- */
-function labelWithEvent(
-  date: Date,
-  modifiers?: Modifiers,
-  options?: DateLibOptions,
-  dateLib?: DateLib,
-): string {
-  const base = labelGridcell(date, modifiers, options, dateLib)
-  return modifiers?.hasEvent ? `${base}, has an event scheduled` : base
 }
 
 /**
@@ -89,7 +65,7 @@ const HAS_EVENT_CLASS =
  * `'use client'` above is load-bearing, not habit: `labels.labelGridcell`
  * below is a function value, and a function cannot cross the server/client
  * boundary as a prop — `PlannerPage`, which renders this without its own
- * `'use client'`, would otherwise try to serialise `labelWithEvent` on its
+ * `'use client'`, would otherwise try to serialise `nameOfDay` on its
  * way down to `Calendar` and fail at request time with "Functions cannot be
  * passed directly to Client Components". `vitest`'s `jsdom` environment
  * renders straight to React with no server/client split at all, so nothing
@@ -98,6 +74,21 @@ const HAS_EVENT_CLASS =
  * suite alone is not enough to guarantee this route works.
  */
 export function MiniCalendar({ dateIso, eventDates }: { dateIso: string; eventDates: string[] }) {
+  const t = useTranslations('calendar')
+
+  // The dot is decoration, so a day's name says what the dot means. It replaces
+  // `react-day-picker`'s own, which is written in English.
+  const nameOfDay = (
+    date: Date,
+    modifiers?: Modifiers,
+    _options?: DateLibOptions,
+    dateLib?: DateLib,
+  ) =>
+    t(modifiers?.hasEvent ? 'dayWithEvent' : 'day', {
+      date: dateLib!.format(date, 'PPPP'),
+      today: modifiers?.today ? 'yes' : 'no',
+    })
+
   const viewedDate = dateFromIso(dateIso)
   const month = new Date(Date.UTC(viewedDate.getUTCFullYear(), viewedDate.getUTCMonth(), 1))
   const hasEvent = eventDates.map(dateFromIso)
@@ -110,7 +101,7 @@ export function MiniCalendar({ dateIso, eventDates }: { dateIso: string; eventDa
         hideNavigation
         modifiers={{ hasEvent }}
         modifiersClassNames={{ hasEvent: HAS_EVENT_CLASS }}
-        labels={{ labelGridcell: labelWithEvent }}
+        labels={{ labelGridcell: nameOfDay }}
         classNames={{ [UI.CaptionLabel]: 'text-[13px] font-bold text-foreground' }}
       />
     </div>

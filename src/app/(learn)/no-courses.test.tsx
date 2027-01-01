@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadDemoDatabase } from '@/test/db'
 import CoursesPage from './courses/page'

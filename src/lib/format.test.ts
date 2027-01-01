@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { REFERENCE_NOW } from '@/fixtures/now'
+import { say } from '@/test/messages'
 import {
+  durationParts,
   formatClock,
   formatCueTime,
   formatDateSpan,
-  formatDurationLabel,
   formatEventTime,
-  formatRelative,
-  formatWeekLabel,
+  timeSince,
+  weekOfTerm,
 } from './format'
 
 /**
@@ -73,52 +74,56 @@ describe('formatCueTime', () => {
   })
 })
 
-describe('formatDurationLabel', () => {
+/** As a reader sees them: what the function works out, put into words by the catalogue. */
+const duration = (seconds: number) => say('common.duration', durationParts(seconds))
+const ago = (iso: string, now: string) => say('common.ago', timeSince(iso, now))
+
+describe('a duration', () => {
   it('formats a minutes-only duration as "N min"', () => {
-    expect(formatDurationLabel(2400)).toBe('40 min')
+    expect(duration(2400)).toBe('40 min')
   })
 
   it('drops the minutes when the duration is an exact number of hours', () => {
-    expect(formatDurationLabel(3600)).toBe('1 hr')
+    expect(duration(3600)).toBe('1 hr')
   })
 
   it('rounds to the nearest minute before splitting into hours and minutes', () => {
     // 5382s is 89.7 minutes, which rounds to 90 — 1hr 30, not 1hr 29.
-    expect(formatDurationLabel(5382)).toBe('1 hr 30 mins')
+    expect(duration(5382)).toBe('1 hr 30 mins')
   })
 
   it('uses the singular for one minute past the hour', () => {
-    expect(formatDurationLabel(3660)).toBe('1 hr 1 min')
+    expect(duration(3660)).toBe('1 hr 1 min')
   })
 })
 
-describe('formatRelative', () => {
+describe('how long ago something was', () => {
   it('reads "Just now" under a minute old', () => {
-    expect(formatRelative('2026-05-20T09:59:30.000Z', REFERENCE_NOW)).toBe('Just now')
+    expect(ago('2026-05-20T09:59:30.000Z', REFERENCE_NOW)).toBe('Just now')
   })
 
   it('counts minutes under an hour old', () => {
-    expect(formatRelative('2026-05-20T09:55:00.000Z', REFERENCE_NOW)).toBe('5 mins ago')
+    expect(ago('2026-05-20T09:55:00.000Z', REFERENCE_NOW)).toBe('5 mins ago')
   })
 
   it('uses the singular for one minute', () => {
-    expect(formatRelative('2026-05-20T09:59:00.000Z', REFERENCE_NOW)).toBe('1 min ago')
+    expect(ago('2026-05-20T09:59:00.000Z', REFERENCE_NOW)).toBe('1 min ago')
   })
 
   it('counts hours under a day old', () => {
-    expect(formatRelative('2026-05-20T08:00:00.000Z', REFERENCE_NOW)).toBe('2 hours ago')
+    expect(ago('2026-05-20T08:00:00.000Z', REFERENCE_NOW)).toBe('2 hours ago')
   })
 
   it('uses the singular for one hour', () => {
-    expect(formatRelative('2026-05-20T09:00:00.000Z', REFERENCE_NOW)).toBe('1 hour ago')
+    expect(ago('2026-05-20T09:00:00.000Z', REFERENCE_NOW)).toBe('1 hour ago')
   })
 
   it('reads "Yesterday" for the previous calendar day', () => {
-    expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
+    expect(ago('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
   })
 
   it('counts days for anything older than yesterday', () => {
-    expect(formatRelative('2026-05-17T10:00:00.000Z', REFERENCE_NOW)).toBe('3 days ago')
+    expect(ago('2026-05-17T10:00:00.000Z', REFERENCE_NOW)).toBe('3 days ago')
   })
 
   it('reads "Yesterday" the same in any timezone', () => {
@@ -126,7 +131,7 @@ describe('formatRelative', () => {
     // this instant is less than 24 hours from REFERENCE_NOW by a wide margin,
     // so only a getUTC*-based day comparison, not an hour count, gets here.
     withTimezone('Pacific/Kiritimati', () => {
-      expect(formatRelative('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
+      expect(ago('2026-05-19T09:00:00.000Z', REFERENCE_NOW)).toBe('Yesterday')
     })
   })
 })
@@ -143,14 +148,14 @@ describe('formatEventTime', () => {
   })
 })
 
-describe('formatWeekLabel', () => {
+describe('weekOfTerm', () => {
   it('labels the term week REFERENCE_NOW falls in', () => {
-    expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
+    expect(weekOfTerm('2026-04-06', REFERENCE_NOW)).toEqual({ number: 7, dates: 'May 18–24' })
   })
 
   it('labels the same week in any timezone', () => {
     withTimezone('Pacific/Kiritimati', () => {
-      expect(formatWeekLabel('2026-04-06', REFERENCE_NOW)).toBe('Week 7 · May 18–24')
+      expect(weekOfTerm('2026-04-06', REFERENCE_NOW)).toEqual({ number: 7, dates: 'May 18–24' })
     })
   })
 })

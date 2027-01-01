@@ -5,4 +5,5 @@
 - [Architecture Map](Architecture-Map)
 - [Database Migrations](Database-Migrations)
 - [Design System](Design-System)
+- [Interface Text](Interface-Text)
 - [Adapters](Adapters)

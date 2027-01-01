@@ -17,6 +17,7 @@ through, rather than a list of files and due dates.
 - **[Architecture Map](Architecture-Map)** — every part and every arrow, drawn
 - **[Database Migrations](Database-Migrations)** — changing the database while people use it
 - **[Design System](Design-System)** — tokens, components, icons
+- **[Interface Text](Interface-Text)** — the message catalogue, and adding a language
 - **[Adapters](Adapters)** — swapping email and other external services
 
 ## Stack

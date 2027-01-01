@@ -294,7 +294,7 @@ due 20 April, week 3 — on 1 June, which falls in week 9, and asserts it
 still shows up under week 3: grouping by `grade?.gradedAt ?? item.dueAt`
 instead of `item.dueAt` fails only this test.
 
-Item-level `percent` and `rangeLabel` are not at risk from the
+Item-level `percent` is not at risk from the
 one-item-per-week shape that motivated most of the tests above: both are
 computed inside the per-item loop, before items are grouped into weeks at
 all, so neither can depend on how many other items share a week. Dropping
@@ -332,7 +332,7 @@ accessors — `getFullYear`, `getMonth`, `getDate`, `getDay`, `getHours`,
 it finds one. Nothing in this codebase reads a date field through one of
 these; every date field goes through the matching `getUTC*` accessor
 instead, in `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`, in
-`format.ts`'s `formatRelative`, `formatEventTime`, and `formatWeekLabel`,
+`format.ts`'s `timeSince`, `formatEventTime`, and `weekOfTerm`,
 in `dashboard.ts`'s search for the Monday that opens the current week, in
 `day-layout.ts`'s `deriveNowLine`, in `planner.ts`'s weekday and
 day-of-month labelling, and in `mini-calendar.tsx`'s `dateFromIso`.
@@ -409,7 +409,7 @@ that lands outside them is not caught, it is simply never read, which in a
 passing run looks exactly like a file that was read and found clean. Six
 files under `src/` extract a calendar field from an instant:
 `grade-weeks.ts`'s `weekNumberOf` and `groupItemsIntoWeeks`; `format.ts`'s
-`formatRelative`, `formatEventTime` and `formatWeekLabel`;
+`timeSince`, `formatEventTime` and `weekOfTerm`;
 `server/queries/dashboard.ts`'s search for the Monday that opens the current
 week; `server/derive/day-layout.ts`'s `deriveNowLine`;
 `server/queries/planner.ts`'s week-grid day headers; and
@@ -711,13 +711,13 @@ notifications.
 
 **Public surface:** `getNotifications`, `NotificationView`, and
 `NotificationsView` in `src/server/queries/notifications.ts`. Consumes
-`notifications` from `src/fixtures/notifications.ts` and `formatRelative`
+`notifications` from `src/fixtures/notifications.ts` and `timeSince`
 from `src/lib/format.ts`.
 
 **What a reader must understand:** `getNotifications(userId, now)` filters
 `notifications` to the named learner, sorts the result newest-first by
-`occurredAt`, then maps each row to a `NotificationView` — `timeLabel` from
-`formatRelative(n.occurredAt, now)`, and `isUnread` from `n.readAt === null`
+`occurredAt`, then maps each row to a `NotificationView` — `ago` from
+`timeSince(n.occurredAt, now)`, and `isUnread` from `n.readAt === null`
 rather than a second stored field, matching the discipline
 `src/fixtures/notifications.ts`'s own comment lays out. `unreadCount` applies
 that same `readAt === null` test to the already-owner-filtered rows, not a
@@ -772,16 +772,16 @@ of a read timestamp," reading `true` where `false` is expected. Swapping
 `unreadCount: mine.length` would fail "counts only the named learner's
 unread rows" alone, reading `6` where `2` is expected.
 
-The relative-time label is distinguished from two different wrong
-implementations, not just the correct one. Hardcoding `timeLabel: 'Just
-now'` would fail only one of the two calls that read it — the first still
-reads `'Just now'` by coincidence, but the second, against
-`'2026-05-21T10:00:00.000Z'`, expects `'Yesterday'` and would get the
-hardcoded string instead. Reading a different field — `formatRelative(n.id,
-now)` in place of `formatRelative(n.occurredAt, now)` — fails the same case a
+How long ago a row was is distinguished from two different wrong
+implementations, not just the correct one. Hardcoding `ago` to the
+unit `now` would fail only one of the two calls that read it — the first still
+reads `now` by coincidence, but the second, against
+`'2026-05-21T10:00:00.000Z'`, expects `yesterday` and would get the
+hardcoded value instead. Reading a different field — `timeSince(n.id,
+now)` in place of `timeSince(n.occurredAt, now)` — fails the same case a
 different way, because an id string doesn't parse as a date at all: it would
-read `'NaN days ago'` where `'Just now'` is expected. Together the two
-failure modes confirm the label is genuinely wired to `occurredAt` and to the
+count `NaN` days where the unit `now` is expected. Together the two
+failure modes confirm the value is genuinely wired to `occurredAt` and to the
 `now` argument, not the system clock or a neighbouring field.
 
 **Why it is this way:** The fixture comment on `src/fixtures/notifications.ts`
@@ -822,7 +822,7 @@ render off the `view` field rather than the query recomputing on request.
 `toPlannerEvents` is the one place a raw `CalendarEvent` becomes a
 `PlannerEvent`: it filters to one calendar day, hands that day to
 `layoutDayEvents` for `topPx`/`heightPx`/`column`/`columnCount`, then maps
-each surviving row through `KIND_LABEL`, `formatEventTime`, a
+each surviving row through `formatEventTime`, a
 `courseId`-to-`code` lookup, and an `href` that prefers `lessonHref` when both
 `unitId` and `lessonId` are set and falls back to `courseHref` otherwise —
 `cal_psy101_6_extra`, the supplementary lecture with no tracked lesson page,
@@ -864,8 +864,8 @@ selected the `lab` chip if `eventDates` read the same filtered array
 `dayEvents` does. `mondayOf` finds the Monday of whatever week `dateIso`
 falls in by reading `getUTCDay()` and stepping back `weekday - 1` days (`6`
 for a Sunday, which `getUTCDay()` reports as `0`); `weekDays` then walks
-Monday through Friday from there, and `weekHeading` names that same Monday
-and the Friday four days after it. Both `dayHeading` and `weekHeading` go
+Monday through Friday from there, and `week` holds that same Monday
+and the Friday four days after it, written out. Both `dayHeading` and `week` go
 through `Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', … })` rather than a
 `getUTC*` accessor chain — `date-safety.test.ts`'s scanner, which only
 recognises the seven local `Date.prototype` accessor names, has nothing to
@@ -940,9 +940,9 @@ would read `['2026-05-18', '2026-05-18', '2026-05-18', '2026-05-18',
 treating Wednesday's `getUTCDay()` of `3` as three days back rather than two)
 shifts the whole week one day early and would fail two tests together — the
 week-grid test itself, and "headings read the viewed date in UTC, whatever
-day is on screen," whose `weekHeading` assertion also reads `mondayOf`'s
-output and catches the same shift independently, reading `'Week of Sunday,
-17 May 2026 – Thursday, 21 May 2026'` against an expected Monday-to-Friday
+day is on screen," whose `week` assertion also reads `mondayOf`'s
+output and catches the same shift independently, reading `'Sunday, 17 May
+2026'` to `'Thursday, 21 May 2026'` against an expected Monday-to-Friday
 span.
 
 That same week-grid test's ordering claim needs its own proof of a different
@@ -993,8 +993,7 @@ _Field mapping._ "Maps every field a row needs, not only its id" reads one
 event with a lesson (`cal_psy101_6_1`, the `lessonHref` branch) and one
 without (`cal_psy101_6_extra`, the `courseHref` fallback), so both branches
 of the `href` decision are exercised rather than whichever one a single
-sample event happens to hit. Swapping `KIND_LABEL`'s `lecture`/`lab` entries
-would read `'Lab'` where `'Lecture'` is expected on `cal_psy101_6_1`. Reading
+sample event happens to hit. Reading
 `courseCode` off the raw `courseId` instead of the `courses`-keyed lookup
 would read `'crs_psy101'` against an expected `'PSY101'`. Always returning
 `courseHref` regardless of `unitId`/`lessonId` would fail the lecture's own
@@ -1042,7 +1041,7 @@ fail two tests together: "filters to a single kind" fails directly, and the
 kind-filter dot test fails alongside it because `kind: 'lab'` would then
 _exclude_ every lab and keep everything else, so `2026-05-21`'s lecture would
 survive into `dayEvents` where the test expects it filtered away. Dropping
-`FILTERABLE.includes(...)` from the kind guard (accepting any truthy string
+the `FILTERABLE` lookup from the kind guard (accepting any truthy string
 as a real kind) would fail only "falls back to every kind when the filter is
 not one it knows" — `kind: 'nonsense'` would then filter to `e.kind ===
 'nonsense'`, matching nothing, where the correct behaviour is to fall back
@@ -1146,7 +1145,7 @@ the one course he is enrolled in" reads `getGradebook('usr_carl',
 would fail two tests, not one: Carl's fails as expected, reading `['PSY101',
 'SOC101', …(4)]` against an expected `['PSY101']`, and Donna's fails
 alongside it, gaining a seventh tab, `'CPL100'` — a side effect of
-`crs_completeprobe`, the course built below to pin the `statusLabel`
+`crs_completeprobe`, the course built below to pin the `isComplete`
 boundary, sharing this file's mocked `courses` array: Donna is not enrolled
 in it, so an unfiltered tabs list would leak it into her view too. This is
 not a second, deliberate proof — it is incidental to a course added for an
@@ -1219,7 +1218,7 @@ those two facts — still passes both the B+ assertion and the em-dash one
 today, because no course in the fixtures holds categories that are not yet
 fully graded: PSY101, SOC101, and MAT201 all have marks already, PHY101,
 PHI102, and POL101 all have zero categories, and `crs_completeprobe` (built
-below to pin the `statusLabel` boundary) has zero categories too, the same
+below to pin the `isComplete` boundary) has zero categories too, the same
 shape as the three real ungraded courses rather than the shape this gap
 needs — so nothing distinguishes "this course's category weights resolve to
 nothing" from "this course simply has no categories to weigh" for any input
@@ -1233,20 +1232,20 @@ test assert the em-dash appears from `computeCourseGrade`'s own null return
 specifically, not from an empty `categories` array standing in for it — the
 two conditions this paragraph shows can otherwise coincide on every course
 this fixture set currently has. Four of `GradebookView`'s nine fields — `courseName`, `learnerProgram`,
-`progressPercent`, and `statusLabel` — are reached by "carries the learner
+`progressPercent`, and `isComplete` — are reached by "carries the learner
 and course-level facts alongside the tabs", which reads
 `src/server/derive/parity.test.ts`'s own pinned 70% for Donna's PSY101
 progress rather than a freshly guessed number. Each is independently
 load-bearing: corrupting `courseName` or `learnerProgram` alone fails only
 that one test, since neither is read by the status cases below. Corrupting
 `progressPercent` fails five, because all four of those cases assert the
-percentage alongside the label. Hardcoding `statusLabel` to `'In-progress'`
+percentage alongside the status. Hardcoding `isComplete` to `false`
 fails only "labels a course Complete only once every required lesson is
-done" — the one case where the correct answer is the other word, which is
-what makes the other three cases a check on the label's reasoning rather
+done" — the one case where the correct answer is the other one, which is
+what makes the other three cases a check on the status's reasoning rather
 than on its value.
 
-Having an assertion on `statusLabel` is not the same as pinning the
+Having an assertion on `isComplete` is not the same as pinning the
 question it answers. "Complete" means every unit in the course is `done`,
 read from the unit states `deriveUnitStates` already resolves from the
 lesson rows — not from `progressPercent`, which is rounded for display.
@@ -1460,7 +1459,7 @@ A connector is solid (`bg-primary`) when the node — or, for the two connectors
 
 **Why it is this way:** The `it.each` fill test's assertion is only sound once scoped to the node's own element. A container-wide query, `container.querySelector('.bg-primary')` against the whole rendered tree, is meant to prove a `done` node fills `bg-primary`, but a `done` node's own leading and trailing connectors are _also_ `bg-primary` (a connector is solid exactly when the node it touches is done), so a container-wide query finds a real element and passes regardless of what the node itself renders: breaking `NODE_STYLE.done` to `bg-destructive text-white` and running `progress-chain.test.tsx` against that container-wide version produces no failure at all — the exact false-pass this codebase's own documentation elsewhere warns is possible. Scoping the assertion to the node's own `<li>` — `screen.getByRole('listitem').querySelector(...)`, since connectors are `aria-hidden` and excluded from that query — closes the gap: the same mutation now fails correctly, isolated to "fills a done node from an audited pair" alone.
 
-Every other assertion in both files is similarly load-bearing on its own. `STATE_LABEL.current` renamed from `'In progress'` to `'Ongoing'` would fail only "lists one item per unit, naming each unit and its state." Dropping `aria-hidden="true"` from `Connector` — so the four connector `<li>`s become accessible list items too — would fail widely, past the item-count test into every other assertion that depends on there being exactly three real nodes. Rendering `nodes` reversed, the journey's own approach, would fail two tests: "reads left to right, unlike the journey which climbs" (its whole reason for existing) and, as a genuine second effect rather than a coincidence, "draws a connector solid behind a done unit and dashed ahead of an unfinished one" — reversing the array also reverses which end the solid segment starts from. Hardcoding the progress pill's text to always read `0%` would fail only "shows the course progress it was given." The `current`, `available`, and `locked` fills would each fail their own `it.each` case if broken to `bg-destructive text-white` in turn — none of them shares a connector's colour the way `done` does, so the container-wide version of this test (before the scoping fix above) is already sound for these three; only `done` needs the fix. The connector rule itself would fail the connector test under two independent mutations: forcing `solid` to always be `true`, and reading it off the node to the _right_ of a connector instead of the left. Changing `NODE_STYLE.done` to the design's own literal `bg-olive text-white` — the exact substitution the fill audit above exists to prevent — would fail two tests together: "fills a done node from an audited pair" and "never reaches for --olive behind a numeral or a check."
+Every other assertion in both files is similarly load-bearing on its own. The message `common.unitState.current` reworded from `In progress` to `Ongoing` would fail only "lists one item per unit, naming each unit and its state." Dropping `aria-hidden="true"` from `Connector` — so the four connector `<li>`s become accessible list items too — would fail widely, past the item-count test into every other assertion that depends on there being exactly three real nodes. Rendering `nodes` reversed, the journey's own approach, would fail two tests: "reads left to right, unlike the journey which climbs" (its whole reason for existing) and, as a genuine second effect rather than a coincidence, "draws a connector solid behind a done unit and dashed ahead of an unfinished one" — reversing the array also reverses which end the solid segment starts from. Hardcoding the progress pill's text to always read `0%` would fail only "shows the course progress it was given." The `current`, `available`, and `locked` fills would each fail their own `it.each` case if broken to `bg-destructive text-white` in turn — none of them shares a connector's colour the way `done` does, so the container-wide version of this test (before the scoping fix above) is already sound for these three; only `done` needs the fix. The connector rule itself would fail the connector test under two independent mutations: forcing `solid` to always be `true`, and reading it off the node to the _right_ of a connector instead of the left. Changing `NODE_STYLE.done` to the design's own literal `bg-olive text-white` — the exact substitution the fill audit above exists to prevent — would fail two tests together: "fills a done node from an audited pair" and "never reaches for --olive behind a numeral or a check."
 
 `score-ring.test.tsx`'s four assertions are similarly independent. Removing `aria-label={label}` from the group would fail all four tests at once, since `screen.getByRole('group', { name: ... })` can no longer find the element by name at all. Removing `{value}` from the rendered output would fail only the two tests that check the value's own text content, leaving the two border tests unaffected. Breaking `TONE_BORDER.default` and `TONE_BORDER.yellow` in turn would each fail only its own tone's border test.
 
@@ -1502,7 +1501,7 @@ The keyboard fix itself needs a real browser to prove, which is what `e2e/grades
 
 **What a reader must understand:** `PlannerEventCard` performs exactly one piece of arithmetic — turning `event.column`/`event.columnCount` into `left: ${(column / columnCount) * 100}%` and `width: ${100 / columnCount}%` — everything else it paints (`top`, `height`, every label) is handed to it verbatim by `getPlanner`/`layoutDayEvents`. The design's own `.event` rule places a single lane with a fixed `left: 52px; right: 10px` relative to the whole day column; that is a different job — positioning one event's lane inside the grid — done by whatever renders the hour grid around this card, not by the card itself, which only ever divides its own lane among the events sharing it.
 
-Every kind gets one of `Badge`'s already-audited variants, never a raw token: `lecture` → `blue` (`--pill-blue`), `lab` → `green` (`--primary`), `exam` → `red` (`--destructive`), `assignment-due` → `yellow` (`--pill-yellow`). The card's `aria-label` — `` `${timeLabel}, ${kindLabel}, ${title}, ${courseCode}` `` — restates the same four facts the card already paints as visible text, in reading order, rather than leaving the accessible name to the browser's default every-descendant computation.
+Every kind gets one of `Badge`'s already-audited variants, never a raw token: `lecture` → `blue` (`--pill-blue`), `lab` → `green` (`--primary`), `exam` → `red` (`--destructive`), `assignment-due` → `yellow` (`--pill-yellow`). The card's `aria-label` — the message `planner.event.name`, which takes the time, the kind, the title and the course — restates the same four facts the card already paints as visible text, in reading order, rather than leaving the accessible name to the browser's default every-descendant computation.
 
 `NowLine` renders one row — a pill carrying the time, a dot, and a dashed rule — positioned by the single `topPx` `deriveNowLine` computes, and is never `aria-hidden`: the label it carries is the only place the current time is drawn anywhere on the screen, unlike every other pixel of the marker, which is decoration a screen reader has no reason to reach.
 
@@ -1567,12 +1566,12 @@ Every assertion in `day-grid.test.tsx`, `week-grid.test.tsx`, and the one added 
 
 | Mutation                                                                                                                                                                            | Result                                                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Day grid: `dayHeading` swapped for `weekHeading` in the destructure                                                                                                                 | Fails only "heads the grid with the day being viewed"                                                                                                                                             |
+| Day grid: `dayHeading` swapped for `week.start`                                                                                                                                     | Fails only "heads the grid with the day being viewed"                                                                                                                                             |
 | Day grid: `hours.map` narrowed to `hours.slice(0, 1).map`                                                                                                                           | Fails only "labels every hour it was given"                                                                                                                                                       |
 | Day grid: `height: gridHeightPx` replaced with `minHeight: gridHeightPx`                                                                                                            | Fails only "is as tall as the grid it was given, not as tall as its contents"                                                                                                                     |
 | Day grid: now-line rendered unconditionally, with fallback values when `nowLine` is null                                                                                            | Fails only "draws no now-line on a day that is not today"                                                                                                                                         |
 | Day grid: empty-state condition inverted (`dayEvents.length === 0` → `dayEvents.length > 0`, branches unchanged)                                                                    | The grid/message branches swap, so every test that expects the grid on a non-empty day, plus the empty-day message test itself, fails                                                             |
-| Week grid: `weekHeading` swapped for `dayHeading` in the destructure                                                                                                                | Fails only "heads the grid with the week being viewed"                                                                                                                                            |
+| Week grid: `week` ignored in favour of `dayHeading`                                                                                                                                 | Fails only "heads the grid with the week being viewed"                                                                                                                                            |
 | Week grid: every header's label and date hardcoded to `weekDays[0]` (the same day five times), keyed correctly by `dateIso`                                                         | Fails only the pairing test; Tuesday's own header (`data-week-day-header="2026-05-19"`) reads "Mon"/"18"                                                                                          |
 | Week grid: each header's `dayLabel` read from `weekDays[(i + 1) % 5]` while its `dayOfMonth` stays correct                                                                          | Fails only the same test; Monday's own header (`dateIso: '2026-05-18'`) reads "Tue" paired with "18"                                                                                              |
 | Week grid: every day's events box rendered `weekDays[0].events` regardless of which day                                                                                             | Fails only "places each day's events in that day's own column, not every column"                                                                                                                  |
@@ -1601,13 +1600,13 @@ This is the set of mutations each assertion above catches; it is not a claim tha
 
 **What a reader must understand:** This screen carries no client state at all — not even for which filter is active or which month the calendar shows. "Choosing" a filter, switching Day/Week, or moving the mini calendar's own highlighted day are all the same operation: navigating to `/planner` with a different `view`, `date`, or `kind`. `plannerHref({ view, date, kind })` builds that URL in exactly one place, always with all three parameters present, so the Day/Week toggle (built inline in `page.tsx`) and every `PlannerFilters` chip construct the identical query-string shape rather than two independently hand-rolled ones that could quietly drift apart. `getPlanner` (`src/server/queries/planner.ts`) already normalises `kind` down to `'all' | 'lecture' | 'lab' | 'exam'` internally, but `PlannerView` never had a reason to hand that resolved value back out — it had already consumed `kind` to build `dayEvents`/`weekDays` — so `normalizePlannerKind` is now exported from `planner.ts` and reused by the page rather than the page re-deriving "which chip is active" from `params.kind` with its own, second copy of the same filterable-kinds list.
 
-`PlannerFilters` renders four links — All, Lectures, Labs, Exams — reading `FILTERABLE`'s own three real kinds plus `all`, never a fifth. The design's own filter row (`screens-more.jsx`'s `PlannerScreen`) renders six controls: a leading "Filters" chip that opens a menu nothing in this codebase builds, the four working ones, and a trailing "Assignments" chip with no `onClick` at all, not even in the mock — dead in the source itself, not merely unported. Both non-functional chips are left out; see the deviation below. The active chip carries `aria-current="true"` and paints `bg-primary text-primary-foreground`.
+`PlannerFilters` renders four links — All, Lectures, Labs, Exams — the query's own three `FILTERABLE` kinds plus `all`, never a fifth. The design's own filter row (`screens-more.jsx`'s `PlannerScreen`) renders six controls: a leading "Filters" chip that opens a menu nothing in this codebase builds, the four working ones, and a trailing "Assignments" chip with no `onClick` at all, not even in the mock — dead in the source itself, not merely unported. Both non-functional chips are left out; see the deviation below. The active chip carries `aria-current="true"` and paints `bg-primary text-primary-foreground`.
 
-`MiniCalendar` composes `Calendar` (`src/components/ui/calendar.tsx`) entirely through its public props — `month`, `today`, `modifiers`, `modifiersClassNames`, `labels`, `classNames` — never by reaching past it into `react-day-picker` internals or by supplying a competing `components.Day` override. `Calendar` has no concept of a "selected day" distinct from "today"; the design's own `.mini-cal td.today, .mini-cal td.selected` rule paints both identically, so `MiniCalendar` reuses `today` to mean "the day this screen is currently showing" — the only date it is ever given is `dateIso` — rather than inventing a second, parallel highlight mechanism `Calendar` has no hook for. The dot on an event day is two independent things doing two independent jobs: `modifiersClassNames={{ hasEvent: <the CSS> }}` paints the visible 4px circle (`.mini-cal td.has-event::after` verbatim, as a Tailwind `after:` pseudo-element utility — the same `after:content-['']` idiom `sidebar-rail.tsx`'s own overhanging tab already uses), and a `labels.labelGridcell` override appends ", has an event scheduled" to the cell's own `aria-label` when `modifiers.hasEvent` is set. The two do not depend on each other: a screen reader announcing an event day reads the label regardless of whether the dot rendered, and the dot is decorative by design, `aria-hidden` in effect because nothing about it is exposed to the accessibility tree at all.
+`MiniCalendar` composes `Calendar` (`src/components/ui/calendar.tsx`) entirely through its public props — `month`, `today`, `modifiers`, `modifiersClassNames`, `labels`, `classNames` — never by reaching past it into `react-day-picker` internals or by supplying a competing `components.Day` override. `Calendar` has no concept of a "selected day" distinct from "today"; the design's own `.mini-cal td.today, .mini-cal td.selected` rule paints both identically, so `MiniCalendar` reuses `today` to mean "the day this screen is currently showing" — the only date it is ever given is `dateIso` — rather than inventing a second, parallel highlight mechanism `Calendar` has no hook for. The dot on an event day is two independent things doing two independent jobs: `modifiersClassNames={{ hasEvent: <the CSS> }}` paints the visible 4px circle (`.mini-cal td.has-event::after` verbatim, as a Tailwind `after:` pseudo-element utility — the same `after:content-['']` idiom `sidebar-rail.tsx`'s own overhanging tab already uses), and a `labels.labelGridcell` override names each day from the catalogue, with the message `calendar.dayWithEvent` ("…, has an event scheduled") when `modifiers.hasEvent` is set and `calendar.day` otherwise. The two do not depend on each other: a screen reader announcing an event day reads the label regardless of whether the dot rendered, and the dot is decorative by design, `aria-hidden` in effect because nothing about it is exposed to the accessibility tree at all.
 
 Reusing `Calendar`'s own `modifiersClassNames` prop rather than adding a new `data-<modifier>` consumer is what keeps `relative` (needed for the dot's `absolute` positioning) off every day cell that carries no event: `react-day-picker`'s `getClassNamesForModifiers` always keeps a cell's base `classNames[UI.Day]` as the first class in its list and only _pushes_ an active modifier's own class alongside it, never replacing the base — this is what `getClassNamesForModifiers.js`'s own source shows, the same source `Calendar`'s own `CalendarDay` reads to produce the `data-has-event` attribute this file relies on. A day without an event never gains `position: relative` it doesn't need, and this file never has to restate `Calendar`'s own `'text-xs rounded-xs'` to avoid silently dropping it — a real risk with `classNames`, which replaces per-key rather than merging, and is exactly why this file touches only `[UI.CaptionLabel]` there (the month/year caption's own 13px/700-weight/`--ink` styling, `.mini-cal .h`) and leaves `[UI.Day]` alone.
 
-`MiniCalendar` carries `'use client'` — the one genuinely load-bearing finding in this pair, and one no test in this repository's own suite could catch. `labels.labelGridcell` is a function value passed as a prop; a Server Component cannot hand a function down to a Client Component (`Calendar` already carries its own `'use client'`) because there is nothing meaningful to serialise across that boundary. `PlannerPage` renders `MiniCalendar` with no `'use client'` of its own, so without one here, Next.js fails the request at render time with the exact error "Functions cannot be passed directly to Client Components... {labelGridcell: function labelWithEvent}" — reproducible against a real `next dev` server with a headless Chromium hitting `/planner`, and gone once `'use client'` is added. `vitest`'s `jsdom` environment renders straight to React with no server/client split at all, so all six of `mini-calendar.test.tsx`'s own assertions pass on both sides of the fix — a component-level test suite cannot prove a route survives an actual server render, which is exactly the gap rendering `/planner` through a real `next dev` server closes, and skipping that step would ship a route that 500s on every request.
+`MiniCalendar` carries `'use client'` — the one genuinely load-bearing finding in this pair, and one no test in this repository's own suite could catch. `labels.labelGridcell` is a function value passed as a prop; a Server Component cannot hand a function down to a Client Component (`Calendar` already carries its own `'use client'`) because there is nothing meaningful to serialise across that boundary. `PlannerPage` renders `MiniCalendar` with no `'use client'` of its own, so without one here, Next.js fails the request at render time with the exact error "Functions cannot be passed directly to Client Components... {labelGridcell: function nameOfDay}" — reproducible against a real `next dev` server with a headless Chromium hitting `/planner`, and gone once `'use client'` is added. `vitest`'s `jsdom` environment renders straight to React with no server/client split at all, so all six of `mini-calendar.test.tsx`'s own assertions pass on both sides of the fix — a component-level test suite cannot prove a route survives an actual server render, which is exactly the gap rendering `/planner` through a real `next dev` server closes, and skipping that step would ship a route that 500s on every request.
 
 The planner page itself is a thin composition: it awaits `searchParams`, calls `getPlanner`, computes `activeKind` via `normalizePlannerKind`, and renders a Day/Week toggle (two links, `aria-current="page"` on the active one, `plannerHref` for both hrefs), `PlannerFilters`, and a `1fr 280px` grid holding the day or week grid beside `MiniCalendar`. The design's own right-rail card beneath the calendar — "Placeholder widget for event details information" in the source — is not reproduced; see the deviation below.
 
@@ -1629,7 +1628,7 @@ Every assertion in `planner-filters.test.tsx`, `mini-calendar.test.tsx`, the pag
 
 | Mutation                                                                                                  | Result                                                                                                                                                                                                                                                                                        |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PlannerFilters`: `FILTERS` array reversed (Exams…All)                                                    | Fails the four-filters order test and the four-chip href test, the only two that read render order rather than looking a chip up by name                                                                                                                                                      |
+| `PlannerFilters`: `KINDS` array reversed (Exams…All)                                                      | Fails the four-filters order test and the four-chip href test, the only two that read render order rather than looking a chip up by name                                                                                                                                                      |
 | `PlannerFilters`: `isActive` hardcoded `true`                                                             | Fails the active/inactive test plus all four `it.each` "marks only the %s chip active" cases                                                                                                                                                                                                  |
 | `PlannerFilters`: chip href's `date` replaced with a literal                                              | Fails "keeps the day and the view when the filter changes" (the Labs href) and the four-chip href test                                                                                                                                                                                        |
 | `PlannerFilters`: chip href's `view` hardcoded to `'day'`                                                 | Fails the same two tests, from the other parameter                                                                                                                                                                                                                                            |
@@ -1639,8 +1638,8 @@ Every assertion in `planner-filters.test.tsx`, `mini-calendar.test.tsx`, the pag
 | `PlannerFilters`: active chip's fill swapped `bg-primary` → `bg-olive`                                    | No assertion otherwise reads the chip's own class list; "paints the active chip with the audited `--primary` fill" closes the gap and fails only against this mutation                                                                                                                        |
 | `MiniCalendar`: `month` hardcoded to January 2026                                                         | Fails five of the six assertions                                                                                                                                                                                                                                                              |
 | `MiniCalendar`: `hasEvent` hardcoded to `[]`                                                              | Fails three of the six assertions                                                                                                                                                                                                                                                             |
-| `MiniCalendar`: `labelWithEvent` always appends the event text                                            | Fails only "says nothing extra about a day with no event"                                                                                                                                                                                                                                     |
-| `MiniCalendar`: `labelWithEvent` never appends it                                                         | Fails only "gives an event day text..."                                                                                                                                                                                                                                                       |
+| `MiniCalendar`: `nameOfDay` always reads `dayWithEvent`                                                   | Fails only "says nothing extra about a day with no event"                                                                                                                                                                                                                                     |
+| `MiniCalendar`: `nameOfDay` never reads it                                                                | Fails only "gives an event day text..."                                                                                                                                                                                                                                                       |
 | `MiniCalendar`: `after:bg-olive` dropped from the dot's class string                                      | Fails only "paints the dot itself..."                                                                                                                                                                                                                                                         |
 | `MiniCalendar`: `today={viewedDate}` removed                                                              | Nothing else checks the viewed day's own highlight; "marks the day being viewed with the same audited pair" closes the gap and fails only against this mutation                                                                                                                               |
 | `MiniCalendar`: `dateFromIso`'s `month - 1` changed to `month`                                            | Fails two of the six assertions                                                                                                                                                                                                                                                               |

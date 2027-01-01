@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 import { Accordion } from '@/components/ui/accordion'
 import { GradeWeek, gradeWeekAccordionValue } from '@/components/olive/grades/grade-week'
 import { ProgressChain } from '@/components/olive/grades/progress-chain'
@@ -36,13 +37,14 @@ export default async function GradesPage({
   searchParams: Promise<{ course?: string }>
 }) {
   const user = await requireUser()
+  const t = await getTranslations('grades')
   const { course } = await searchParams
   const courseId = course ?? (await defaultGradebookCourseId(user.id))
   if (!courseId) {
     return (
       <>
-        <h1 className="mb-4 text-[22px] font-extrabold tracking-tight">Gradebook</h1>
-        <NoCourses>Grades will show up here once you’re enrolled in a course.</NoCourses>
+        <h1 className="mb-4 text-[22px] font-extrabold tracking-tight">{t('title')}</h1>
+        <NoCourses>{t('empty')}</NoCourses>
       </>
     )
   }
@@ -52,10 +54,10 @@ export default async function GradesPage({
 
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-extrabold tracking-tight">Gradebook</h1>
+      <h1 className="mb-4 text-[22px] font-extrabold tracking-tight">{t('title')}</h1>
 
       <nav
-        aria-label="Courses"
+        aria-label={t('courses')}
         className="mb-5 inline-flex w-max items-center gap-1 rounded-full bg-muted p-1"
       >
         {view.tabs.map((tab) =>
@@ -96,12 +98,15 @@ export default async function GradesPage({
           <ProgressChain nodes={view.chain} progressPercent={view.progressPercent} />
         </div>
         <div className="flex items-center justify-end gap-3">
-          <ScoreRing value={view.statusLabel} label="Course status" />
-          <ScoreRing value={view.gradeLabel} label="Course grade" tone="yellow" />
+          <ScoreRing
+            value={t(view.isComplete ? 'status.complete' : 'status.inProgress')}
+            label={t('status.label')}
+          />
+          <ScoreRing value={view.gradeLabel} label={t('grade')} tone="yellow" />
         </div>
       </div>
 
-      <h2 className="sr-only">Weekly grades</h2>
+      <h2 className="sr-only">{t('weeks')}</h2>
 
       {/* One shared root, not one per week: Radix's roving tabindex — the
           ArrowUp/ArrowDown/Home/End keyboard pattern the ARIA APG accordion

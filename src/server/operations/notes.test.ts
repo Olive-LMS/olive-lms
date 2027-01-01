@@ -60,22 +60,26 @@ describe('adding a note', () => {
   })
 
   it.each([
-    ['nothing but space', { body: ' \n\t ' }, 'Write something first.'],
-    ['too much', { body: 'x'.repeat(5001) }, 'Keep a note under 5,000 characters.'],
-    ['a moment before the video', { atSeconds: -1 }, expect.any(String)],
-    ['a moment past a day', { atSeconds: 86_401 }, expect.any(String)],
-    ['part of a second', { atSeconds: 61.5 }, expect.any(String)],
-    ['a moment that is no number', { atSeconds: NaN }, expect.any(String)],
-  ])('refuses %s, and writes nothing', async (_what, input, message) => {
+    ['nothing but space', { body: ' \n\t ' }, { message: 'lesson.notes.blank' }],
+    [
+      'too much',
+      { body: 'x'.repeat(5001) },
+      { message: 'lesson.notes.tooLong', values: { maximum: 5000 } },
+    ],
+    ['a moment before the video', { atSeconds: -1 }, { message: 'lesson.video.noSuchPlace' }],
+    ['a moment past a day', { atSeconds: 86_401 }, { message: 'lesson.video.noSuchPlace' }],
+    ['part of a second', { atSeconds: 61.5 }, { message: 'lesson.video.noSuchPlace' }],
+    ['a moment that is no number', { atSeconds: NaN }, { message: 'lesson.video.noSuchPlace' }],
+  ])('refuses %s, and writes nothing', async (_what, input, why) => {
     const before = await everyNote()
-    expect(await add(input)).toEqual({ ok: false, refusal: { code: 'invalid', message } })
+    expect(await add(input)).toMatchObject({ ok: false, refusal: { code: 'invalid', ...why } })
     expect(await everyNote()).toEqual(before)
   })
 })
 
 const GONE = {
   ok: false,
-  refusal: { code: 'not_found', message: 'That note is no longer here. Reload the page.' },
+  refusal: { code: 'not_found', message: 'lesson.notes.gone' },
 }
 
 describe('changing a note', () => {
@@ -90,11 +94,11 @@ describe('changing a note', () => {
   })
 
   it.each([
-    ['nothing but space', ' \n\t ', 'Write something first.'],
-    ['too much', 'x'.repeat(5001), 'Keep a note under 5,000 characters.'],
-  ])('refuses %s, and writes nothing', async (_what, body, message) => {
+    ['nothing but space', ' \n\t ', { message: 'lesson.notes.blank' }],
+    ['too much', 'x'.repeat(5001), { message: 'lesson.notes.tooLong', values: { maximum: 5000 } }],
+  ])('refuses %s, and writes nothing', async (_what, body, why) => {
     const before = await byId()
-    expect(await change({ body })).toEqual({ ok: false, refusal: { code: 'invalid', message } })
+    expect(await change({ body })).toEqual({ ok: false, refusal: { code: 'invalid', ...why } })
     expect(await byId()).toEqual(before)
   })
 

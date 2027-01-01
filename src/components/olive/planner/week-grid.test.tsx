@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@/test/render'
 import { describe, expect, it } from 'vitest'
 import { PlannerWeekGrid } from './week-grid'
 import type { PlannerView, PlannerWeekDay } from '@/server/queries/planner'
@@ -26,7 +26,7 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
   view: 'week',
   dateIso: '2026-04-29',
   dayHeading: 'Wednesday, 29 Apr 2026',
-  weekHeading: 'Week of Monday, 27 Apr 2026 – Friday, 1 May 2026',
+  week: { start: 'Monday, 27 Apr 2026', end: 'Friday, 1 May 2026' },
   hours: [
     { hour: 8, label: '08am', topPx: 0 },
     { hour: 9, label: '09am', topPx: 80 },
@@ -48,7 +48,6 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
           id: 'e1',
           title: 'Foundations',
           kind: 'lecture',
-          kindLabel: 'Lecture',
           timeLabel: '9am, 29 Apr',
           courseCode: 'PSY101',
           href: '/x',
@@ -61,7 +60,6 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
           id: 'e3',
           title: 'Case Studies',
           kind: 'lecture',
-          kindLabel: 'Lecture',
           timeLabel: '10am, 29 Apr',
           courseCode: 'PSY101',
           href: '/z',
@@ -82,7 +80,6 @@ const view = (over: Partial<PlannerView> = {}): PlannerView => ({
           id: 'e2',
           title: 'Assessment Lab',
           kind: 'lab',
-          kindLabel: 'Lab',
           timeLabel: '11am, 1 May',
           courseCode: 'PSY101',
           href: '/y',
@@ -159,11 +156,10 @@ describe('PlannerWeekGrid', () => {
   })
 
   // Every `dateIso`/`dayLabel`/`dayOfMonth` triple above is exactly what a
-  // real Monday-to-Friday week produces — `getPlanner`'s own `WEEKDAY_LABELS`
+  // real Monday-to-Friday week produces — `getPlanner`
   // (`src/server/queries/planner.ts`) always walks Monday through Friday in
-  // array order, so `dayLabel` specifically
-  // can never disagree with position for any real `PlannerWeekDay[]`, and
-  // no realistic fixture can show this component reads `day.dayLabel`
+  // order, so `dayLabel` specifically can never disagree with position for
+  // any real `PlannerWeekDay[]`, and no realistic fixture can show this component reads `day.dayLabel`
   // rather than an internal `['Mon', 'Tue', …][i]` table. This fixture is
   // deliberately not realistic — nonsense labels no real week would ever
   // carry, `dayOfMonth` values with no arithmetic relationship to their own
@@ -185,7 +181,6 @@ describe('PlannerWeekGrid', () => {
             id: 'e1',
             title: 'Foundations',
             kind: 'lecture',
-            kindLabel: 'Lecture',
             timeLabel: '9am, 29 Apr',
             courseCode: 'PSY101',
             href: '/x',

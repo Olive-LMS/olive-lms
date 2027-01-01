@@ -15,10 +15,13 @@ export type FileView = { id: string; name: string; size: number }
 
 export const fileHref = (fileId: string): string => `/api/files/${fileId}`
 
-/** `840 bytes`, `12 KB`, `3.4 MB`. */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1000) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`
+/** What the message `common.fileSize` says in words: `840 bytes`, `12 KB`, `3.4 MB`. */
+export function fileSize(bytes: number): {
+  unit: 'byte' | 'kilobyte' | 'megabyte'
+  value: number
+} {
+  if (bytes < 1000) return { unit: 'byte', value: bytes }
   const kilobytes = Math.round(bytes / 1000)
-  if (kilobytes < 1000) return `${kilobytes} KB`
-  return `${Number((bytes / 1_000_000).toFixed(1))} MB`
+  if (kilobytes < 1000) return { unit: 'kilobyte', value: kilobytes }
+  return { unit: 'megabyte', value: Number((bytes / 1_000_000).toFixed(1)) }
 }

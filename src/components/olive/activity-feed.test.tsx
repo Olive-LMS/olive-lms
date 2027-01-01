@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { ActivityFeed } from './activity-feed'
 import type { ActivityRowView } from '@/server/queries/dashboard'
 
@@ -7,21 +7,21 @@ const items: ActivityRowView[] = [
   {
     id: 'act_donna_overdue_1',
     body: 'OVERDUE - SOC101 - Peer-Graded Assignment',
-    agoLabel: '2H AGO',
+    ago: { unit: 'hour', count: 2 },
     kind: 'overdue',
     href: '/notifications',
   },
   {
     id: 'act_donna_feedback_1',
     body: 'You received a response to your submitted assignment',
-    agoLabel: '1D AGO',
+    ago: { unit: 'yesterday', count: 1 },
     kind: 'feedback',
     href: '/notifications',
   },
   {
     id: 'act_donna_cohort_1',
     body: "85% of your class-mates have completed this week's assignments on time",
-    agoLabel: '3D AGO',
+    ago: { unit: 'day', count: 3 },
     kind: 'cohort',
     href: '/notifications',
   },
@@ -55,6 +55,15 @@ describe('ActivityFeed', () => {
     expect(fade).not.toBeNull()
     expect(fade).toHaveAttribute('aria-hidden', 'true')
     expect(fade!.textContent).toBe('')
+  })
+
+  it('says how long ago each one was', () => {
+    render(<ActivityFeed items={items} />)
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('2 hours ago'),
+      expect.stringContaining('Yesterday'),
+      expect.stringContaining('3 days ago'),
+    ])
   })
 
   it('links each row to its destination', () => {

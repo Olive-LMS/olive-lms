@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render } from '@testing-library/react'
+import { render } from '@/test/render'
 import { CourseSummit } from './course-summit'
 import { CourseStart } from './course-start'
 

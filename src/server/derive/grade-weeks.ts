@@ -24,10 +24,10 @@ export type GradeItemView = {
   pointsPossible: number
   /** Null until the item is graded. */
   points: number | null
-  rangeLabel: string
   /** Unrounded. Callers round for display. Null while ungraded. */
   percent: number | null
-  weightLabel: string
+  /** What the item's category counts for, out of 100. */
+  weight: number
   isPassing: boolean | null
   feedback: string | null
 }
@@ -99,9 +99,8 @@ export function groupItemsIntoWeeks(
       categoryName: category.name,
       pointsPossible: item.pointsPossible,
       points: grade ? grade.points : null,
-      rangeLabel: `0 - ${item.pointsPossible}`,
       percent,
-      weightLabel: `${category.weight}%`,
+      weight: category.weight,
       isPassing: percent === null ? null : percent >= floor,
       feedback: grade ? grade.feedback : null,
     }

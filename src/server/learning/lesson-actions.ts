@@ -1,5 +1,6 @@
 'use server'
 
+import { getTranslations } from 'next-intl/server'
 import type { FormState } from '@/lib/form-state'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
@@ -9,19 +10,19 @@ import * as noteOperations from '@/server/operations/notes'
 
 export async function completeLesson(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   const input = { lessonId: field(form, 'lessonId') }
-  return answer(
-    await progressOperations.completeLesson(user, input, requestNow()),
-    () => 'Lesson marked complete',
+  return answer(await progressOperations.completeLesson(user, input, requestNow()), () =>
+    t('actions.markedComplete'),
   )
 }
 
 export async function reopenLesson(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   const input = { lessonId: field(form, 'lessonId') }
-  return answer(
-    await progressOperations.reopenLesson(user, input, requestNow()),
-    () => 'Lesson marked not complete',
+  return answer(await progressOperations.reopenLesson(user, input, requestNow()), () =>
+    t('actions.markedNotComplete'),
   )
 }
 
@@ -38,6 +39,7 @@ export async function savePosition(_previous: FormState, form: FormData): Promis
 
 export async function addNote(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   // Empty on a lesson with no video, where a note is about the whole of it.
   const at = field(form, 'atSeconds')
   const input = {
@@ -45,21 +47,25 @@ export async function addNote(_previous: FormState, form: FormData): Promise<For
     body: field(form, 'body'),
     atSeconds: at === '' ? null : Number(at),
   }
-  return answer(await noteOperations.addNote(user, input, requestNow()), () => 'Note added.')
+  return answer(await noteOperations.addNote(user, input, requestNow()), () => t('notes.added'))
 }
 
 export async function updateNote(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   const input = {
     lessonId: field(form, 'lessonId'),
     noteId: field(form, 'noteId'),
     body: field(form, 'body'),
   }
-  return answer(await noteOperations.updateNote(user, input, requestNow()), () => 'Note saved.')
+  return answer(await noteOperations.updateNote(user, input, requestNow()), () => t('notes.saved'))
 }
 
 export async function deleteNote(_previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   const input = { lessonId: field(form, 'lessonId'), noteId: field(form, 'noteId') }
-  return answer(await noteOperations.deleteNote(user, input, requestNow()), () => 'Note deleted.')
+  return answer(await noteOperations.deleteNote(user, input, requestNow()), () =>
+    t('notes.deleted'),
+  )
 }

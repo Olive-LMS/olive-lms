@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Dialog as SheetPrimitive } from 'radix-ui'
+import { useTranslations } from 'next-intl'
 import { XIcon } from 'lucide-react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -95,16 +96,21 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      {showCloseButton && (
-        <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
-          <XIcon className="size-4" />
-          <span className="sr-only">Close</span>
-        </SheetPrimitive.Close>
-      )}
+      {showCloseButton && <CloseButton />}
     </SheetPrimitive.Content>
   </SheetPortal>
 ))
 SheetContent.displayName = 'SheetContent'
+
+function CloseButton() {
+  const t = useTranslations('common')
+  return (
+    <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
+      <XIcon className="size-4" />
+      <span className="sr-only">{t('close')}</span>
+    </SheetPrimitive.Close>
+  )
+}
 
 const SheetHeader = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
   ({ className, ...props }, ref) => (

@@ -286,7 +286,8 @@ animation that someone has to wait for.
 ## Voice & Content Strategy
 
 Write the way a helpful colleague speaks. Short sentences, everyday words,
-sentence case, no exclamation marks and no "please" or "oops".
+sentence case, no exclamation marks and no "please" or "oops". The words go in
+`src/i18n/messages/en/`, not in the component.
 
 - **Buttons say what happens:** "Hand in", "Save marks", "Add unit". Not
   "Submit", "OK" or "Continue".

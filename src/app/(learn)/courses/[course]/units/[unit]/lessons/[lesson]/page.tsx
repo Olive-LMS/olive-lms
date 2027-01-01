@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 import { Breadcrumbs } from '@/components/olive/breadcrumbs'
 import { LessonActions } from '@/components/olive/lesson/lesson-actions'
 import { LessonBlock } from '@/components/olive/lesson/lesson-block'
@@ -26,6 +27,7 @@ export default async function LessonPage({
   params: Promise<{ course: string; unit: string; lesson: string }>
 }) {
   const user = await requireUser()
+  const t = await getTranslations('lesson')
   const { course, unit, lesson } = await params
   const view = await getLesson(user.id, course, unit, lesson, requestNow())
   if (!view) notFound()
@@ -53,7 +55,7 @@ export default async function LessonPage({
         <Badge variant="grey">{view.courseCode}</Badge>
       </div>
       <div className="mb-5 flex items-center gap-2">
-        <Badge variant="dark">Lesson {view.ordinal}</Badge>
+        <Badge variant="dark">{t('number', { ordinal: view.ordinal })}</Badge>
         <span className="text-[13px] font-semibold text-muted-foreground-subtle">
           {view.subtitle}
         </span>
@@ -66,7 +68,7 @@ export default async function LessonPage({
           <div className="flex min-w-0 flex-col gap-4">
             {view.blocks.length === 0 && (
               <p className="rounded-lg bg-card px-6 py-10 text-center text-sm text-muted-foreground shadow-card-lg">
-                There’s nothing in this lesson yet.
+                {t('empty')}
               </p>
             )}
             {view.blocks.map((block) => (

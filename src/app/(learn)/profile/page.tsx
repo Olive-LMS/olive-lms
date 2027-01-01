@@ -1,13 +1,13 @@
+import { getTranslations } from 'next-intl/server'
 import { requireUser } from '@/server/auth/current-user'
 
 export default async function ProfilePage() {
   await requireUser()
+  const t = await getTranslations('profile')
   return (
     <>
-      <h1 className="text-[22px] font-extrabold tracking-tight">Profile</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Your personal details and public profile.
-      </p>
+      <h1 className="text-[22px] font-extrabold tracking-tight">{t('title')}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t('about')}</p>
     </>
   )
 }

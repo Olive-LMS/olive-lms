@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import type { PlannerView } from '@/server/queries/planner'
 import { PlannerEventCard } from './event-card'
@@ -45,18 +46,17 @@ import { NowLine } from './now-line'
  * each fact exists, so the pairing needs its own hook to check against.
  */
 export function PlannerWeekGrid({ view }: { view: PlannerView }) {
-  const { weekHeading, hours, weekDays, nowLine, gridHeightPx } = view
+  const t = useTranslations('planner')
+  const { week, hours, weekDays, nowLine, gridHeightPx } = view
   const isEmpty = weekDays.every((day) => day.events.length === 0)
 
   return (
     <Card>
       <h2 className="mb-4 text-[10px] font-bold uppercase tracking-[1.8px] text-muted-foreground">
-        {weekHeading}
+        {t('weekOf', week)}
       </h2>
       {isEmpty ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">
-          Nothing scheduled this week.
-        </p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{t('emptyWeek')}</p>
       ) : (
         <div className="grid gap-2" style={{ gridTemplateColumns: '60px repeat(5, 1fr)' }}>
           <div />

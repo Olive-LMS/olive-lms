@@ -1,6 +1,7 @@
 'use client'
 
 import { startTransition, useActionState, useEffect, useRef } from 'react'
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/sonner'
 import type { FormAction, FormState } from '@/lib/form-state'
@@ -60,6 +61,7 @@ export function ActionForm({
   className?: string
   children: React.ReactNode
 }) {
+  const t = useTranslations('form')
   const [state, submit, pending] = useActionState<FormState, FormData>(async (previous, data) => {
     const next = await action(previous, data)
     // Said here and not in an effect, because what was saved can replace this
@@ -96,7 +98,7 @@ export function ActionForm({
       {children}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="olive" disabled={pending}>
-          {pending ? 'Saving…' : submitLabel}
+          {pending ? t('saving') : submitLabel}
         </Button>
         <FormError>{state.error}</FormError>
       </div>

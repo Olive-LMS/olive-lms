@@ -1,4 +1,5 @@
 import { FlatCompat } from '@eslint/eslintrc'
+import noLiteralText from './eslint-rules/no-literal-text.mjs'
 
 const compat = new FlatCompat({ baseDirectory: import.meta.dirname })
 
@@ -30,6 +31,34 @@ export default [
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    // Everything that draws a screen or writes a sentence for one.
+    files: [
+      'src/app/**/*.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
+      'src/lib/**/*.ts',
+      'src/server/{derive,learning,operations,queries}/**/*.ts',
+      'src/server/form.ts',
+    ],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      // Not in the catalogue yet: teaching, administration, signing in.
+      'src/app/\\(teach\\)/**',
+      'src/app/\\(admin\\)/**',
+      'src/app/\\(auth\\)/**',
+      'src/components/olive/teaching/**',
+      'src/components/olive/auth/**',
+      'src/server/queries/teaching.ts',
+      // Shows components to whoever works on them, and no reader of a course.
+      'src/app/design-system/**',
+      // Speaks to whoever starts the server.
+      'src/lib/env.ts',
+      // Writes its dates in English for every institution.
+      'src/lib/format.ts',
+    ],
+    plugins: { olive: { rules: { 'no-literal-text': noLiteralText } } },
+    rules: { 'olive/no-literal-text': 'error' },
   },
   {
     // These are plain build-tool config files, not app source; the anonymous

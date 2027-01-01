@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { cn } from '@/lib/utils'
 import type { ActivityRowView } from '@/server/queries/dashboard'
@@ -10,6 +11,7 @@ export function ActivityFeed({
   items: readonly ActivityRowView[]
   className?: string
 }) {
+  const t = useTranslations('common')
   return (
     <div className={cn('relative', className)}>
       <ul role="list" className="flex flex-col gap-2">
@@ -33,7 +35,7 @@ export function ActivityFeed({
               )}
             >
               <span className="text-[10px] font-semibold leading-tight tracking-wide text-muted-foreground-subtle">
-                {item.agoLabel}
+                {t('ago', item.ago)}
               </span>
               <span className="text-xs font-medium leading-relaxed text-foreground">
                 {item.body}

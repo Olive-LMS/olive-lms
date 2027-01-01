@@ -117,7 +117,6 @@ describe('getPlanner', () => {
     const lecture = view.dayEvents.find((e) => e.id === 'cal_psy101_6_1')!
     expect(lecture.title).toBe('Foundations of Early Intervention')
     expect(lecture.kind).toBe('lecture')
-    expect(lecture.kindLabel).toBe('Lecture')
     expect(lecture.timeLabel).toBe('9am, 20 May')
     expect(lecture.courseCode).toBe('PSY101')
     expect(lecture.href).toBe('/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_1')
@@ -125,7 +124,7 @@ describe('getPlanner', () => {
     expect(lecture.heightPx).toBe(150)
 
     const extra = view.dayEvents.find((e) => e.id === 'cal_psy101_6_extra')!
-    expect(extra.kindLabel).toBe('Lecture')
+    expect(extra.kind).toBe('lecture')
     expect(extra.timeLabel).toBe('1pm, 20 May')
     expect(extra.href).toBe('/courses/crs_psy101')
   })
@@ -308,6 +307,9 @@ describe('getPlanner', () => {
     const day = await getPlanner('usr_donna', REFERENCE_NOW, {})
     expect(day.dayHeading).toBe('Wednesday, 20 May 2026')
     const week = await getPlanner('usr_donna', REFERENCE_NOW, { view: 'week' })
-    expect(week.weekHeading).toBe('Week of Monday, 18 May 2026 – Friday, 22 May 2026')
+    expect(week.week).toEqual({
+      start: 'Monday, 18 May 2026',
+      end: 'Friday, 22 May 2026',
+    })
   })
 })

@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { after } from 'next/server'
 import { getEnv } from '@/lib/env'
 import type { FileView } from '@/lib/files'
@@ -16,22 +17,23 @@ const refuse = (status: number, error: string) => Response.json({ error }, { sta
  */
 export async function POST(request: Request): Promise<Response> {
   const user = await getCurrentUser()
-  if (!user) return refuse(401, 'Sign in again, then choose the file.')
+  const t = await getTranslations('form.file')
+  if (!user) return refuse(401, t('signInAgain'))
   const courseId = new URL(request.url).searchParams.get('course') ?? ''
-  if (!(await mayUpload(user, courseId))) return refuse(404, 'That course isn’t one of yours.')
+  if (!(await mayUpload(user, courseId))) return refuse(404, t('notYourCourse'))
 
   const typedName = request.headers.get('x-file-name')
-  if (!typedName) return refuse(400, 'The file has no name.')
+  if (!typedName) return refuse(400, t('noName'))
   const size = Number(request.headers.get('content-length'))
-  if (!request.body || !(size > 0)) return refuse(400, 'That file is empty.')
+  if (!request.body || !(size > 0)) return refuse(400, t('empty'))
   const limit = getEnv().UPLOAD_MAX_MB
-  if (size > limit * 1_000_000) return refuse(413, `Files can be at most ${limit} MB.`)
+  if (size > limit * 1_000_000) return refuse(413, t('tooLarge', { limit }))
 
   let name: string
   try {
     name = decodeURIComponent(typedName)
   } catch {
-    return refuse(400, 'The file’s name can’t be read.')
+    return refuse(400, t('unreadableName'))
   }
   const file = await storeFile(user, {
     courseId,
@@ -40,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
     size,
     body: request.body,
   })
-  if (!file) return refuse(429, 'You have too many uploads waiting. Try again tomorrow.')
+  if (!file) return refuse(429, t('tooManyWaiting'))
 
   after(() => sweepFiles(courseId))
   return Response.json({ id: file.id, name: file.name, size: file.size } satisfies FileView)

@@ -1,0 +1,61 @@
+{
+  "document": {
+    "title": "Olive",
+    "description": "Open-source learning management and experience system"
+  },
+  "skipToContent": "Skip to main content",
+  "home": "Olive home",
+  "landmarks": {
+    "primary": "Primary",
+    "compact": "Primary, compact"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "courses": "Courses",
+    "planner": "Planner",
+    "messages": "Messages",
+    "grades": "Grades",
+    "settings": "Settings",
+    "teaching": "Teaching",
+    "content": "Content",
+    "grading": "Grading",
+    "roster": "Roster",
+    "insights": "Insights",
+    "organization": "Org",
+    "people": "People",
+    "catalog": "Catalog",
+    "identity": "Identity",
+    "operations": "Ops"
+  },
+  "workspaces": {
+    "learning": "Learning",
+    "teaching": "Teaching",
+    "administration": "Administration"
+  },
+  "header": {
+    "search": "Search Olive",
+    "searchPlaceholder": "Start typing for search",
+    "openSearch": "Search",
+    "messages": "Messages",
+    "notifications": "{unread, plural, =0 {Notifications} other {Notifications, # unread}}",
+    "chat": "Chat",
+    "account": "Account",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
+  "signOut": "Sign out",
+  "quickAdd": {
+    "label": "Quick add",
+    "pick": "Quick add — pick a lesson, note or message"
+  },
+  "toasts": "Notifications",
+  "theme": {
+    "label": "Dark mode",
+    "short": "Dark"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "This page couldn’t be loaded. Trying again often works.",
+    "retry": "Try again"
+  }
+}

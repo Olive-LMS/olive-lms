@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
 
 /**
@@ -23,16 +24,13 @@ import { CourseSummit } from '@/components/olive/illustrations/course-summit'
  * reproduced; there is nowhere for it to lead.
  */
 export function NotificationsEmpty() {
+  const t = useTranslations('notifications.empty')
   return (
     <div className="flex flex-col items-center gap-4 rounded-lg bg-card px-6 py-14 text-center shadow-card-lg">
       <CourseSummit size={140} />
       <div className="flex flex-col gap-1">
-        <p className="text-base font-extrabold tracking-tight text-foreground">
-          {"You're all caught up!"}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          New notifications will show up here as they happen.
-        </p>
+        <p className="text-base font-extrabold tracking-tight text-foreground">{t('title')}</p>
+        <p className="text-sm text-muted-foreground">{t('body')}</p>
       </div>
     </div>
   )

@@ -1,8 +1,10 @@
 import Link from 'next/link'
+import { getTranslations } from 'next-intl/server'
 import { PlannerDayGrid } from '@/components/olive/planner/day-grid'
 import { MiniCalendar } from '@/components/olive/planner/mini-calendar'
 import { PlannerFilters } from '@/components/olive/planner/planner-filters'
 import { PlannerWeekGrid } from '@/components/olive/planner/week-grid'
+import { ClientMessages } from '@/i18n/client-messages'
 import { requireUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { plannerHref } from '@/lib/routes'
@@ -15,10 +17,7 @@ import { getPlanner, normalizePlannerKind } from '@/server/queries/planner'
  * mock explains the ordering, so there is no basis here for guessing it was
  * a mistake worth silently fixing.
  */
-const VIEW_TOGGLE: readonly { label: string; view: 'week' | 'day' }[] = [
-  { label: 'Week', view: 'week' },
-  { label: 'Day', view: 'day' },
-]
+const VIEWS = ['week', 'day'] as const
 
 /**
  * The planner screen: `getPlanner` (`src/server/queries/planner.ts`)
@@ -45,6 +44,7 @@ export default async function PlannerPage({
   searchParams: Promise<{ view?: string; date?: string; kind?: string }>
 }) {
   const user = await requireUser()
+  const t = await getTranslations('planner')
   const params = await searchParams
   const view = await getPlanner(user.id, requestNow(), params)
   const activeKind = normalizePlannerKind(params.kind)
@@ -52,14 +52,14 @@ export default async function PlannerPage({
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Planner</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t('title')}</h1>
         <div className="inline-flex items-center rounded-full bg-card p-[3px] shadow-[0_0_0_1px_var(--border)]">
-          {VIEW_TOGGLE.map((toggle) => {
-            const isActive = toggle.view === view.view
+          {VIEWS.map((name) => {
+            const isActive = name === view.view
             return (
               <Link
-                key={toggle.view}
-                href={plannerHref({ view: toggle.view, date: view.dateIso, kind: activeKind })}
+                key={name}
+                href={plannerHref({ view: name, date: view.dateIso, kind: activeKind })}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'rounded-full px-[22px] py-[9px] text-xs font-semibold leading-none',
@@ -68,7 +68,7 @@ export default async function PlannerPage({
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {toggle.label}
+                {t(`view.${name}`)}
               </Link>
             )
           })}
@@ -79,7 +79,9 @@ export default async function PlannerPage({
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_280px]">
         {view.view === 'day' ? <PlannerDayGrid view={view} /> : <PlannerWeekGrid view={view} />}
-        <MiniCalendar dateIso={view.dateIso} eventDates={view.eventDates} />
+        <ClientMessages of={['calendar']}>
+          <MiniCalendar dateIso={view.dateIso} eventDates={view.eventDates} />
+        </ClientMessages>
       </div>
     </>
   )

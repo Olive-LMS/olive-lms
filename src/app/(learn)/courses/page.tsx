@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { CourseListRow } from '@/components/olive/course/course-list-row'
 import { NoCourses } from '@/components/olive/no-courses'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -33,24 +34,24 @@ import { getCourseList } from '@/server/queries/course-list'
  */
 export default async function CoursesPage() {
   const user = await requireUser()
+  const t = await getTranslations('courses')
   const view = await getCourseList(user.id, requestNow())
-  const courseCount = view.courses.length
+  const count = view.courses.length
 
   return (
     <>
       <div className="mb-[18px] flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">My course list</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t('title')}</h1>
         <span className="text-xs font-semibold text-muted-foreground-subtle">
-          {courseCount} course{courseCount === 1 ? '' : 's'}
-          {view.termName && ` · ${view.termName}`}
+          {view.termName ? t('countInTerm', { count, term: view.termName }) : t('count', { count })}
         </span>
       </div>
-      {courseCount === 0 ? (
-        <NoCourses>Courses will show up here once you’re enrolled.</NoCourses>
+      {count === 0 ? (
+        <NoCourses>{t('empty')}</NoCourses>
       ) : (
         <Tabs defaultValue="all">
-          <TabsList aria-label="Filter by course code" className="mb-5 flex-wrap">
-            <TabsTrigger value="all">All courses</TabsTrigger>
+          <TabsList aria-label={t('filter')} className="mb-5 flex-wrap">
+            <TabsTrigger value="all">{t('all')}</TabsTrigger>
             {view.courses.map((course) => (
               <TabsTrigger key={course.id} value={course.id}>
                 {course.code}
@@ -58,7 +59,7 @@ export default async function CoursesPage() {
             ))}
           </TabsList>
 
-          <h2 className="sr-only">Enrolled courses</h2>
+          <h2 className="sr-only">{t('list')}</h2>
 
           <TabsContent value="all" className="mt-0 flex flex-col gap-2">
             {view.courses.map((course) => (
@@ -71,7 +72,7 @@ export default async function CoursesPage() {
             </TabsContent>
           ))}
         </Tabs>
-      )}{' '}
+      )}
     </>
   )
 }

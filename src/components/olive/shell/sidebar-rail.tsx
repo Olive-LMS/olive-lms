@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/olive/icon'
 import { ThemeToggle } from '@/components/olive/theme-toggle'
@@ -31,6 +32,7 @@ import { activeNavId, type NavItem } from './nav-config'
  * be checked against it rather than assumed harmless.
  */
 export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
+  const t = useTranslations('shell')
   const pathname = usePathname()
   const active = activeNavId(nav, pathname)
 
@@ -38,7 +40,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
     <aside className="sticky top-0 z-5 col-start-1 row-span-2 flex h-screen w-[var(--sidebar-w)] flex-col items-center bg-card pt-4 pb-3.5">
       <Link
         href="/"
-        aria-label="Olive home"
+        aria-label={t('home')}
         className="mb-4.5 grid h-9 place-items-center rounded-xs"
       >
         {/* Decorative here: the link's own label already names the destination. */}
@@ -46,7 +48,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
       </Link>
 
       <nav
-        aria-label="Primary"
+        aria-label={t('landmarks.primary')}
         className="relative flex w-full flex-1 flex-col items-center gap-0.5 pt-1.5"
       >
         {nav.map((item) => {
@@ -97,7 +99,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
               >
                 <Icon name={item.icon} size={20} aria-hidden />
               </span>
-              <span>{item.label}</span>
+              <span>{t(`nav.${item.id}`)}</span>
             </Link>
           )
         })}
@@ -108,7 +110,7 @@ export function SidebarRail({ nav }: { nav: readonly NavItem[] }) {
       <form action={signOut}>
         <button
           type="submit"
-          aria-label="Sign out"
+          aria-label={t('signOut')}
           className="grid size-9 place-items-center rounded-xs text-muted-foreground-subtle hover:bg-muted hover:text-foreground"
         >
           <Icon name="logout" size={18} aria-hidden />

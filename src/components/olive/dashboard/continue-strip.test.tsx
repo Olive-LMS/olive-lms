@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { ContinueStrip } from './continue-strip'
 import type { ContinueView } from '@/server/queries/dashboard'
@@ -8,7 +8,8 @@ const lesson: ContinueView = {
   href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_2',
   courseName: 'Psychology 101',
   lessonTitle: 'Introduction to Psychology',
-  lessonLabel: 'Lesson 2 · 1 hr 18 mins',
+  ordinal: 2,
+  durationSeconds: 4680,
   progress: 35,
 }
 
@@ -17,6 +18,7 @@ describe('ContinueStrip', () => {
     render(<ContinueStrip lesson={lesson} />)
     expect(screen.getByText(lesson.courseName)).toBeInTheDocument()
     expect(screen.getByText(lesson.lessonTitle)).toBeInTheDocument()
+    expect(screen.getByText('Lesson 2 · 1 hr 18 mins')).toBeInTheDocument()
     expect(screen.getByText('35%')).toBeInTheDocument()
   })
 
