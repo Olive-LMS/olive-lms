@@ -1,0 +1,784 @@
+// @vitest-environment node
+import { hashPassword } from 'better-auth/crypto'
+import { eq } from 'drizzle-orm'
+import { getTableConfig } from 'drizzle-orm/pg-core'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { GET } from '@/app/api/files/[file]/route'
+import { POST } from '@/app/api/files/route'
+import {
+  accounts,
+  courses,
+  gradeCategories,
+  gradeItems,
+  lessonBlocks,
+  organizations,
+  sessions,
+  submissions,
+  terms,
+} from '@/db/schema'
+import { getAuth } from '@/server/auth/auth'
+import * as currentUser from '@/server/auth/current-user'
+import * as setup from '@/server/auth/setup'
+import * as throttle from '@/server/auth/throttle'
+import * as files from '@/server/files/files'
+import * as learning from '@/server/learning/access'
+import * as notes from '@/server/operations/notes'
+import * as assessment from '@/server/queries/assessment'
+import * as assignment from '@/server/queries/assignment'
+import * as courseDetail from '@/server/queries/course-detail'
+import * as courseList from '@/server/queries/course-list'
+import * as dashboard from '@/server/queries/dashboard'
+import * as enrollment from '@/server/queries/enrollment'
+import * as gradebook from '@/server/queries/gradebook'
+import * as lesson from '@/server/queries/lesson'
+import * as notifications from '@/server/queries/notifications'
+import * as planner from '@/server/queries/planner'
+import * as teachingQueries from '@/server/queries/teaching'
+import * as termQueries from '@/server/queries/terms'
+import * as teaching from '@/server/teaching/access'
+import * as material from '@/server/teaching/material'
+import * as outline from '@/server/teaching/outline'
+import {
+  crossings,
+  foreignVersions,
+  getDb,
+  openInstitutions,
+  rowOf,
+  rowsOfBoth,
+  TABLES,
+  type Case,
+  type Input,
+} from '@/test/isolation'
+import { findOperations, type Operation } from '@/test/operations'
+import { NOW } from '@/test/two-institutions'
+
+/**
+ * Nothing one institution's people do may read, answer with or change what is
+ * another's. `src/test/isolation.ts` says how that is told.
+ *
+ * Every function that reaches the database is found by reading the source, and
+ * each one needs an entry here, so a new query fails this file until it has one.
+ */
+
+vi.mock('@/db/client', () => import('@/test/isolation'))
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('next/headers', async () => {
+  const { request } = await import('@/test/isolation')
+  return { headers: async () => request.headers }
+})
+/** What a handler left to do once it had answered. */
+const later = vi.hoisted((): (() => Promise<void>)[] => [])
+vi.mock('next/server', () => ({
+  after: (work: () => Promise<void>) => void later.push(work),
+  connection: async () => {},
+}))
+vi.mock('@/lib/env', () => ({
+  getEnv: () => ({
+    APP_URL: 'http://localhost:3000',
+    AUTH_SECRET: 'a-secret-of-at-least-32-characters',
+    UPLOAD_MAX_MB: 1,
+  }),
+}))
+vi.mock('@/server/adapters/storage', async () => {
+  const { record } = await import('@/test/isolation')
+  return {
+    getStorage: () => ({
+      put: async (key: string) => record(`put ${key} into storage`),
+      get: async (key: string) => {
+        record(`got ${key} out of storage`)
+        return new Blob([`Contents of ${key}`]).stream()
+      },
+      delete: async (key: string) => record(`deleted ${key} from storage`),
+    }),
+  }
+})
+
+const STUDENT = 'usr_larch_student'
+const EDUCATOR = 'usr_larch_educator'
+const ADMIN = 'usr_larch_admin'
+const TEACHING = [EDUCATOR, ADMIN]
+const EVERYONE = [STUDENT, EDUCATOR, ADMIN]
+const PASSWORD = 'a-password-only-larch-uses'
+
+const course = 'crs_larch'
+const unit = 'unit_larch'
+const lessonId = 'lsn_larch'
+const itemId = 'gitm_larch'
+const doc = JSON.stringify({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Written now' }] }],
+})
+/** An upload of this person's own that nothing has claimed. */
+const uploadOf = (user: { id: string }) => user.id.replace('usr_larch', 'file_larch_of')
+
+/** What a page takes from its address. A page that takes nothing needs no entry. */
+const PAGES: Record<string, Input> = {
+  '(learn)/courses/[course]/page.tsx': { course },
+  '(learn)/courses/[course]/assignments/[item]/page.tsx': { course, item: itemId },
+  '(learn)/courses/[course]/units/[unit]/lessons/[lesson]/page.tsx': {
+    course,
+    unit,
+    lesson: lessonId,
+  },
+  '(learn)/grades/page.tsx': { course },
+  '(learn)/planner/page.tsx': { view: 'week' },
+  '(teach)/teaching/content/page.tsx': { course },
+  '(teach)/teaching/content/[lesson]/page.tsx': { course, lesson: lessonId },
+  '(teach)/teaching/grading/page.tsx': { course, item: itemId },
+  '(teach)/teaching/grading/[item]/[student]/page.tsx': { course, item: itemId, student: STUDENT },
+  '(teach)/teaching/roster/page.tsx': { course },
+}
+
+type Submission = Pick<Case, 'as' | 'readsAll'> & {
+  fields: NonNullable<Case['sends']>
+  /** Set for an action that ordinarily changes nothing. */
+  isIdle?: boolean
+}
+const taught = (fields: Input | ((user: { id: string }) => Input)): Submission => ({
+  as: TEACHING,
+  fields: (user) => ({
+    courseId: course,
+    ...(typeof fields === 'function' ? fields(user) : fields),
+  }),
+})
+const learnt = (fields: Input): Submission => ({ as: [STUDENT], fields })
+
+const newLesson = { title: 'New', subtitle: '', kind: 'reading', length: '5' }
+const newItem = { name: 'New', points: '10', due: '2026-06-20', categoryId: 'gcat_larch' }
+const newTerm = { name: 'New', startsOn: '2026-08-01', endsOn: '2026-12-01' }
+const newCourse = { code: 'NEW1', name: 'New', termId: 'trm_larch' }
+
+/** What each action's form sends. */
+const ACTIONS: Record<string, Record<string, Submission>> = {
+  'admin/term-actions.ts': {
+    addTerm: { as: [ADMIN], fields: newTerm },
+    updateTerm: { as: [ADMIN], fields: { ...newTerm, termId: 'trm_larch' } },
+  },
+  'auth/actions.ts': {
+    signIn: {
+      as: [STUDENT],
+      fields: { email: `${STUDENT}@example.test`, password: PASSWORD },
+      readsAll: 'an address is looked up before anyone knows whose it is',
+    },
+    signOut: { as: [STUDENT], fields: {} },
+    setUp: {
+      as: [STUDENT],
+      fields: {
+        institution: 'New',
+        timeZone: 'Asia/Dubai',
+        locale: 'en',
+        name: 'New',
+        email: 'new@example.test',
+        password: PASSWORD,
+      },
+      readsAll: 'it is refused once anybody at all has an account',
+      isIdle: true,
+    },
+  },
+  'learning/assignment-actions.ts': {
+    handIn: learnt({
+      itemId: 'gitm_larch_spare',
+      attempt: '1',
+      body: doc,
+      fileId: 'file_larch_of_student',
+    }),
+  },
+  'learning/lesson-actions.ts': {
+    completeLesson: learnt({ lessonId }),
+    reopenLesson: learnt({ lessonId }),
+    savePosition: learnt({ lessonId, seconds: '120' }),
+    addNote: learnt({ lessonId, body: 'New', atSeconds: '3' }),
+    updateNote: learnt({ lessonId, noteId: 'note_larch', body: 'New' }),
+    deleteNote: learnt({ lessonId, noteId: 'note_larch' }),
+  },
+  'teaching/assignment-actions.ts': {
+    saveAssignment: taught({
+      itemId: 'gitm_larch_quiz',
+      acceptsText: 'on',
+      late: 'accept',
+      instructions: doc,
+    }),
+    stopCollecting: taught({ itemId: 'gitm_larch_spare' }),
+  },
+  'teaching/content-actions.ts': {
+    addUnit: taught({ title: 'New', release: `after:${unit}` }),
+    updateUnit: taught({ unitId: 'unit_larch_spare', title: 'New', release: `after:${unit}` }),
+    moveUnit: taught({ unitId: unit, direction: 'down' }),
+    deleteUnit: taught({ unitId: 'unit_larch_spare' }),
+    addLesson: taught({ unitId: unit, ...newLesson }),
+    updateLesson: taught({ lessonId, ...newLesson }),
+    moveLesson: taught({ lessonId, direction: 'down' }),
+    deleteLesson: taught({ lessonId: 'lsn_larch_spare' }),
+  },
+  'teaching/course-actions.ts': {
+    createCourse: { as: TEACHING, fields: newCourse },
+    updateCourse: taught(newCourse),
+    publishCourse: taught({}),
+    unpublishCourse: taught({}),
+  },
+  'teaching/grading-actions.ts': {
+    addCategory: taught({ name: 'New', weight: '10' }),
+    updateCategory: taught({ categoryId: 'gcat_larch', name: 'New', weight: '10' }),
+    deleteCategory: taught({ categoryId: 'gcat_larch_spare' }),
+    addItem: taught(newItem),
+    updateItem: taught({ itemId, ...newItem }),
+    deleteItem: taught({ itemId: 'gitm_larch_spare' }),
+    saveMarks: taught({
+      itemId: 'gitm_larch_quiz',
+      [`mark:${STUDENT}`]: '7',
+      [`feedback:${STUDENT}`]: 'New',
+      [`was:${STUDENT}`]: '6',
+      [`wasFeedback:${STUDENT}`]: 'Feedback of grd_larch',
+    }),
+  },
+  'teaching/material-actions.ts': {
+    addBlock: taught((user) => ({ lessonId, kind: 'file', title: 'New', fileId: uploadOf(user) })),
+    updateBlock: taught((user) => ({
+      lessonId,
+      blockId: 'blk_larch_file',
+      version: '1',
+      kind: 'file',
+      title: 'New',
+      fileId: uploadOf(user),
+    })),
+    moveBlock: taught({ lessonId, blockId: 'blk_larch', direction: 'down' }),
+    deleteBlock: taught({ lessonId, blockId: 'blk_larch' }),
+    saveTranscript: taught({ lessonId, transcript: '0:03 New' }),
+  },
+  'teaching/roster-actions.ts': {
+    enrollPeople: taught({ role: 'student', emails: 'usr_larch_newcomer@example.test' }),
+    removePerson: taught({ userId: STUDENT }),
+  },
+}
+
+const theCourse = (id = course) => rowOf(courses, id)
+
+/**
+ * The handlers and everything the pages and actions are built from.
+ *
+ * `given` is what the function trusts its caller to have checked. The pages,
+ * actions and handlers are what prove that their callers do: nothing they are
+ * told can be `given`.
+ */
+const FUNCTIONS: Record<string, Record<string, Case>> = {
+  'src/app/api/files/[file]/route.ts': {
+    GET: {
+      as: EVERYONE,
+      sends: { file: 'file_larch' },
+      call: (_, input) =>
+        GET(new Request('http://localhost:3000'), {
+          params: Promise.resolve({ file: input.file! }),
+        }),
+    },
+  },
+  'src/app/api/files/route.ts': {
+    POST: {
+      as: EVERYONE,
+      sends: { course },
+      writes: true,
+      call: async (_, input) => {
+        later.length = 0
+        const response = await POST(
+          new Request(`http://localhost:3000/api/files?course=${input.course}`, {
+            method: 'POST',
+            body: 'hello',
+            headers: { 'x-file-name': 'new.txt', 'content-length': '5' },
+          }),
+        )
+        for (const work of later) await work()
+        return response
+      },
+    },
+  },
+  'src/server/auth/current-user.ts': {
+    getCurrentUser: { as: EVERYONE, call: () => currentUser.getCurrentUser() },
+    requireUser: { as: EVERYONE, call: () => currentUser.requireUser() },
+    requireRole: { as: TEACHING, call: () => currentUser.requireRole('educator', 'admin') },
+  },
+  'src/server/auth/setup.ts': {
+    // Both answer false here, because somebody has an account.
+    needsSetup: {
+      as: [STUDENT],
+      readsAll: 'it asks whether anybody at all has an account',
+      call: async () => !(await setup.needsSetup()),
+    },
+    createInstitution: {
+      as: [STUDENT],
+      readsAll: 'it is refused once anybody at all has an account',
+      call: async () =>
+        !(await setup.createInstitution({
+          institution: 'New',
+          timeZone: 'Asia/Dubai',
+          locale: 'en',
+          name: 'New',
+          email: 'new@example.test',
+          password: PASSWORD,
+        })),
+    },
+  },
+  'src/server/auth/throttle.ts': {
+    allowAttempt: {
+      as: [STUDENT],
+      sends: { email: `${STUDENT}@example.test` },
+      call: (_, input) => throttle.allowAttempt(input.email!, new Date(NOW)),
+    },
+    clearAttempts: {
+      as: [STUDENT],
+      sends: { email: `${STUDENT}@example.test` },
+      call: (_, input) => throttle.clearAttempts(input.email!),
+    },
+  },
+  'src/server/files/files.ts': {
+    mayUpload: {
+      as: EVERYONE,
+      sends: { course },
+      call: (user, input) => files.mayUpload(user, input.course!),
+    },
+    storeFile: {
+      as: EVERYONE,
+      given: { course },
+      writes: true,
+      call: (user, input) =>
+        files.storeFile(user, {
+          courseId: input.course!,
+          name: 'new.txt',
+          contentType: 'text/plain',
+          size: 5,
+          body: new Blob(['hello']).stream(),
+        }),
+    },
+    readableFile: {
+      as: EVERYONE,
+      sends: { file: 'file_larch' },
+      call: (user, input) => files.readableFile(user, input.file!, NOW),
+    },
+    claimFiles: {
+      as: EVERYONE,
+      given: { course },
+      sends: (user) => ({ file: uploadOf(user) }),
+      call: (user, input) => files.claimFiles(getDb(), user, input.course!, [input.file!]),
+    },
+    sweepFiles: {
+      as: [STUDENT],
+      given: { course },
+      writes: true,
+      call: (_, input) => files.sweepFiles(input.course!),
+    },
+  },
+  'src/server/learning/access.ts': {
+    requireOpenLesson: {
+      as: [STUDENT, EDUCATOR],
+      sends: { lessonId },
+      call: (_, input) => learning.requireOpenLesson(input.lessonId!),
+    },
+    requireOpenAssignment: {
+      as: [STUDENT, EDUCATOR],
+      sends: { itemId },
+      call: (_, input) => learning.requireOpenAssignment(input.itemId!),
+    },
+  },
+  'src/server/operations/notes.ts': {
+    addNote: {
+      as: [STUDENT, EDUCATOR],
+      sends: { lessonId },
+      writes: true,
+      call: (user, input) =>
+        notes.addNote(user, { lessonId: input.lessonId!, body: 'New', atSeconds: 3 }, NOW),
+    },
+  },
+  'src/server/queries/assessment.ts': {
+    assessmentFor: {
+      as: [STUDENT],
+      given: { course },
+      call: async (user, input) => assessment.assessmentFor(await theCourse(input.course), user.id),
+    },
+    classAssessment: {
+      as: TEACHING,
+      given: { course },
+      call: async (_, input) => assessment.classAssessment(await theCourse(input.course)),
+    },
+  },
+  'src/server/queries/assignment.ts': {
+    getAssignments: {
+      as: [STUDENT],
+      given: { course },
+      call: (user, input) => assignment.getAssignments(user.id, input.course!, NOW),
+    },
+    getAttempts: {
+      as: TEACHING,
+      given: { itemId, student: STUDENT },
+      call: async (_, input) =>
+        assignment.getAttempts(await rowOf(gradeItems, input.itemId!), input.student!),
+    },
+    getAssignment: {
+      as: [STUDENT, EDUCATOR],
+      sends: { course, itemId },
+      call: (user, input) => assignment.getAssignment(user.id, input.course!, input.itemId!, NOW),
+    },
+  },
+  'src/server/queries/course-detail.ts': {
+    getCourseDetail: {
+      as: [STUDENT, EDUCATOR],
+      sends: { course },
+      call: (user, input) => courseDetail.getCourseDetail(user.id, input.course!, NOW),
+    },
+  },
+  'src/server/queries/course-list.ts': {
+    getCourseList: {
+      as: [STUDENT, EDUCATOR],
+      call: (user) => courseList.getCourseList(user.id, NOW),
+    },
+  },
+  'src/server/queries/dashboard.ts': {
+    getDashboard: { as: [STUDENT, EDUCATOR], call: (user) => dashboard.getDashboard(user.id, NOW) },
+  },
+  'src/server/queries/enrollment.ts': {
+    openLesson: {
+      as: [STUDENT, EDUCATOR],
+      sends: { lessonId },
+      call: (user, input) => enrollment.openLesson(user, input.lessonId!, NOW),
+    },
+    enrolledCourses: {
+      as: [STUDENT, EDUCATOR],
+      call: (user) => enrollment.enrolledCourses(user.id),
+    },
+    isEnrolled: {
+      as: [STUDENT, EDUCATOR],
+      sends: { course },
+      call: (user, input) => enrollment.isEnrolled(user.id, input.course!),
+    },
+    courseStandings: {
+      as: [STUDENT],
+      given: { course },
+      call: (user, input) => enrollment.courseStandings([input.course!], user.id, NOW),
+    },
+    courseStanding: {
+      as: [STUDENT],
+      given: { course },
+      call: (user, input) => enrollment.courseStanding(input.course!, user.id, NOW),
+    },
+  },
+  'src/server/queries/gradebook.ts': {
+    defaultGradebookCourseId: {
+      as: [STUDENT],
+      call: (user) => gradebook.defaultGradebookCourseId(user.id),
+    },
+    getGradebook: {
+      as: [STUDENT],
+      sends: { course },
+      call: (user, input) => gradebook.getGradebook(user.id, input.course!, NOW),
+    },
+  },
+  'src/server/queries/lesson.ts': {
+    getLesson: {
+      as: [STUDENT, EDUCATOR],
+      sends: { course, unit, lessonId },
+      call: (user, input) =>
+        lesson.getLesson(user.id, input.course!, input.unit!, input.lessonId!, NOW),
+    },
+    getBlocks: {
+      as: [STUDENT],
+      given: { lessonId },
+      call: (_, input) => lesson.getBlocks(input.lessonId!),
+    },
+  },
+  'src/server/queries/notifications.ts': {
+    countUnread: { as: [STUDENT], call: (user) => notifications.countUnread(user.id) },
+    getNotifications: {
+      as: [STUDENT],
+      call: (user) => notifications.getNotifications(user.id, NOW),
+    },
+  },
+  'src/server/queries/planner.ts': {
+    getPlanner: {
+      as: [STUDENT, EDUCATOR],
+      call: (user) => planner.getPlanner(user.id, NOW, { view: 'week' }),
+    },
+  },
+  'src/server/queries/teaching.ts': {
+    getTeachingOverview: {
+      as: TEACHING,
+      given: { course },
+      call: async (_, input) =>
+        teachingQueries.getTeachingOverview([await theCourse(input.course)]),
+    },
+    getTerms: { as: [ADMIN], call: (user) => teachingQueries.getTerms(user.orgId) },
+    getOutline: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => teachingQueries.getOutline(input.course!),
+    },
+    getMaterial: {
+      as: TEACHING,
+      given: { course },
+      sends: { lessonId },
+      call: (_, input) => teachingQueries.getMaterial(input.course!, input.lessonId!),
+    },
+    getRoster: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => teachingQueries.getRoster(input.course!),
+    },
+    getMarkbook: {
+      as: TEACHING,
+      given: { course },
+      call: async (_, input) => teachingQueries.getMarkbook(await theCourse(input.course)),
+    },
+    getCollection: {
+      as: TEACHING,
+      given: { itemId },
+      call: async (_, input) =>
+        teachingQueries.getCollection(await rowOf(gradeItems, input.itemId!)),
+    },
+  },
+  'src/server/queries/terms.ts': {
+    currentTerm: {
+      as: [STUDENT],
+      given: { course },
+      call: async (_, input) => termQueries.currentTerm([await theCourse(input.course)], NOW),
+    },
+  },
+  'src/server/teaching/access.ts': {
+    taughtCourses: { as: TEACHING, call: (user) => teaching.taughtCourses(user) },
+    requireTaughtCourse: {
+      as: TEACHING,
+      sends: { course },
+      call: (_, input) => teaching.requireTaughtCourse(input.course!),
+    },
+  },
+  'src/server/teaching/material.ts': {
+    blocksOf: {
+      as: TEACHING,
+      given: { lessonId },
+      call: (_, input) => material.blocksOf(getDb(), input.lessonId!),
+    },
+    fileProblem: {
+      as: TEACHING,
+      given: { course },
+      sends: (user) => ({ file: uploadOf(user) }),
+      // Null is the answer when there is no problem.
+      call: async (user, input) => {
+        const content = { kind: 'file', fileId: input.file!, data: { title: 'New' } } as const
+        return (await material.fileProblem(getDb(), user, input.course!, content)) ?? 'no problem'
+      },
+    },
+  },
+  'src/server/teaching/outline.ts': {
+    editOutline: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => outline.editOutline(input.course!, async () => 'edited'),
+    },
+    unitsOf: {
+      as: TEACHING,
+      given: { course },
+      call: (_, input) => outline.unitsOf(getDb(), input.course!),
+    },
+    lessonsOf: {
+      as: TEACHING,
+      given: { unit },
+      call: (_, input) => outline.lessonsOf(getDb(), input.unit!),
+    },
+    number: {
+      as: TEACHING,
+      given: { first: 'blk_larch_file', second: 'blk_larch' },
+      writes: true,
+      call: (_, input) => outline.number(getDb(), lessonBlocks, [input.first!, input.second!]),
+    },
+    lessonIn: {
+      as: TEACHING,
+      given: { course },
+      sends: { lessonId },
+      call: async (_, input) =>
+        (await outline.lessonIn(getDb(), input.course!, input.lessonId!)) ?? null,
+    },
+  },
+}
+
+/** Reaches the database without asking it anything. */
+const NOT_QUERIES = ['src/server/auth/auth.ts getAuth']
+
+/** Whom each group of pages is for. */
+const readersOf = (file: string) =>
+  file.startsWith('(teach)') ? TEACHING : file.startsWith('(admin)') ? [ADMIN] : [STUDENT]
+
+/** How to try an operation, or null when nothing here says how. */
+function caseFor({ file, name, kind, run }: Operation): Case | null {
+  switch (kind) {
+    case 'page': {
+      const page = file.replace('src/app/', '')
+      const takesNothing = run.length === 0 || page.endsWith('layout.tsx')
+      const sends = PAGES[page] ?? (takesNothing ? {} : null)
+      if (!sends) return null
+      const render = run as unknown as (props: object) => Promise<unknown>
+      return {
+        as: readersOf(page),
+        sends,
+        readsAll:
+          page === '(auth)/setup/page.tsx' ? 'it asks whether anybody has an account' : undefined,
+        call: (_, input) =>
+          render({ params: Promise.resolve(input), searchParams: Promise.resolve(input) }),
+      }
+    }
+    case 'action': {
+      const submission = ACTIONS[file.replace('src/server/', '')]?.[name]
+      if (!submission) return null
+      const { as, fields, readsAll, isIdle } = submission
+      const submit = run as unknown as (previous: object, form: FormData) => Promise<unknown>
+      return {
+        as,
+        sends: fields,
+        readsAll,
+        writes: !isIdle,
+        call: (_, input) => {
+          const form = new FormData()
+          for (const [field, value] of Object.entries(input)) form.set(field, value)
+          return submit({}, form)
+        },
+      }
+    }
+    default:
+      return FUNCTIONS[file]?.[name] ?? null
+  }
+}
+
+const operations = await findOperations()
+const nameOf = ({ file, name }: Operation) => `${file} ${name}`
+const queries = operations.filter((operation) => !NOT_QUERIES.includes(nameOf(operation)))
+
+beforeAll(async () => {
+  const password = await hashPassword(PASSWORD)
+  await openInstitutions(EVERYONE, async (userId) => {
+    await getDb()
+      .insert(accounts)
+      .values({
+        id: userId.replace('usr', 'acc'),
+        userId,
+        accountId: userId,
+        providerId: 'credential',
+        password,
+      })
+    const { headers } = await getAuth().api.signInEmail({
+      body: { email: `${userId}@example.test`, password: PASSWORD },
+      returnHeaders: true,
+    })
+    await getDb()
+      .update(sessions)
+      .set({ id: userId.replace('usr', 'ses') })
+      .where(eq(sessions.userId, userId))
+    const cookies = headers.getSetCookie().map((cookie) => cookie.split(';')[0])
+    return new Headers({ cookie: cookies.join('; ') })
+  })
+})
+
+describe('the operations', () => {
+  it('are each tried here', () => {
+    const untried = queries.filter((operation) => !caseFor(operation)).map(nameOf)
+    expect(untried, 'Say how to try each of these, in this file.').toEqual([])
+  })
+
+  it('are all still there', () => {
+    const found = new Set(operations.map(nameOf))
+    const named = [
+      ...NOT_QUERIES,
+      ...Object.keys(PAGES).map((page) => `src/app/${page} default`),
+      ...Object.entries(ACTIONS).flatMap(([file, actions]) =>
+        Object.keys(actions).map((name) => `src/server/${file} ${name}`),
+      ),
+      ...Object.entries(FUNCTIONS).flatMap(([file, functions]) =>
+        Object.keys(functions).map((name) => `${file} ${name}`),
+      ),
+    ]
+    expect(named.filter((name) => !found.has(name))).toEqual([])
+  })
+
+  it('take nothing as checked when it comes from a request', () => {
+    const trusting = queries.filter((o) => o.kind !== 'function' && caseFor(o)?.given)
+    expect(trusting.map(nameOf)).toEqual([])
+  })
+})
+
+describe('the two institutions', () => {
+  it('have rows in every table, on both sides of each other', async () => {
+    for (const table of TABLES) {
+      if (table === organizations) continue
+      const { name, columns } = getTableConfig(table)
+      const rows = await rowsOfBoth(table)
+      const theirs = rows.filter((r) => r.isTheirs).map((r) => r.row)
+      const ours = rows.filter((r) => !r.isTheirs).map((r) => r.row)
+      expect(ours.length, `Larch has no ${name}`).toBeGreaterThan(0)
+      expect(theirs.length, `Birch and Willow has too few ${name}`).toBeGreaterThan(1)
+      const key = columns.find((column) => column.primary)!.name
+      const [low, ...rest] = [...rows].sort((a, b) =>
+        String(a.row[key]) < String(b.row[key]) ? -1 : 1,
+      )
+      expect(low!.isTheirs, `The first of the ${name} is Larch’s`).toBe(true)
+      expect(rest.at(-1)!.isTheirs, `The last of the ${name} is Larch’s`).toBe(true)
+    }
+  })
+})
+
+describe('nobody reaches another institution through', () => {
+  it.each(queries.filter(caseFor).map((o) => [nameOf(o), o] as const))(
+    '%s',
+    async (_, operation) => {
+      expect(await crossings(caseFor(operation)!)).toEqual([])
+    },
+    // Dozens of runs each, which a busy machine can take a while over.
+    60_000,
+  )
+})
+
+describe('a query that forgets whose rows it wants', () => {
+  const attempt = (call: Case['call'], rest: Partial<Case> = {}) =>
+    crossings({ as: [ADMIN], call, ...rest })
+
+  it('is caught returning theirs', async () => {
+    const found = await attempt(() => getDb().select().from(terms))
+    expect(found.join('\n')).toMatch(/was answered/)
+    expect(found.join('\n')).toMatch(/read .*trm_birch/)
+  })
+
+  it('is caught reading theirs, whatever it answers', async () => {
+    const found = await attempt(async () => void (await getDb().select().from(terms)))
+    expect(found.join('\n')).not.toMatch(/was answered/)
+    expect(found.join('\n')).toMatch(/read .*trm_willow/)
+  })
+
+  it('is caught counting theirs', async () => {
+    const found = await attempt(() => getDb().$count(submissions))
+    expect(found.join('\n')).toMatch(/was answered 4 and not 1/)
+  })
+
+  it('is caught changing theirs', async () => {
+    const found = await attempt(() => getDb().update(courses).set({ tagline: 'Mine' }))
+    expect(found.join('\n')).toMatch(/changed or deleted courses .*crs_willow/)
+  })
+
+  it('is caught finding theirs by id', async () => {
+    const found = await attempt((_, input) => rowsWithId(input.id!), {
+      sends: { id: 'gcat_larch' },
+    })
+    expect(found).not.toEqual([])
+    expect(found.every((line) => /gcat_(birch|willow)/.test(line))).toBe(true)
+  })
+  const rowsWithId = (id: string) =>
+    getDb().select().from(gradeCategories).where(eq(gradeCategories.id, id))
+})
+
+describe('what a request sends', () => {
+  it('is tried with each of their ids in turn, and then all of them', () => {
+    expect(
+      foreignVersions({ termId: 'trm_larch', after: 'after:unit_larch_late', 'mark:x': '1' }),
+    ).toEqual([
+      { termId: 'trm_birch', after: 'after:unit_larch_late', 'mark:x': '1' },
+      { termId: 'trm_willow', after: 'after:unit_larch_late', 'mark:x': '1' },
+      ...['unit_birch', 'unit_birch_late', 'unit_willow', 'unit_willow_more'].map((id) => ({
+        termId: 'trm_larch',
+        after: `after:${id}`,
+        'mark:x': '1',
+      })),
+      { termId: 'trm_birch', after: 'after:unit_birch', 'mark:x': '1' },
+    ])
+  })
+})

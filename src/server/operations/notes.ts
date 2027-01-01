@@ -32,7 +32,7 @@ export async function addNote(
   input: z.input<typeof newNote>,
   now: string,
 ): Promise<Result<Note>> {
-  const lesson = await openLesson(actor.id, input.lessonId, now)
+  const lesson = await openLesson(actor, input.lessonId, now)
   if (!lesson) return refused({ code: 'not_found' })
   const parsed = newNote.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)

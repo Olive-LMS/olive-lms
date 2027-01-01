@@ -155,6 +155,7 @@ describe('whose course it is', () => {
         name: 'Hijacked',
         weight: '1',
       }),
+      run(grading.deleteCategory, { ...mine, categoryId: item!.categoryId }),
       run(grading.addItem, { ...mine, categoryId: item!.categoryId, ...itemFields }),
       run(grading.updateItem, {
         ...mine,

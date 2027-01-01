@@ -23,7 +23,8 @@ words for a refusal to the operation.
 
 **How to use it:** Test an operation with plain values, against the in-process
 database: `src/server/operations/notes.test.ts` mocks `@/db/client` and nothing
-else.
+else. It also needs an entry in `src/server/isolation.test.ts`, where an id in
+the input goes in `sends`, because the actor may have made it up.
 
 **Gotchas:** Returning a refusal from inside a transaction commits what was
 already written, so refuse first. `not_found` without a message becomes the page

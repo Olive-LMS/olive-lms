@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { getDb } from '@/db/client'
 import { assignments, gradeItems } from '@/db/schema'
@@ -15,7 +15,7 @@ export async function requireOpenLesson(
   lessonId: FormDataEntryValue | null,
 ): Promise<{ user: CurrentUser; lesson: OpenLesson }> {
   const user = await requireUser()
-  const lesson = await openLesson(user.id, String(lessonId), requestNow())
+  const lesson = await openLesson(user, String(lessonId), requestNow())
   return lesson ? { user, lesson } : notFound()
 }
 
@@ -30,7 +30,7 @@ export async function requireOpenAssignment(
     .select({ assignment: assignments, item: gradeItems })
     .from(assignments)
     .innerJoin(gradeItems, eq(gradeItems.id, assignments.gradeItemId))
-    .where(eq(assignments.gradeItemId, String(itemId)))
+    .where(and(eq(assignments.gradeItemId, String(itemId)), eq(assignments.orgId, user.orgId)))
   if (!found || !(await isEnrolled(user.id, found.item.courseId))) notFound()
   return { user, assignment: { ...found.assignment, item: found.item } }
 }

@@ -29,6 +29,11 @@ pnpm test:e2e     # the same browser tests the pull request runs
 - Icons come from `lucide-react` via `src/components/olive/icon.tsx`.
   Do not add bespoke SVG icons; the only hand-authored SVGs are the two
   brand illustrations in `src/components/olive/illustrations/`.
+- No query reads or changes another institution's rows. Look a row up by an id
+  from a request together with `org_id`, or with the course it has to be in. A
+  new query, action, page or table fails `src/server/isolation.test.ts` until it
+  is covered there; the Tenancy section of the wiki's Architecture Overview says
+  how.
 - External services sit behind an adapter in `src/server/adapters/`.
   Application code must not import a vendor SDK directly.
 

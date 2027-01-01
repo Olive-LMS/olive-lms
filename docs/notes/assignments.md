@@ -75,9 +75,10 @@ of our own, which a page on another site cannot send without permission.
 `src/components/olive/file-link.tsx`; `byteRange` from
 `src/server/files/byte-range.ts`.
 
-**What a reader must understand:** `readableFile` is the whole of the rule: the
-person who uploaded a file, whoever runs its course, and for a file in a lesson
-anyone who could open that lesson now. A classmate asking for somebody's hand-in
+**What a reader must understand:** `readableFile` is the whole of the rule. A
+file is only ever found within the reader's own institution, and there it can be
+read by the person who uploaded it, whoever runs its course, and for a file in a
+lesson anyone who could open that lesson now. A classmate asking for somebody's hand-in
 is told there is no such file, as they are for one that never existed.
 
 Only the picture types in `IMAGE_TYPES` are shown in the page. Everything else is
