@@ -198,4 +198,15 @@
       outline: 2px solid Highlight;
     }
   }
+  /* Removed, not shortened, so that nothing moves at all. Important in the base
+     layer, which puts it above every utility. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
