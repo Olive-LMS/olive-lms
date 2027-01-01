@@ -5,7 +5,7 @@ import path from 'node:path'
 import { CreateBucketCommand, DeleteBucketCommand, S3Client } from '@aws-sdk/client-s3'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '@/lib/env'
-import type { ObjectStorage } from '../types'
+import type { ByteRange, ObjectStorage } from '../types'
 import { createStorage } from './index'
 
 /**
@@ -44,8 +44,8 @@ function stream(bytes: Uint8Array<ArrayBuffer>, failAfter = Infinity): ReadableS
     },
   })
 }
-const read = async (storage: ObjectStorage, key: string) => {
-  const body = await storage.get(key)
+const read = async (storage: ObjectStorage, key: string, range?: ByteRange) => {
+  const body = await storage.get(key, range)
   return body && new Uint8Array(await new Response(body).arrayBuffer())
 }
 const bytes = Uint8Array.from({ length: 200_000 }, (_, i) => i % 251)
@@ -77,8 +77,25 @@ describe.each(['disk', 's3'] as const)('%s storage', (provider) => {
       expect(await read(storage, 'file_1')).toEqual(bytes)
     })
 
+    it('gives back only the part asked for, both ends included', async () => {
+      const last = bytes.length - 1
+      for (const [start, end] of [
+        [0, 0],
+        [49_999, 50_001],
+        [65_535, 131_072],
+        [12_347, last],
+        [last, last],
+      ] as const) {
+        const part = await read(storage, 'file_1', { start, end })
+        // Compared as one block: matching this much byte by byte is slow.
+        const same = Buffer.from(part!).equals(bytes.subarray(start, end + 1))
+        expect(same, `${start}-${end}`).toBe(true)
+      }
+    })
+
     it('has nothing under a key nobody used', async () => {
       expect(await storage.get('file_none')).toBeNull()
+      expect(await storage.get('file_none', { start: 3, end: 9 })).toBeNull()
     })
 
     it('forgets what it is told to, once or twice', async () => {

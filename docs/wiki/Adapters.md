@@ -99,7 +99,8 @@ Implement `ObjectStorage` in its own file, add it to the `switch` in
 `src/server/adapters/storage/index.ts` and to `STORAGE_PROVIDER` in
 `src/lib/env.ts`, then add it to the list in
 `src/server/adapters/storage/storage.test.ts`. That suite runs against the real
-service rather than a mock, and covers uploads that stop halfway.
+service rather than a mock, and covers uploads that stop halfway and reading
+part of a file.
 
 ## Declared, not yet implemented
 

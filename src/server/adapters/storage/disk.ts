@@ -23,11 +23,11 @@ export function createDiskStorage(folder: string): ObjectStorage {
         throw error
       }
     },
-    async get(key) {
+    async get(key, range) {
       try {
         // Opened first, so a missing file is known before anything is sent.
         const file = await open(at(key))
-        return Readable.toWeb(file.createReadStream()) as ReadableStream<Uint8Array>
+        return Readable.toWeb(file.createReadStream(range)) as ReadableStream<Uint8Array>
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
         throw error
