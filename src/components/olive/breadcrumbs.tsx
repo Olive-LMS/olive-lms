@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 
 export type Crumb = { label: string; href?: string }
@@ -12,9 +13,10 @@ export type Crumb = { label: string; href?: string }
  * with no `href` renders as plain text rather than a dead link.
  */
 export function Breadcrumbs({ items, className }: { items: readonly Crumb[]; className?: string }) {
+  const t = useTranslations('common')
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label={t('breadcrumb')}
       className={cn('flex items-center gap-2 text-xs font-semibold', className)}
     >
       {items.map((item, index) => {

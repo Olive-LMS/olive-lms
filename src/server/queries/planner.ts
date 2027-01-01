@@ -12,15 +12,9 @@ const DAY_MS = 86_400_000
 /** The grid the design draws: 8am through 6pm inclusive, 80px an hour. */
 export const DAY_WINDOW = { startHour: 8, endHour: 18, hourPx: 80, gapPx: 10 } as const
 
-const KIND_LABEL: Record<CalendarEventKind, string> = {
-  lecture: 'Lecture',
-  lab: 'Lab',
-  exam: 'Exam',
-  'assignment-due': 'Assignment',
-}
-
 /** The kinds the planner's single-select chip can filter to. Anything else falls back to `all`. */
-const FILTERABLE: readonly string[] = ['lecture', 'lab', 'exam']
+const FILTERABLE = ['lecture', 'lab', 'exam'] as const
+export type PlannerKind = 'all' | (typeof FILTERABLE)[number]
 
 /**
  * `options.kind`, normalised to the value `getPlanner` actually filters by.
@@ -34,17 +28,17 @@ const FILTERABLE: readonly string[] = ['lecture', 'lab', 'exam']
  * no need to hand the normalised value back — a page reaching for it is a
  * second, independent caller with the same question.
  */
-export function normalizePlannerKind(kind?: string): string {
-  return kind && FILTERABLE.includes(kind) ? kind : 'all'
+export function normalizePlannerKind(kind?: string): PlannerKind {
+  return FILTERABLE.find((known) => known === kind) ?? 'all'
 }
 
-const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
+/** Monday to Friday. */
+const SCHOOL_DAYS = 5
 
 export type PlannerEvent = {
   id: string
   title: string
   kind: CalendarEventKind
-  kindLabel: string
   timeLabel: string
   courseCode: string
   href: string
@@ -65,7 +59,8 @@ export type PlannerView = {
   view: 'day' | 'week'
   dateIso: string
   dayHeading: string
-  weekHeading: string
+  /** The first and last day the week view shows, written out. */
+  week: { start: string; end: string }
   hours: { hour: number; label: string; topPx: number }[]
   dayEvents: PlannerEvent[]
   weekDays: PlannerWeekDay[]
@@ -181,7 +176,6 @@ export async function getPlanner(
           id: e.id,
           title: e.title,
           kind: e.kind,
-          kindLabel: KIND_LABEL[e.kind],
           timeLabel: formatEventTime(e.startsAt),
           courseCode: codeByCourse.get(e.courseId) ?? '',
           href:
@@ -198,12 +192,12 @@ export async function getPlanner(
   }
 
   const monday = mondayOf(dateIso)
-  const weekDays: PlannerWeekDay[] = WEEKDAY_LABELS.map((dayLabel, i) => {
+  const weekDays: PlannerWeekDay[] = Array.from({ length: SCHOOL_DAYS }, (_, i) => {
     const d = new Date(monday.getTime() + i * DAY_MS)
     const iso = d.toISOString().slice(0, 10)
     return {
       dateIso: iso,
-      dayLabel,
+      dayLabel: d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
       dayOfMonth: d.getUTCDate(),
       events: toPlannerEvents(filtered, iso),
     }
@@ -215,16 +209,17 @@ export async function getPlanner(
     return { hour, label: hourLabel(hour), topPx: i * DAY_WINDOW.hourPx }
   })
 
-  const weekEnd = new Date(monday.getTime() + 4 * DAY_MS)
+  const weekEnd = new Date(monday.getTime() + (SCHOOL_DAYS - 1) * DAY_MS)
   const dayWindow: DayWindow = { ...DAY_WINDOW, dayStartsAt: `${dateIso}T00:00:00.000Z` }
 
   return {
     view,
     dateIso,
     dayHeading: dayHeadingFor(dateIso),
-    weekHeading: `Week of ${dayHeadingFor(monday.toISOString().slice(0, 10))} – ${dayHeadingFor(
-      weekEnd.toISOString().slice(0, 10),
-    )}`,
+    week: {
+      start: dayHeadingFor(monday.toISOString().slice(0, 10)),
+      end: dayHeadingFor(weekEnd.toISOString().slice(0, 10)),
+    },
     hours,
     dayEvents: toPlannerEvents(filtered, dateIso),
     weekDays,

@@ -1,0 +1,54 @@
+{
+  "number": "Lesson {ordinal, number}",
+  "empty": "There’s nothing in this lesson yet.",
+  "openInNewTab": "Open in a new tab",
+  "stepper": {
+    "remaining": "{duration} left until the end",
+    "step": "{title}, {status, select, complete {complete} current {current} other {upcoming}}"
+  },
+  "actions": {
+    "back": "Back to unit",
+    "completed": "Completed",
+    "reopen": "Mark not complete",
+    "complete": "Mark complete",
+    "next": "Next lesson",
+    "markedComplete": "Lesson marked complete",
+    "markedNotComplete": "Lesson marked not complete"
+  },
+  "notes": {
+    "title": "My notes",
+    "new": "New note",
+    "add": "Add note",
+    "private": "Only you can see your notes.",
+    "at": "At {time} in the video.",
+    "edit": "Edit",
+    "editAbout": "{time, select, none {note} other {note at {time}}}",
+    "body": "Note",
+    "save": "Save note",
+    "delete": "Delete",
+    "deleteNamed": "{time, select, none {Delete note} other {Delete note at {time}}}",
+    "confirmDelete": "Delete this note? This can’t be undone.",
+    "added": "Note added.",
+    "saved": "Note saved.",
+    "deleted": "Note deleted.",
+    "gone": "That note is no longer here. Reload the page.",
+    "blank": "Write something first.",
+    "tooLong": "Keep a note under {maximum, number} characters."
+  },
+  "transcript": "Video transcript",
+  "video": {
+    "playFrom": "<hidden>Play from </hidden><time></time>",
+    "failed": "This video couldn’t be loaded.",
+    "noSuchPlace": "That isn’t a place in the video.",
+    "play": "Play",
+    "pause": "Pause",
+    "progress": "Video progress",
+    "position": "{current} of {total}",
+    "captions": "Captions",
+    "captionTrack": "Transcript",
+    "speed": "Speed, {speed, number}×",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "fullScreen": "Full screen"
+  }
+}

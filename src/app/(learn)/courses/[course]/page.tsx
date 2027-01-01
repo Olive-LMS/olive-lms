@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 import { StatusBadge } from '@/components/olive/assignment/status-badge'
 import { Breadcrumbs } from '@/components/olive/breadcrumbs'
 import { ActivityFeed } from '@/components/olive/activity-feed'
@@ -26,10 +27,10 @@ import { getCourseDetail } from '@/server/queries/course-detail'
  */
 const courseTabs = (courseId: string) =>
   [
-    { label: 'Overview', href: undefined },
-    { label: 'Syllabus', href: undefined },
-    { label: 'Grade book', href: gradesHref(courseId) },
-    { label: 'Resources', href: undefined },
+    { name: 'overview', href: undefined },
+    { name: 'syllabus', href: undefined },
+    { name: 'gradeBook', href: gradesHref(courseId) },
+    { name: 'resources', href: undefined },
   ] as const
 
 const TAB_CLASS = 'rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap'
@@ -40,6 +41,8 @@ export default async function CourseDetailPage({
   params: Promise<{ course: string }>
 }) {
   const user = await requireUser()
+  const t = await getTranslations('course')
+  const common = await getTranslations('common')
   const { course } = await params
   const view = await getCourseDetail(user.id, course, requestNow())
   if (!view) notFound()
@@ -48,7 +51,7 @@ export default async function CourseDetailPage({
     <>
       <Breadcrumbs
         className="mb-3"
-        items={[{ label: 'My course list', href: '/courses' }, { label: view.name }]}
+        items={[{ label: t('courseList'), href: '/courses' }, { label: view.name }]}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -57,29 +60,29 @@ export default async function CourseDetailPage({
       </div>
 
       <nav
-        aria-label="Course sections"
+        aria-label={t('sections.label')}
         className="mb-5 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
       >
         {courseTabs(view.id).map((tab) =>
           tab.href ? (
             <Link
-              key={tab.label}
+              key={tab.name}
               href={tab.href}
               className={`${TAB_CLASS} text-muted-foreground-subtle`}
             >
-              {tab.label}
+              {t(`sections.${tab.name}`)}
             </Link>
           ) : (
             <span
-              key={tab.label}
-              aria-current={tab.label === 'Overview' ? 'page' : undefined}
+              key={tab.name}
+              aria-current={tab.name === 'overview' ? 'page' : undefined}
               className={`${TAB_CLASS} ${
-                tab.label === 'Overview'
+                tab.name === 'overview'
                   ? 'bg-card text-foreground shadow-pop'
                   : 'text-muted-foreground-subtle'
               }`}
             >
-              {tab.label}
+              {t(`sections.${tab.name}`)}
             </span>
           ),
         )}
@@ -93,15 +96,15 @@ export default async function CourseDetailPage({
             uniform. */}
         <div className="rounded-lg bg-card px-7 pt-6 pb-7 shadow-card-lg">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-foreground">Course journey</h2>
+            <h2 className="text-[15px] font-bold text-foreground">{t('journey.title')}</h2>
             <span className="text-[11px] font-semibold text-muted-foreground-subtle">
-              {view.progress}% complete
-              {view.grade && (
-                <>
-                  {' '}
-                  · Grade <b className="text-foreground">{view.grade.letter}</b>
-                </>
-              )}
+              {view.grade
+                ? t.rich('standingWithGrade', {
+                    progress: view.progress / 100,
+                    letter: view.grade.letter,
+                    b: (letter) => <b className="text-foreground">{letter}</b>,
+                  })
+                : t('standing', { progress: view.progress / 100 })}
             </span>
           </div>
           <CourseJourney units={view.units} courseId={view.id} />
@@ -109,7 +112,7 @@ export default async function CourseDetailPage({
 
         <div>
           {view.assignments.length > 0 && (
-            <RightRailCard title="Assignments">
+            <RightRailCard title={t('assignments')}>
               <ul role="list" className="flex flex-col gap-1.5">
                 {view.assignments.map((assignment) => (
                   <li key={assignment.itemId}>
@@ -119,7 +122,9 @@ export default async function CourseDetailPage({
                     >
                       <span className="min-w-0 text-foreground">
                         <span className="block text-xs font-semibold">{assignment.name}</span>
-                        <span className="block text-[10px]">Due {assignment.dueLabel}</span>
+                        <span className="block text-[10px]">
+                          {t('due', { date: assignment.dueLabel })}
+                        </span>
                       </span>
                       <StatusBadge status={assignment.status} />
                     </Link>
@@ -129,7 +134,7 @@ export default async function CourseDetailPage({
             </RightRailCard>
           )}
 
-          <RightRailCard title="Teamwork">
+          <RightRailCard title={t('teamwork')}>
             <ul role="list" className="flex flex-col gap-1.5">
               {view.teamwork.map((item) => (
                 // `.rr-item`'s radius is a literal 12px, not a --r-* token —
@@ -142,7 +147,7 @@ export default async function CourseDetailPage({
                   <span className="min-w-0">
                     <span className="block text-xs font-semibold text-foreground">{item.body}</span>
                     <span className="block text-[10px] text-muted-foreground-subtle">
-                      {item.agoLabel}
+                      {common('ago', item.ago)}
                     </span>
                   </span>
                 </li>
@@ -150,7 +155,7 @@ export default async function CourseDetailPage({
             </ul>
           </RightRailCard>
 
-          <RightRailCard title="Course updates">
+          <RightRailCard title={t('updates')}>
             <ActivityFeed items={view.updates} />
           </RightRailCard>
         </div>

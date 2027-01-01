@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { Icon, ICON_NAMES } from './icon'
 
 describe('Icon', () => {

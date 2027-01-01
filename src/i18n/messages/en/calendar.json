@@ -1,0 +1,4 @@
+{
+  "day": "{today, select, yes {Today, {date}} other {{date}}}",
+  "dayWithEvent": "{today, select, yes {Today, {date}} other {{date}}}, has an event scheduled"
+}

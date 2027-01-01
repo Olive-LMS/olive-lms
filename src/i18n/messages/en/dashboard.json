@@ -1,0 +1,33 @@
+{
+  "title": "Weekly Overview",
+  "week": "Week {number, number} · {dates}",
+  "filters": "Filters",
+  "planner": "Planner",
+  "empty": {
+    "title": "Nothing scheduled this week",
+    "body": "Lessons from your courses show up here in the week they’re scheduled."
+  },
+  "moreLessons": "More lessons",
+  "updates": {
+    "title": "Updates",
+    "seeAll": "See all",
+    "more": "More activity"
+  },
+  "lesson": {
+    "number": "Lesson {ordinal, number}",
+    "name": "Lesson {ordinal, number}, {title}, {status}",
+    "progress": "Lesson {progress, number, percent} complete",
+    "status": {
+      "complete": "Complete",
+      "in-progress": "In progress",
+      "available": "Available"
+    }
+  },
+  "continue": {
+    "label": "Continue learning",
+    "lesson": "Lesson {ordinal, number} · {duration}",
+    "progress": "Lesson {progress, number, percent} complete",
+    "open": "Continue",
+    "dismiss": "Dismiss"
+  }
+}

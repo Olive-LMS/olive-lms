@@ -57,6 +57,7 @@ test('an institution is set up by keyboard alone, once its time zone is one that
   expect([...(await db`select time_zone, locale from organizations`)]).toEqual([
     { time_zone: 'Europe/Zurich', locale: 'de-CH' },
   ])
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de-CH')
 })
 
 test('the time zone field suggests zones', async ({ page }) => {

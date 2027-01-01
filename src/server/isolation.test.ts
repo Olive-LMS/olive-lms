@@ -31,6 +31,7 @@ import * as courseList from '@/server/queries/course-list'
 import * as dashboard from '@/server/queries/dashboard'
 import * as enrollment from '@/server/queries/enrollment'
 import * as gradebook from '@/server/queries/gradebook'
+import * as institution from '@/server/queries/institution'
 import * as lesson from '@/server/queries/lesson'
 import * as notifications from '@/server/queries/notifications'
 import * as planner from '@/server/queries/planner'
@@ -63,6 +64,8 @@ import { NOW } from '@/test/two-institutions'
 
 vi.mock('@/db/client', () => import('@/test/isolation'))
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+// Next reads the fonts while it builds, and never runs the call.
+vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font' }) }))
 vi.mock('next/headers', async () => {
   const { request } = await import('@/test/isolation')
   return { headers: async () => request.headers }
@@ -519,6 +522,12 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       as: [STUDENT],
       sends: { course },
       call: (user, input) => gradebook.getGradebook(user.id, input.course!, NOW),
+    },
+  },
+  'src/server/queries/institution.ts': {
+    getInstitutionSettings: {
+      as: EVERYONE,
+      call: (user) => institution.getInstitutionSettings(user.orgId),
     },
   },
   'src/server/queries/lesson.ts': {

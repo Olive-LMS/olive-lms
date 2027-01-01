@@ -43,7 +43,21 @@ export const EMPTY_INSTALLATION = (() => {
   }
 })()
 
+/**
+ * A third server, whose institution works in a pseudo-locale and has its content
+ * in Greek. `e2e/pseudo-locale.ts` says what that shows.
+ */
+export const PSEUDO_INSTALLATION = (() => {
+  const port = PORT + 2000
+  const pseudo = new URL(database)
+  pseudo.pathname = `${database.pathname}_pseudo`
+  return { port, url: `http://localhost:${port}`, databaseUrl: pseudo.href, locale: 'ar-XB' }
+})()
+
 const CI = Boolean(process.env.CI)
+
+/** The demo's own Wednesday, so the screens show the dates the tests name. */
+const DEMO_NOW = '2026-05-20T10:00:00.000Z'
 
 const SERVER_ENV = {
   TZ: TIME_ZONE,
@@ -62,7 +76,7 @@ export default defineConfig({
     { name: 'accounts', testMatch: /accounts\.setup\.ts/ },
     { name: 'chromium', dependencies: ['accounts'], use: { storageState: stateFor('learner') } },
   ],
-  // Started one after the other, so the second finds the build the first one made.
+  // Started one after the other, so the others find the build the first one made.
   webServer: [
     {
       // Several machines sharing one run are each given the finished build.
@@ -75,8 +89,7 @@ export default defineConfig({
         PORT: String(PORT),
         APP_URL,
         DATABASE_URL: database.href,
-        // The demo's own Wednesday, so the screens show the dates the tests name.
-        OLIVE_NOW: '2026-05-20T10:00:00.000Z',
+        OLIVE_NOW: DEMO_NOW,
       },
     },
     {
@@ -90,6 +103,20 @@ export default defineConfig({
         APP_URL: EMPTY_INSTALLATION.url,
         DATABASE_URL: EMPTY_INSTALLATION.databaseUrl,
         SETUP_TOKEN: EMPTY_INSTALLATION.setupToken,
+      },
+    },
+    {
+      command: 'pnpm e2e:serve-pseudo',
+      url: `${PSEUDO_INSTALLATION.url}/sign-in`,
+      reuseExistingServer: !CI,
+      timeout: 60_000,
+      env: {
+        ...SERVER_ENV,
+        PORT: String(PSEUDO_INSTALLATION.port),
+        APP_URL: PSEUDO_INSTALLATION.url,
+        DATABASE_URL: PSEUDO_INSTALLATION.databaseUrl,
+        PSEUDO_LOCALE: PSEUDO_INSTALLATION.locale,
+        OLIVE_NOW: DEMO_NOW,
       },
     },
   ],

@@ -131,8 +131,8 @@ describe('the local-accessor scanner', () => {
  * outside them is not caught, it is simply not looked at, which reads the
  * same way in a passing run. Several files under `src/server/` and
  * `src/lib/` extract a calendar field from an instant (`weekNumberOf` and
- * `groupItemsIntoWeeks` in `grade-weeks.ts`; `formatRelative`,
- * `formatEventTime`, and `formatWeekLabel` in `format.ts`; the current-week
+ * `groupItemsIntoWeeks` in `grade-weeks.ts`; `timeSince`,
+ * `formatEventTime`, and `weekOfTerm` in `format.ts`; the current-week
  * arithmetic in `server/queries/dashboard.ts`; `deriveNowLine` in
  * `server/derive/day-layout.ts`; the weekday and day-of-month labelling in
  * `server/queries/planner.ts`), and `src/components/` now holds one too

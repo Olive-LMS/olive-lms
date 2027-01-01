@@ -30,18 +30,3 @@ export function LessonVideoProvider({ children }: { children: React.ReactNode })
 }
 
 export const useLessonVideo = () => useContext(LessonVideoContext)
-
-/** A time that moves the video to itself. */
-export function SeekButton({
-  seconds,
-  children,
-  ...props
-}: { seconds: number } & Omit<React.ComponentProps<'button'>, 'type' | 'onClick'>) {
-  const video = useLessonVideo()
-  return (
-    <button type="button" onClick={() => video?.seek(seconds)} {...props}>
-      <span className="sr-only">Play from </span>
-      {children}
-    </button>
-  )
-}

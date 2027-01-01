@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { describe, expect, it } from 'vitest'
 import { PlannerEventCard } from './event-card'
 import type { PlannerEvent } from '@/server/queries/planner'
@@ -7,7 +7,6 @@ const event = (over: Partial<PlannerEvent> = {}): PlannerEvent => ({
   id: 'e1',
   title: 'Foundations of Early Intervention',
   kind: 'lecture',
-  kindLabel: 'Lecture',
   timeLabel: '9am, 20 May',
   courseCode: 'PSY101',
   href: '/courses/crs_psy101',
@@ -63,14 +62,12 @@ describe('PlannerEventCard', () => {
     ['lab', 'Lab'],
     ['exam', 'Exam'],
   ] as const)('badges a %s', (kind, label) => {
-    render(<PlannerEventCard event={event({ kind, kindLabel: label })} />)
+    render(<PlannerEventCard event={event({ kind })} />)
     expect(screen.getByText(label)).toBeInTheDocument()
   })
 
   it('never paints a kind badge with --olive behind white', () => {
-    const { container } = render(
-      <PlannerEventCard event={event({ kind: 'lab', kindLabel: 'Lab' })} />,
-    )
+    const { container } = render(<PlannerEventCard event={event({ kind: 'lab' })} />)
     expect(container.innerHTML).not.toMatch(/\bbg-olive\b/)
   })
 
@@ -89,7 +86,7 @@ describe('PlannerEventCard', () => {
   ] as const)(
     'paints the %s badge in its audited pair, not a neighbour’s',
     (kind, label, expectedClass) => {
-      render(<PlannerEventCard event={event({ kind, kindLabel: label })} />)
+      render(<PlannerEventCard event={event({ kind })} />)
       expect(screen.getByText(label)).toHaveClass(expectedClass)
     },
   )

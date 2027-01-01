@@ -13,7 +13,7 @@ beforeAll(loadDemoDatabase)
 describe('getDashboard', () => {
   it('labels the current week', async () => {
     const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
-    expect(view.weekLabel).toBe('Week 7 · May 18–24')
+    expect(view.week).toEqual({ number: 7, dates: 'May 18–24' })
   })
 
   it('builds one column per unit with events this week, both from PSY101', async () => {
@@ -76,7 +76,7 @@ describe('getDashboard', () => {
     const view = await getDashboard(CURRENT_USER_ID, REFERENCE_NOW)
     const lesson = view.columns[0]!.lessons[0]!
     expect(lesson).not.toHaveProperty('unitId')
-    expect(lesson).not.toHaveProperty('durationSeconds')
+    expect(lesson).not.toHaveProperty('subtitle')
     expect(lesson.href).toMatch(/^\/courses\/.+\/units\/.+\/lessons\/.+$/)
   })
 })

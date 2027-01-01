@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
+import { useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
-import { formatDurationLabel } from '@/lib/format'
+import { durationParts } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { StepperStep } from '@/server/queries/lesson'
 
@@ -43,7 +44,7 @@ const STEP_TONE: Record<StepperStep['status'], string> = {
 /**
  * The pill above the video stage: how much of the unit is left to watch, and
  * one icon per lesson in it, the current one marked, each preceded by a
- * decorative rail. A step's accessible name is `${label}, ${status}` with
+ * decorative rail. A step's accessible name is its title and its status, with
  * `status` spelled exactly as `StepperStep['status']` does (`complete` /
  * `current` / `upcoming`) — not a friendlier synonym — so the name a screen
  * reader announces can never drift from the value the query actually
@@ -59,12 +60,14 @@ export function LessonProgressStepper({
   steps: readonly StepperStep[]
   remainingSeconds: number
 }) {
+  const common = useTranslations('common')
+  const t = useTranslations('lesson.stepper')
   return (
     <div className="mt-4 flex flex-col gap-3 rounded-lg bg-card px-[18px] py-3 shadow-card-lg sm:flex-row sm:items-center sm:gap-3.5 sm:rounded-full sm:py-2.5">
       <div className="flex shrink-0 items-center gap-2.5 border-border sm:border-r sm:pr-3.5">
         <Icon name="clock" size={20} aria-hidden />
         <p className="text-xs font-bold leading-snug text-foreground">
-          {formatDurationLabel(remainingSeconds)} left until the end
+          {t('remaining', { duration: common('duration', durationParts(remainingSeconds)) })}
         </p>
       </div>
 
@@ -77,7 +80,7 @@ export function LessonProgressStepper({
             />
             <li
               aria-current={step.status === 'current' ? 'step' : undefined}
-              aria-label={`${step.label}, ${step.status}`}
+              aria-label={t('step', { title: step.label, status: step.status })}
               className={cn(
                 'relative grid size-6 shrink-0 place-items-center',
                 STEP_TONE[step.status],

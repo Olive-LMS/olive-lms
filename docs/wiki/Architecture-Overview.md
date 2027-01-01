@@ -53,9 +53,9 @@ types from it.
 
 Queries return view models, not rows. `DashboardLesson` keeps four fields of
 a `Lesson` (`id`, `ordinal`, `title`, `kind`), adds the five a lesson card
-actually needs (a computed `href`, a formatted `durationLabel` and
-`scheduledLabel`, a derived `progress` and `status`), and drops the four no
-template uses (`unitId`, `subtitle`, `durationSeconds`, `required`). Shaping
+actually needs (a computed `href`, a formatted `scheduledLabel`, a derived
+`progress` and `status`), and drops the three no template uses (`unitId`,
+`subtitle`, `required`). Shaping
 the return value for the template rather than for the table is what lets the
 storage underneath change without the template noticing.
 

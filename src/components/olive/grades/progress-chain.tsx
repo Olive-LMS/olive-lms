@@ -1,17 +1,11 @@
 import { Fragment } from 'react'
+import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { CourseStart } from '@/components/olive/illustrations/course-start'
 import { CourseSummit } from '@/components/olive/illustrations/course-summit'
 import { cn } from '@/lib/utils'
 import type { UnitState } from '@/server/derive/unit-state'
 import type { ChainNode } from '@/server/queries/gradebook'
-
-const STATE_LABEL: Record<UnitState, string> = {
-  done: 'Complete',
-  current: 'In progress',
-  available: 'Available',
-  locked: 'Locked',
-}
 
 /**
  * Node fill per state, reusing `course-journey.tsx`'s colour rulings
@@ -123,6 +117,8 @@ export function ProgressChain({
   nodes: readonly ChainNode[]
   progressPercent: number
 }) {
+  const common = useTranslations('common.unitState')
+  const t = useTranslations('grades.chain')
   const first = nodes[0]
   const last = nodes[nodes.length - 1]
 
@@ -134,7 +130,13 @@ export function ProgressChain({
           <Connector solid={first?.state === 'done'} />
           {nodes.map((node, index) => (
             <Fragment key={node.id}>
-              <li aria-label={`Unit ${node.ordinal}, ${node.title}, ${STATE_LABEL[node.state]}`}>
+              <li
+                aria-label={t('unit', {
+                  ordinal: node.ordinal,
+                  title: node.title,
+                  state: common(node.state),
+                })}
+              >
                 <ChainNodeDot node={node} />
               </li>
               {index < nodes.length - 1 && <Connector solid={node.state === 'done'} />}
@@ -145,7 +147,7 @@ export function ProgressChain({
         <CourseSummit size={32} />
       </div>
       <div className="mt-3 flex justify-center">
-        <Badge variant="grey">Course progress: {progressPercent}%</Badge>
+        <Badge variant="grey">{t('progress', { progress: progressPercent / 100 })}</Badge>
       </div>
     </div>
   )

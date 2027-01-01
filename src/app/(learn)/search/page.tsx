@@ -1,13 +1,13 @@
+import { getTranslations } from 'next-intl/server'
 import { requireUser } from '@/server/auth/current-user'
 
 export default async function SearchPage() {
   await requireUser()
+  const t = await getTranslations('search')
   return (
     <>
-      <h1 className="text-[22px] font-extrabold tracking-tight">Search</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Search results across courses and content.
-      </p>
+      <h1 className="text-[22px] font-extrabold tracking-tight">{t('title')}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t('about')}</p>
     </>
   )
 }

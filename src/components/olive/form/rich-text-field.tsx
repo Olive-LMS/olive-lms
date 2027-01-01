@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
+import { useTranslations } from 'next-intl'
 import { Icon, type IconName } from '@/components/olive/icon'
+import type { Messages } from '@/i18n/catalogue'
 import type { RichText } from '@/fixtures/types'
 import { RICH_TEXT } from '@/lib/rich-text'
 import { cn } from '@/lib/utils'
 
 const LINK = /^(https?:\/\/|mailto:)/i
 
-function setLink(editor: Editor) {
+function setLink(editor: Editor, question: string) {
   const current = String(editor.getAttributes('link').href ?? '')
-  const typed = window.prompt('Link address. Leave it empty to remove the link.', current)
+  const typed = window.prompt(question, current)
   if (typed === null) return
   const text = typed.trim()
   const chain = editor.chain().focus().extendMarkRange('link')
@@ -21,51 +23,45 @@ function setLink(editor: Editor) {
 
 /** `is` names the mark or node a control turns on, when it turns one on. */
 const CONTROLS: readonly {
-  icon: IconName
-  label: string
-  run(editor: Editor): void
+  /** Also names its label, in the catalogue under `form.richText`. */
+  icon: IconName & keyof Messages['form']['richText']
+  run(editor: Editor, linkPrompt: string): void
   is?: [string, object?]
 }[] = [
-  { icon: 'bold', label: 'Bold', is: ['bold'], run: (e) => e.chain().focus().toggleBold().run() },
+  { icon: 'bold', is: ['bold'], run: (e) => e.chain().focus().toggleBold().run() },
   {
     icon: 'italic',
-    label: 'Italic',
     is: ['italic'],
     run: (e) => e.chain().focus().toggleItalic().run(),
   },
   {
     icon: 'heading',
-    label: 'Heading',
     is: ['heading', { level: 2 }],
     run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
   },
   {
     icon: 'subheading',
-    label: 'Subheading',
     is: ['heading', { level: 3 }],
     run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(),
   },
   {
     icon: 'bullets',
-    label: 'Bulleted list',
     is: ['bulletList'],
     run: (e) => e.chain().focus().toggleBulletList().run(),
   },
   {
     icon: 'numbers',
-    label: 'Numbered list',
     is: ['orderedList'],
     run: (e) => e.chain().focus().toggleOrderedList().run(),
   },
   {
     icon: 'quote',
-    label: 'Quote',
     is: ['blockquote'],
     run: (e) => e.chain().focus().toggleBlockquote().run(),
   },
-  { icon: 'link', label: 'Link', is: ['link'], run: setLink },
-  { icon: 'undo', label: 'Undo', run: (e) => e.chain().focus().undo().run() },
-  { icon: 'redo', label: 'Redo', run: (e) => e.chain().focus().redo().run() },
+  { icon: 'link', is: ['link'], run: setLink },
+  { icon: 'undo', run: (e) => e.chain().focus().undo().run() },
+  { icon: 'redo', run: (e) => e.chain().focus().redo().run() },
 ]
 
 /**
@@ -81,6 +77,7 @@ export function RichTextField({
   name: string
   defaultValue?: RichText
 }) {
+  const t = useTranslations('form.richText')
   const [value, setValue] = useState(defaultValue ? JSON.stringify(defaultValue) : '')
   const input = useRef<HTMLInputElement>(null)
   const editor = useEditor({
@@ -134,20 +131,20 @@ export function RichTextField({
       <div className="rounded-md border border-input-border bg-card">
         <div
           role="group"
-          aria-label="Formatting"
+          aria-label={t('formatting')}
           className="flex flex-wrap gap-0.5 border-b border-border p-1"
         >
-          {CONTROLS.map(({ icon, label: name, run }, i) => (
+          {CONTROLS.map(({ icon, run }, i) => (
             <button
-              key={name}
+              key={icon}
               type="button"
-              aria-label={name}
-              title={name}
+              aria-label={t(icon)}
+              title={t(icon)}
               aria-pressed={active?.[i]}
               disabled={!editor}
               // Leaves the cursor in the text, so what is typed next is not lost.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => editor && run(editor)}
+              onClick={() => editor && run(editor, t('linkPrompt'))}
               className={cn(
                 'grid size-8 place-items-center rounded-sm text-foreground hover:bg-muted',
                 active?.[i] && 'bg-secondary text-secondary-foreground hover:bg-secondary-hover',

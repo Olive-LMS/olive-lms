@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import {
@@ -14,15 +15,11 @@ import type { GradeItemView, GradeWeekView } from '@/server/derive/grade-weeks'
 
 const EM_DASH = '—'
 
-const COLUMNS = [
-  'Grade item',
-  'Grade',
-  'Range',
-  'Percentage',
-  'Status',
-  'Weightage',
-  'Feedback',
-] as const
+const COLUMNS = ['item', 'grade', 'range', 'percentage', 'status', 'weight', 'feedback'] as const
+
+/** `84.5` → `85%`. */
+const percent = (format: ReturnType<typeof useFormatter>, outOf100: number) =>
+  format.number(Math.round(outOf100) / 100, { style: 'percent' })
 
 /**
  * Cell padding shared by every header and data cell: the design's `10px 8px`
@@ -74,6 +71,7 @@ export function gradeWeekAccordionValue(weekNumber: number): string {
  * verdict badge" block rather than asserted here and left to drift.
  */
 function WeekVerdict({ isPassing }: { isPassing: boolean | null }) {
+  const t = useTranslations('grades.week')
   if (isPassing === null) return null
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-foreground">
@@ -88,7 +86,7 @@ function WeekVerdict({ isPassing }: { isPassing: boolean | null }) {
       >
         <Icon name={isPassing ? 'check' : 'x'} size={12} strokeWidth={3} />
       </span>
-      {isPassing ? 'Passed' : 'Not passed'}
+      {t(isPassing ? 'passed' : 'notPassed')}
     </span>
   )
 }
@@ -118,11 +116,12 @@ function WeekVerdict({ isPassing }: { isPassing: boolean | null }) {
  * an `<img>` with no bitmap behind it.
  */
 function ItemVerdict({ isPassing }: { isPassing: boolean | null }) {
+  const t = useTranslations('grades.week')
   if (isPassing === null) return <span>{EM_DASH}</span>
   return (
     <span
       role="img"
-      aria-label={isPassing ? 'Passed' : 'Not passed'}
+      aria-label={t(isPassing ? 'passed' : 'notPassed')}
       className={cn(
         'grid size-[18px] place-items-center rounded-full',
         isPassing
@@ -136,6 +135,8 @@ function ItemVerdict({ isPassing }: { isPassing: boolean | null }) {
 }
 
 function GradeItemRow({ item, handInHref }: { item: GradeItemView; handInHref?: string }) {
+  const t = useTranslations('grades.week')
+  const format = useFormatter()
   return (
     <TableRow>
       <TableCell className={TD_CLASS}>
@@ -148,16 +149,18 @@ function GradeItemRow({ item, handInHref }: { item: GradeItemView; handInHref?: 
         )}
       </TableCell>
       <TableCell className={TD_CLASS}>
-        {item.points === null ? 'Not yet graded' : item.points}
+        {item.points === null ? t('ungraded') : format.number(item.points)}
       </TableCell>
-      <TableCell className={TD_CLASS}>{item.rangeLabel}</TableCell>
+      <TableCell className={TD_CLASS}>{t('range', { possible: item.pointsPossible })}</TableCell>
       <TableCell className={TD_CLASS}>
-        {item.percent === null ? EM_DASH : `${Math.round(item.percent)}%`}
+        {item.percent === null ? EM_DASH : percent(format, item.percent)}
       </TableCell>
       <TableCell className={TD_CLASS}>
         <ItemVerdict isPassing={item.isPassing} />
       </TableCell>
-      <TableCell className={TD_CLASS}>{item.weightLabel}</TableCell>
+      <TableCell className={TD_CLASS}>
+        {format.number(item.weight / 100, { style: 'percent', maximumFractionDigits: 2 })}
+      </TableCell>
       <TableCell className={TD_CLASS}>{item.feedback ?? EM_DASH}</TableCell>
     </TableRow>
   )
@@ -211,6 +214,8 @@ export function GradeWeek({
   /** By item id, for the items work is handed in for. */
   handInHrefs?: Record<string, string>
 }) {
+  const t = useTranslations('grades.week')
+  const format = useFormatter()
   const value = gradeWeekAccordionValue(week.weekNumber)
 
   return (
@@ -219,10 +224,10 @@ export function GradeWeek({
       className="rounded-md border-b-0 bg-muted px-[18px] py-3 data-[state=open]:bg-border"
     >
       <AccordionTrigger className="gap-2.5 py-0 text-sm font-bold text-foreground [&>svg]:order-first">
-        <span>{`Week ${week.weekNumber}`}</span>
+        <span>{t('title', { number: week.weekNumber })}</span>
         <span className="ml-auto flex shrink-0 items-center gap-3.5">
           <span className="text-[13px] font-bold text-foreground">
-            {week.percent === null ? EM_DASH : `${Math.round(week.percent)}%`}
+            {week.percent === null ? EM_DASH : percent(format, week.percent)}
           </span>
           <WeekVerdict isPassing={week.isPassing} />
         </span>
@@ -234,7 +239,7 @@ export function GradeWeek({
               <TableRow>
                 {COLUMNS.map((column) => (
                   <TableHead key={column} className={TH_CLASS}>
-                    {column}
+                    {t(`columns.${column}`)}
                   </TableHead>
                 ))}
               </TableRow>

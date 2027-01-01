@@ -46,43 +46,37 @@ export function formatCueTime(seconds: number): string {
     : `${paddedMinutes}:${paddedSeconds}`
 }
 
-/** `1 min`, `2 mins`: the unit is singular for a count of exactly one. */
-function count(n: number, unit: string): string {
-  return `${n} ${unit}${n === 1 ? '' : 's'}`
+/** What the message `common.duration` says in words: `40 min`, `1 hr 30 mins`. */
+export function durationParts(seconds: number): { hours: number; minutes: number } {
+  const totalMinutes = Math.round(Math.max(0, seconds) / 60)
+  return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 }
 }
 
-/** A duration as prose: `40 min`, `1 hr`, `1 hr 30 mins`. */
-export function formatDurationLabel(seconds: number): string {
-  const totalMinutes = Math.round(Math.max(0, seconds) / 60)
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  if (hours === 0) return `${minutes} min`
-  if (minutes === 0) return `${hours} hr`
-  return `${hours} hr ${count(minutes, 'min')}`
-}
+/** What the message `common.ago` says in words: `Just now`, `5 mins ago`, `Yesterday`. */
+export type Ago = { unit: 'now' | 'minute' | 'hour' | 'yesterday' | 'day'; count: number }
 
 /**
  * How long ago `iso` was, relative to `now` rather than the system clock — the
- * same pair of instants must produce the same label wherever this runs. Past
+ * same pair of instants must produce the same answer wherever this runs. Past
  * the first day, the answer depends on which calendar day each instant falls
  * on, so both are read through `getUTC*` fields, never the local-time ones:
  * a formatter that consulted local time would put "Yesterday" on a different
  * real day depending on which side of midnight the reader's timezone sits.
  */
-export function formatRelative(iso: string, now: string): string {
+export function timeSince(iso: string, now: string): Ago {
   const then = new Date(iso)
   const current = new Date(now)
   const diffMs = Math.max(0, current.getTime() - then.getTime())
   const diffMinutes = Math.floor(diffMs / MINUTE_MS)
-  if (diffMinutes < 1) return 'Just now'
-  if (diffMinutes < 60) return `${count(diffMinutes, 'min')} ago`
+  if (diffMinutes < 1) return { unit: 'now', count: 0 }
+  if (diffMinutes < 60) return { unit: 'minute', count: diffMinutes }
 
   const diffHours = Math.floor(diffMs / HOUR_MS)
-  if (diffHours < 24) return `${count(diffHours, 'hour')} ago`
+  if (diffHours < 24) return { unit: 'hour', count: diffHours }
 
   const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
   const diffDays = Math.round((utcDay(current) - utcDay(then)) / DAY_MS)
-  return diffDays === 1 ? 'Yesterday' : `${diffDays} days ago`
+  return { unit: diffDays === 1 ? 'yesterday' : 'day', count: diffDays }
 }
 
 /**
@@ -117,13 +111,13 @@ export function formatDeadline(iso: string): string {
 
 /**
  * Which week of the term `now` falls in, and that week's date span:
- * `Week 7 · May 18–24`. Weeks run Monday–Sunday from the term's start date.
+ * `7` and `May 18–24`. Weeks run Monday–Sunday from the term's start date.
  * `termStartsOn` is a bare date with no time-of-day, so it is parsed as UTC
  * midnight rather than local midnight, and every field pulled from either
  * date is a `getUTC*` accessor — reading it through local time could shift
  * which calendar day the term start, or `now`, lands on.
  */
-export function formatWeekLabel(termStartsOn: string, now: string): string {
+export function weekOfTerm(termStartsOn: string, now: string): { number: number; dates: string } {
   const start = new Date(`${termStartsOn}T00:00:00.000Z`)
   const current = new Date(now)
   const startDayMs = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())
@@ -133,7 +127,7 @@ export function formatWeekLabel(termStartsOn: string, now: string): string {
   const weekStartMs = startDayMs + weekIndex * 7 * DAY_MS
   const weekEndMs = weekStartMs + 6 * DAY_MS
 
-  return `Week ${weekIndex + 1} · ${formatDateSpan(weekStartMs, weekEndMs)}`
+  return { number: weekIndex + 1, dates: formatDateSpan(weekStartMs, weekEndMs) }
 }
 
 /** `May 18–24`, or `May 25–Jun 1` across a month boundary. Both ends are days in UTC. */

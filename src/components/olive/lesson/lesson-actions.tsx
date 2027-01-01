@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { ActionButton } from '@/components/olive/form/action-button'
 import { Icon } from '@/components/olive/icon'
 import { Button } from '@/components/ui/button'
@@ -16,34 +17,35 @@ export function LessonActions({
   nextHref: string | null
   completed: boolean
 }) {
+  const t = useTranslations('lesson.actions')
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button asChild size="sm">
         <Link href={courseHref}>
           <Icon name="caret-left" size={12} aria-hidden />
-          Back to unit
+          {t('back')}
         </Link>
       </Button>
       {completed ? (
         <>
           <span className="inline-flex items-center gap-1.5 px-2 text-xs font-bold text-foreground">
             <Icon name="check-c" size={16} className="text-primary-strong" aria-hidden />
-            Completed
+            {t('completed')}
           </span>
           <ActionButton action={reopenLesson} values={{ lessonId }} variant="ghost" size="sm">
-            Mark not complete
+            {t('reopen')}
           </ActionButton>
         </>
       ) : (
         <ActionButton action={completeLesson} values={{ lessonId }} variant="olive" size="sm">
-          Mark complete
+          {t('complete')}
           <Icon name="check" size={12} aria-hidden />
         </ActionButton>
       )}
       {nextHref && (
         <Button asChild size="sm" variant={completed ? 'olive' : 'default'}>
           <Link href={nextHref}>
-            Next lesson
+            {t('next')}
             <Icon name="caret-right" size={12} aria-hidden />
           </Link>
         </Button>

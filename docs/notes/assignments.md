@@ -77,7 +77,7 @@ of our own, which a page on another site cannot send without permission.
 
 **Public surface:** `GET /api/files/<id>` in `src/app/api/files/[file]/route.ts`;
 `readableFile` from `src/server/files/files.ts`; `IMAGE_TYPES`, `fileHref` and
-`formatBytes` from `src/lib/files.ts`; `FileLink` in
+`fileSize` from `src/lib/files.ts`; `FileLink` in
 `src/components/olive/file-link.tsx`; `byteRange` from
 `src/server/files/byte-range.ts`.
 

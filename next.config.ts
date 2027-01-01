@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import createNextIntlPlugin from 'next-intl/plugin'
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: import.meta.dirname,
@@ -9,4 +10,5 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: { '*': ['node_modules/.pnpm/typescript@*/**'] },
 }
 
-export default nextConfig
+/** Finds what it needs for each request in `src/i18n/request.ts`. */
+export default createNextIntlPlugin()(nextConfig)

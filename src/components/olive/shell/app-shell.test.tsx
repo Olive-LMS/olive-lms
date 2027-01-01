@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@/test/render'
 import { ADMIN_NAV, EDUCATOR_NAV, LEARNER_NAV } from './nav-config'
 import { AppShell } from './app-shell'
 

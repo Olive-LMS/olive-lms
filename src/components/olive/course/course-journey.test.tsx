@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@/test/render'
 import { CourseJourney } from './course-journey'
 import type { JourneyUnit } from '@/server/queries/course-detail'
 
@@ -55,7 +55,7 @@ const units: readonly JourneyUnit[] = [
     detail: {
       label: 'Introduction to Psychology',
       description: 'Carl Jung and Psychoanalytics',
-      badge: 'Practice',
+      kind: 'practice',
       href: '/courses/crs_psy101/units/unit_psy101_6/lessons/lsn_psy101_6_2',
     },
     lessons: [

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { useTranslations } from 'next-intl'
 import { toCaptions, type Cue } from '@/lib/transcript'
 import { parseVideoLink, type VideoSource } from '@/lib/video-link'
 import { savePosition } from '@/server/learning/lesson-actions'
@@ -48,6 +49,7 @@ export function LessonVideo({
   startAt?: number
   cues: readonly Cue[]
 }) {
+  const t = useTranslations('lesson.video')
   const source = parseVideoLink(url)
   const isFile = source?.provider === 'file'
   const context = useLessonVideo()
@@ -148,7 +150,7 @@ export function LessonVideo({
   if (!source || failed) {
     return (
       <p role="alert" className="rounded-lg bg-card p-5 text-sm text-foreground shadow-card-lg">
-        This video couldn’t be loaded.
+        {t('failed')}
       </p>
     )
   }
@@ -204,7 +206,7 @@ export function LessonVideo({
           className="absolute inset-0 size-full object-contain"
           {...events}
         >
-          {captionTrack && <track kind="captions" label="Transcript" src={captionTrack} />}
+          {captionTrack && <track kind="captions" label={t('captionTrack')} src={captionTrack} />}
         </video>
       )}
     </VideoStage>

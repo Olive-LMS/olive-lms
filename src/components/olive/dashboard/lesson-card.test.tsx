@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { LessonCard } from './lesson-card'
@@ -11,7 +11,7 @@ const lesson: DashboardLesson = {
   ordinal: 2,
   title: 'Introduction to Psychology',
   scheduledLabel: '7pm, 18 May',
-  durationLabel: '40 min',
+  durationSeconds: 2400,
   status: 'available',
   progress: 0,
   kind: 'video',
@@ -21,6 +21,11 @@ describe('LessonCard', () => {
   it('links to the lesson', () => {
     render(<LessonCard lesson={lesson} />)
     expect(screen.getByRole('link')).toHaveAttribute('href', lesson.href)
+  })
+
+  it('says how long the lesson takes', () => {
+    render(<LessonCard lesson={lesson} />)
+    expect(screen.getByText('40 min')).toBeInTheDocument()
   })
 
   it('sizes the progress rail to the derived percentage', () => {

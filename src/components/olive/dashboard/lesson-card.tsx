@@ -1,16 +1,12 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { LESSON_KIND_ICON } from '@/components/olive/lesson-kind-icon'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { durationParts } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DashboardLesson } from '@/server/queries/dashboard'
-
-const STATUS_LABEL: Record<DashboardLesson['status'], string> = {
-  complete: 'Complete',
-  'in-progress': 'In progress',
-  available: 'Available',
-}
 
 /**
  * The disc behind a lesson kind's glyph. A lesson kind has no fixed colour in
@@ -64,7 +60,10 @@ export function LessonCard({
   lesson: DashboardLesson
   variant?: 'default' | 'receded'
 }) {
-  const accessibleName = `Lesson ${lesson.ordinal}, ${lesson.title}, ${STATUS_LABEL[lesson.status]}`
+  const common = useTranslations('common')
+  const t = useTranslations('dashboard.lesson')
+  const status = t(`status.${lesson.status}`)
+  const accessibleName = t('name', { ordinal: lesson.ordinal, title: lesson.title, status })
 
   if (variant === 'receded') {
     return (
@@ -74,7 +73,7 @@ export function LessonCard({
         className="flex items-center gap-2.5 rounded-md bg-muted px-3.5 py-2.5 transition-transform hover:-translate-y-px"
       >
         <Badge variant="dark" className="shrink-0">
-          Lesson {lesson.ordinal}
+          {t('number', { ordinal: lesson.ordinal })}
         </Badge>
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           {lesson.title}
@@ -94,17 +93,17 @@ export function LessonCard({
       {lesson.progress > 0 && (
         <Progress
           value={lesson.progress}
-          aria-label={`Lesson ${lesson.progress}% complete`}
+          aria-label={t('progress', { progress: lesson.progress / 100 })}
           className="mb-2.5 h-[3px]"
         />
       )}
       <div className="mb-2 flex items-center justify-between gap-1.5">
-        <Badge variant="dark">Lesson {lesson.ordinal}</Badge>
+        <Badge variant="dark">{t('number', { ordinal: lesson.ordinal })}</Badge>
         <div className="flex items-center gap-2">
           {showStatus && (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground-subtle">
               <Icon name="info" size={11} aria-hidden />
-              {STATUS_LABEL[lesson.status]}
+              {status}
             </span>
           )}
           <span
@@ -125,7 +124,7 @@ export function LessonCard({
         </span>
         <span className="flex items-center gap-1.5">
           <Icon name="clock" size={12} strokeWidth={2} aria-hidden />
-          {lesson.durationLabel}
+          {common('duration', durationParts(lesson.durationSeconds))}
         </span>
       </div>
     </Link>

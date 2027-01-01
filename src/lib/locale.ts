@@ -29,3 +29,11 @@ export function canonicalLocale(tag: string): string | null {
     return null
   }
 }
+
+/** `getTextInfo` is in the runtime and not yet in TypeScript's own types. */
+type TextInfo = { getTextInfo(): { direction: 'ltr' | 'rtl' } }
+
+/** Which way a locale is written: `rtl` for Arabic, Hebrew, Persian and Urdu. */
+export function directionOf(locale: string): 'ltr' | 'rtl' {
+  return (new Intl.Locale(locale) as Intl.Locale & TextInfo).getTextInfo().direction
+}

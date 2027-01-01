@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Icon } from './icon'
 import { THEME_KEY } from './theme'
@@ -29,11 +30,12 @@ function choose(dark: boolean) {
  * of the navigation rail, or an item in the compact bottom bar.
  */
 export function ThemeToggle({ placement = 'page' }: { placement?: 'page' | 'rail' | 'bar' }) {
+  const t = useTranslations('shell.theme')
   const dark = useSyncExternalStore(subscribe, isDark, () => false)
   const icon = dark ? 'flame' : 'leaf'
   const props = {
     type: 'button',
-    'aria-label': 'Dark mode',
+    'aria-label': t('label'),
     'aria-pressed': dark,
     onClick: () => choose(!dark),
   } as const
@@ -56,7 +58,7 @@ export function ThemeToggle({ placement = 'page' }: { placement?: 'page' | 'rail
         className="flex flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold tracking-[0.2px] text-muted-foreground-subtle transition-colors hover:text-foreground"
       >
         <Icon name={icon} size={20} />
-        <span>Dark</span>
+        <span>{t('short')}</span>
       </button>
     )
   }
@@ -64,7 +66,7 @@ export function ThemeToggle({ placement = 'page' }: { placement?: 'page' | 'rail
   return (
     <Button {...props} variant="outline" size="sm">
       <Icon name={icon} size={14} />
-      Dark
+      {t('short')}
     </Button>
   )
 }

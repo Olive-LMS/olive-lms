@@ -8,7 +8,7 @@ import { computeCourseGrade } from '@/server/grading/compute'
 import { assessmentFor } from './assessment'
 import { getAssignments, type AssignmentRow } from './assignment'
 import { courseStanding, isEnrolled } from './enrollment'
-import { formatRelative } from '@/lib/format'
+import { timeSince, type Ago } from '@/lib/format'
 import { lessonHref } from '@/lib/routes'
 import type { ActivityRowView } from './dashboard'
 
@@ -17,11 +17,11 @@ export type JourneyUnit = {
   ordinal: number
   title: string
   state: UnitState
-  detail: { label: string; description: string; badge: string; href: string } | null
+  detail: { label: string; description: string; kind: LessonKind; href: string } | null
   lessons: { id: string; title: string; kind: LessonKind; href: string; completed: boolean }[]
 }
 
-export type TeamworkView = { id: string; body: string; agoLabel: string; actorName: string }
+export type TeamworkView = { id: string; body: string; ago: Ago; actorName: string }
 
 export type CourseDetailView = {
   id: string
@@ -38,13 +38,6 @@ export type CourseDetailView = {
 
 /** How many rows each side list shows. */
 const FEED_LIMIT = 10
-
-const LESSON_KIND_BADGE: Record<Lesson['kind'], string> = {
-  video: 'Video',
-  reading: 'Reading',
-  practice: 'Practice',
-  quiz: 'Quiz',
-}
 
 /** A unit's first lesson, in ordinal order, the learner has not completed. */
 function firstIncompleteLesson(
@@ -95,7 +88,7 @@ export async function getCourseDetail(
         detail = {
           label: next.title,
           description: next.subtitle,
-          badge: LESSON_KIND_BADGE[next.kind],
+          kind: next.kind,
           href: lessonHref(course.id, unit.id, next.id),
         }
       }
@@ -143,7 +136,7 @@ export async function getCourseDetail(
   const teamwork: TeamworkView[] = teamworkRows.map(({ event, actorName }) => ({
     id: event.id,
     body: event.body,
-    agoLabel: formatRelative(event.occurredAt, now),
+    ago: timeSince(event.occurredAt, now),
     actorName,
   }))
 
@@ -164,7 +157,7 @@ export async function getCourseDetail(
   const updates: ActivityRowView[] = updateRows.map((event) => ({
     id: event.id,
     body: event.body,
-    agoLabel: formatRelative(event.occurredAt, now),
+    ago: timeSince(event.occurredAt, now),
     kind: event.kind,
     href: '/notifications',
   }))

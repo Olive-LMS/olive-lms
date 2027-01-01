@@ -1,0 +1,14 @@
+{
+  "title": "My course list",
+  "count": "{count, plural, one {# course} other {# courses}}",
+  "countInTerm": "{count, plural, one {# course} other {# courses}} · {term}",
+  "empty": "Courses will show up here once you’re enrolled.",
+  "filter": "Filter by course code",
+  "all": "All courses",
+  "list": "Enrolled courses",
+  "row": {
+    "open": "Go to course",
+    "openNamed": "Open {name}",
+    "unit": "Unit {ordinal, number}"
+  }
+}

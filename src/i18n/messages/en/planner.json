@@ -1,0 +1,26 @@
+{
+  "title": "Planner",
+  "view": {
+    "week": "Week",
+    "day": "Day"
+  },
+  "filter": {
+    "label": "Filter events",
+    "all": "All",
+    "lecture": "Lectures",
+    "lab": "Labs",
+    "exam": "Exams"
+  },
+  "weekOf": "Week of {start} – {end}",
+  "emptyDay": "Nothing scheduled today.",
+  "emptyWeek": "Nothing scheduled this week.",
+  "event": {
+    "name": "{time}, {kind}, {title}, {course}",
+    "kind": {
+      "lecture": "Lecture",
+      "lab": "Lab",
+      "exam": "Exam",
+      "assignment-due": "Assignment"
+    }
+  }
+}

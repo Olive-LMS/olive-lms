@@ -1,9 +1,13 @@
+import { getTranslations } from 'next-intl/server'
 import { IMAGE_TYPES } from '@/lib/files'
 import { getStorage } from '@/server/adapters/storage'
 import { getCurrentUser } from '@/server/auth/current-user'
 import { requestNow } from '@/server/clock'
 import { byteRange } from '@/server/files/byte-range'
 import { readableFile } from '@/server/files/files'
+
+const missing = async () =>
+  new Response((await getTranslations('common'))('fileNotFound'), { status: 404 })
 
 /** A file, for someone who may read it. Everybody else is told there is none. */
 export async function GET(
@@ -12,7 +16,7 @@ export async function GET(
 ): Promise<Response> {
   const user = await getCurrentUser()
   const file = user && (await readableFile(user, (await params).file, requestNow()))
-  if (!file) return new Response('Not found', { status: 404 })
+  if (!file) return missing()
 
   // A file never changes, so its id is enough to tell a browser that the copy
   // it holds is current. It still has to ask, which is when access is checked.
@@ -36,7 +40,7 @@ export async function GET(
     return new Response(null, { status: 416, headers })
   }
   const body = await getStorage().get(file.id, range ?? undefined)
-  if (!body) return new Response('Not found', { status: 404 })
+  if (!body) return missing()
   if (range) headers.set('content-range', `bytes ${range.start}-${range.end}/${file.size}`)
 
   const shown = IMAGE_TYPES.includes(file.contentType)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen } from '@/test/render'
 import { Icon, type IconName } from '@/components/olive/icon'
 import { LessonProgressStepper } from './lesson-progress-stepper'
 import type { StepperStep } from '@/server/queries/lesson'
@@ -85,7 +85,7 @@ describe('LessonProgressStepper', () => {
     ).toBeInTheDocument()
   })
 
-  it('reads the remaining time as prose built from formatDurationLabel', () => {
+  it('reads the remaining time as prose built from the seconds left', () => {
     render(<LessonProgressStepper steps={steps} remainingSeconds={5382} />)
     expect(screen.getByText('1 hr 30 mins left until the end')).toBeInTheDocument()
   })

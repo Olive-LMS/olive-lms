@@ -67,8 +67,8 @@ sanitizer to keep current.
 **Audience:** Contributors changing the player or adding a place videos can come
 from.
 
-**Public surface:** `LessonVideo`, and `LessonVideoProvider`, `useLessonVideo`
-and `SeekButton` from `video-context.tsx`, all in `src/components/olive/lesson/`;
+**Public surface:** `LessonVideo`, `SeekButton`, and `LessonVideoProvider` and
+`useLessonVideo` from `video-context.tsx`, all in `src/components/olive/lesson/`;
 `parseVideoLink` and `webAddress` from `src/lib/video-link.ts`; `parseTranscript`
 and `toCaptions` from `src/lib/transcript.ts`; `savePosition`.
 

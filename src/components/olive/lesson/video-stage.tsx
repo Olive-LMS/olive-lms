@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { useFormatter, useTranslations } from 'next-intl'
 import { Icon } from '@/components/olive/icon'
 import { formatClock } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -86,6 +87,8 @@ export function VideoStage({
   speed = 1,
   onSpeed,
 }: VideoStageProps) {
+  const t = useTranslations('lesson.video')
+  const format = useFormatter()
   const frame = useRef<HTMLDivElement>(null)
   const toggle = playing ? onPause : onPlay
 
@@ -180,7 +183,7 @@ export function VideoStage({
             <div className="absolute inset-x-3 bottom-3 z-[2] flex items-center gap-2 rounded-full bg-video-scrim sm:gap-3 px-3 py-2 text-video-scrim-foreground">
               <button
                 type="button"
-                aria-label={playing ? 'Pause' : 'Play'}
+                aria-label={t(playing ? 'pause' : 'play')}
                 onClick={toggle}
                 className={CONTROL_CLASS}
               >
@@ -194,11 +197,14 @@ export function VideoStage({
               <div
                 role="slider"
                 tabIndex={0}
-                aria-label="Video progress"
+                aria-label={t('progress')}
                 aria-valuemin={0}
                 aria-valuemax={duration}
                 aria-valuenow={currentTime}
-                aria-valuetext={`${formatClock(currentTime)} of ${formatClock(duration)}`}
+                aria-valuetext={t('position', {
+                  current: formatClock(currentTime),
+                  total: formatClock(duration),
+                })}
                 onKeyDown={handleKeyDown}
                 onClick={handleRailClick}
                 className="relative h-[5px] flex-1 cursor-pointer rounded-[3px] bg-white/15 focus-visible:outline-video-scrim-foreground"
@@ -220,7 +226,7 @@ export function VideoStage({
               {onCaptions && (
                 <button
                   type="button"
-                  aria-label="Captions"
+                  aria-label={t('captions')}
                   aria-pressed={captions}
                   onClick={() => onCaptions(!captions)}
                   className={cn(
@@ -234,17 +240,17 @@ export function VideoStage({
               {onSpeed && (
                 <button
                   type="button"
-                  aria-label={`Speed, ${speed}×`}
+                  aria-label={t('speed', { speed })}
                   onClick={() => onSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
                   className={cn(CONTROL_CLASS, 'hidden w-9 text-[11px] font-bold sm:grid')}
                 >
-                  {speed}×
+                  {format.number(speed)}×
                 </button>
               )}
               {onMute && (
                 <button
                   type="button"
-                  aria-label={muted ? 'Unmute' : 'Mute'}
+                  aria-label={t(muted ? 'unmute' : 'mute')}
                   onClick={() => onMute(!muted)}
                   className={CONTROL_CLASS}
                 >
@@ -253,7 +259,7 @@ export function VideoStage({
               )}
               <button
                 type="button"
-                aria-label="Full screen"
+                aria-label={t('fullScreen')}
                 onClick={toggleFullScreen}
                 className={CONTROL_CLASS}
               >

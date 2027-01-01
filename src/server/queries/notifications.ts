@@ -2,14 +2,14 @@ import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { notifications } from '@/db/schema'
 import type { NotificationKind } from '@/fixtures/types'
-import { formatRelative } from '@/lib/format'
+import { timeSince, type Ago } from '@/lib/format'
 
 export type NotificationView = {
   id: string
   kind: NotificationKind
   body: string
   href: string
-  timeLabel: string
+  ago: Ago
   isUnread: boolean
 }
 
@@ -51,7 +51,7 @@ export async function getNotifications(userId: string, now: string): Promise<Not
       kind: n.kind,
       body: n.body,
       href: n.href,
-      timeLabel: formatRelative(n.occurredAt, now),
+      ago: timeSince(n.occurredAt, now),
       isUnread: n.readAt === null,
     })),
     unreadCount,

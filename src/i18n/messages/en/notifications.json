@@ -1,0 +1,8 @@
+{
+  "title": "Notifications",
+  "unread": "Unread.",
+  "empty": {
+    "title": "You're all caught up!",
+    "body": "New notifications will show up here as they happen."
+  }
+}

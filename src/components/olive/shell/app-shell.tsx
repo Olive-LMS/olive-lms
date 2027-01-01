@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { AppHeader } from './app-header'
 import { Fab } from './fab'
 import { MobileNav } from './mobile-nav'
@@ -25,13 +26,14 @@ export function AppShell({
   unread: number
   children: React.ReactNode
 }) {
+  const t = useTranslations('shell')
   return (
     <div className="relative grid min-h-screen grid-cols-1 grid-rows-[var(--header-h)_1fr] bg-card md:grid-cols-[var(--sidebar-w)_1fr]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-bold"
       >
-        Skip to main content
+        {t('skipToContent')}
       </a>
       <div className="hidden md:contents">
         <SidebarRail nav={nav} />
@@ -44,7 +46,7 @@ export function AppShell({
       </main>
       <MobileNav nav={nav} />
       <Fab />
-      <Toaster />
+      <Toaster containerAriaLabel={t('toasts')} />
     </div>
   )
 }

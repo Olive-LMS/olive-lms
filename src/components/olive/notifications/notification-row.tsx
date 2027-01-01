@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { Icon, type IconName } from '@/components/olive/icon'
 import { cn } from '@/lib/utils'
 import type { NotificationKind } from '@/fixtures/types'
@@ -89,6 +90,8 @@ const KIND_STYLE: Record<NotificationKind, { icon: IconName; circle: string; gly
  * of leaving it quietly wrong.
  */
 export function NotificationRow({ row }: { row: NotificationView }) {
+  const common = useTranslations('common')
+  const t = useTranslations('notifications')
   const style = KIND_STYLE[row.kind]
 
   return (
@@ -108,7 +111,7 @@ export function NotificationRow({ row }: { row: NotificationView }) {
       </span>
 
       <span className="flex min-w-0 flex-col gap-0.5">
-        {row.isUnread && <span className="sr-only">Unread. </span>}
+        {row.isUnread && <span className="sr-only">{t('unread')} </span>}
         <span
           className={cn(
             'text-xs leading-relaxed text-foreground',
@@ -118,7 +121,7 @@ export function NotificationRow({ row }: { row: NotificationView }) {
           {row.body}
         </span>
         <span className="text-[10px] font-semibold tracking-wide text-muted-foreground-subtle">
-          {row.timeLabel}
+          {common('ago', row.ago)}
         </span>
       </span>
 

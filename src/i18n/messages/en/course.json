@@ -1,0 +1,32 @@
+{
+  "courseList": "My course list",
+  "sections": {
+    "label": "Course sections",
+    "overview": "Overview",
+    "syllabus": "Syllabus",
+    "gradeBook": "Grade book",
+    "resources": "Resources"
+  },
+  "standing": "{progress, number, percent} complete",
+  "standingWithGrade": "{progress, number, percent} complete · Grade <b>{letter}</b>",
+  "journey": {
+    "title": "Course journey",
+    "start": "Course start",
+    "end": "Course complete",
+    "unit": "Unit {ordinal, number}, {title}, {state}",
+    "open": "Start",
+    "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+    "lessonsIn": "in {unit}",
+    "completed": ", completed",
+    "kind": {
+      "video": "Video",
+      "reading": "Reading",
+      "practice": "Practice",
+      "quiz": "Quiz"
+    }
+  },
+  "assignments": "Assignments",
+  "due": "Due {date}",
+  "teamwork": "Teamwork",
+  "updates": "Course updates"
+}

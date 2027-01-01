@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl'
 import { ActionForm } from '@/components/olive/form/action-form'
 import { Field } from '@/components/olive/form/field'
 import { FileField } from '@/components/olive/form/file-field'
@@ -8,31 +9,26 @@ import { handIn } from '@/server/learning/assignment-actions'
 
 /** Where a student puts their work, with a place for each kind this assignment takes. */
 export function HandInForm({ assignment, maxMb }: { assignment: AssignmentView; maxMb: number }) {
+  const t = useTranslations('assignment.handIn')
   const { itemId, courseId, accepts, attempts } = assignment
   return (
     <ActionForm
       action={handIn}
       hidden={{ itemId, attempt: String(attempts.length + 1) }}
-      submitLabel={attempts.length === 0 ? 'Hand in' : 'Hand in again'}
+      submitLabel={t(attempts.length === 0 ? 'submit' : 'submitAgain')}
       adds
     >
-      {accepts.text && <RichTextField label="Your answer" name="body" />}
+      {accepts.text && <RichTextField label={t('answer')} name="body" />}
       {accepts.link && (
-        <Field
-          label="Link"
-          name="link"
-          type="url"
-          required={false}
-          hint="Starting with https://. Check that your teacher is allowed to open it."
-        />
+        <Field label={t('link')} name="link" type="url" required={false} hint={t('linkHint')} />
       )}
       {accepts.files && (
         <FileField
-          label="Files"
+          label={t('files')}
           courseId={courseId}
           maxMb={maxMb}
           max={MAX_FILES}
-          hint={`Up to ${MAX_FILES} files, ${maxMb} MB each.`}
+          hint={t('filesHint', { max: MAX_FILES, limit: maxMb })}
         />
       )}
     </ActionForm>
