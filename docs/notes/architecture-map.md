@@ -23,7 +23,7 @@ LikeC4's MCP server: `npx -y @likec4/mcp`.
 everything uses it. `declared` means an adapter interface with nothing behind it,
 and `unused` means code that works and that nothing calls; both tags fail the
 tests once they stop being true. `pnpm map` downloads the viewer, which declares
-Node 22.24 or later and also runs on Node 20.
+Node 22.24 or later, a floor every release in this repository's range clears.
 **Why it is this way:** `docs/adr/0008-architecture-as-code.md`.
 **Wiki page this feeds:** Architecture-Map.md
 
