@@ -23,7 +23,10 @@ late, whether another is allowed and whether one is missing are worked out from
 the times, never stored, so moving a due date changes all three at once.
 
 The operation leaves out a kind of work the assignment does not take, and then
-refuses when nothing is left. The attempts are counted while the student's
+refuses when nothing is left. An answer without a word in it is no answer, so a
+file or a link can be handed in beside it. An answer that cannot be read refuses
+the whole hand-in, whatever is beside it, because leaving it out would lose what
+the student wrote. The attempts are counted while the student's
 enrollment is held, and the files are claimed in the same transaction, so a
 hand-in is stored whole or not at all.
 

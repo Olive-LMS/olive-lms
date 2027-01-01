@@ -117,16 +117,17 @@ describe('work that is wrong in itself', () => {
       'assignment.handIn.nothing',
     ],
     ['half a link', { itemId: PROPOSAL, link: 'example.com/a' }, 'assignment.handIn.badLink'],
+    ['an answer of nothing but space', { body: doc(' \n ') }, 'assignment.handIn.nothing'],
     [
-      'an empty answer',
-      { itemId: PROPOSAL, link: 'https://example.com', body: doc(' ') },
-      'assignment.handIn.badAnswer',
+      'an answer that is not text, beside a link',
+      {
+        itemId: PROPOSAL,
+        link: 'https://example.com',
+        body: { type: 'script' } as unknown as RichText,
+      },
+      'assignment.handIn.answerUnreadable',
     ],
-    [
-      'an answer that is not text',
-      { body: { type: 'script' } as unknown as RichText },
-      'assignment.handIn.badAnswer',
-    ],
+    ['an answer left undefined', { body: undefined }, 'assignment.handIn.answerUnreadable'],
     [
       'too many files',
       { fileIds: Array.from({ length: 21 }, (_, i) => `file_${i}`) },
@@ -139,6 +140,15 @@ describe('work that is wrong in itself', () => {
   ])('is refused: %s', (_what, work, message, values) =>
     refuses({ code: 'invalid', message, values }, work),
   )
+})
+
+describe('an answer with no words', () => {
+  it('is left out, and what is beside it handed in', async () => {
+    const work = written(
+      await give({ itemId: PROPOSAL, attempt: 3, body: doc(' '), link: 'https://example.com/a' }),
+    )
+    expect(work.body).toBeNull()
+  })
 })
 
 describe('work that cannot be taken now', () => {

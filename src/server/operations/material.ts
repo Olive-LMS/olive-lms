@@ -5,7 +5,7 @@ import { lessonBlocks, transcriptCues } from '@/db/schema'
 import type { LessonBlockContent, RichText } from '@/fixtures/types'
 import { getEnv } from '@/lib/env'
 import { IMAGE_TYPES } from '@/lib/files'
-import { parseRichText } from '@/lib/rich-text'
+import { readRichText, type RichTextProblem } from '@/lib/rich-text'
 import { parseTranscript } from '@/lib/transcript'
 import { parseVideoLink, webAddress } from '@/lib/video-link'
 import { claimFiles } from '@/server/files/files'
@@ -28,8 +28,8 @@ export type Cue = typeof transcriptCues.$inferSelect
 const typedBlock = z.discriminatedUnion(
   'kind',
   [
-    /** Formatted text, or null when there is none. */
-    z.object({ kind: z.literal('text'), doc: z.custom<RichText>().nullable() }),
+    /** Formatted text, as a document or as the JSON an editor sends for one, or null. */
+    z.object({ kind: z.literal('text'), doc: z.custom<RichText | string>().nullable() }),
     z.object({ kind: z.literal('video'), url: z.string() }),
     z.object({ kind: z.literal('embed'), url: z.string(), title: z.string().trim() }),
     z.object({ kind: z.literal('image'), fileId: z.string(), alt: z.string().trim() }),
@@ -40,12 +40,19 @@ const typedBlock = z.discriminatedUnion(
 
 export type BlockInput = z.input<typeof typedBlock>
 
+const UNREADABLE = {
+  tooLong: 'material.text.tooLong',
+  badLink: 'material.text.badLink',
+  malformed: 'material.text.unreadable',
+} as const satisfies Record<RichTextProblem, MessageKey>
+
 /** What a block holds once it has been checked, or the message that says why it cannot be saved. */
 function readBlock(typed: z.output<typeof typedBlock>): LessonBlockContent | MessageKey {
   switch (typed.kind) {
     case 'text': {
-      const doc = parseRichText(JSON.stringify(typed.doc) ?? '')
-      return doc ? { kind: 'text', data: { doc } } : 'material.text.blank'
+      const read = readRichText(typed.doc ?? '')
+      if (!read.ok) return UNREADABLE[read.problem]
+      return read.doc ? { kind: 'text', data: { doc: read.doc } } : 'material.text.blank'
     }
     case 'video': {
       const video = parseVideoLink(typed.url)

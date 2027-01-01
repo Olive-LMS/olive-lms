@@ -5,11 +5,17 @@ import { z } from 'zod'
 import { getDb } from '@/db/client'
 import { assignments, gradeItems, submissions } from '@/db/schema'
 import type { FormState } from '@/lib/form-state'
-import { parseRichText } from '@/lib/rich-text'
+import { readRichText, type RichTextProblem } from '@/lib/rich-text'
 import { day, endOf, field, refuse, saved } from '../form'
 import { requireTaughtCourse } from './access'
 
 const GONE = 'That is no longer in this course. Reload the page.'
+
+const TEXT_PROBLEMS: Record<RichTextProblem, string> = {
+  tooLong: 'The text is too long. Shorten it and try again.',
+  badLink: 'A link in the text has to lead to a web page or an email address. Change or remove it.',
+  malformed: 'The text could not be read. Write it again.',
+}
 
 const itemIn = (courseId: string, form: FormData) =>
   and(eq(gradeItems.id, field(form, 'itemId')), eq(gradeItems.courseId, courseId))
@@ -34,6 +40,9 @@ export async function saveAssignment(_previous: FormState, form: FormData): Prom
     return refuse('Enter how many times, from 1 to 99, or leave it empty for no limit.')
   }
 
+  const instructions = readRichText(field(form, 'instructions'))
+  if (!instructions.ok) return refuse(TEXT_PROBLEMS[instructions.problem])
+
   const [item] = await getDb().select().from(gradeItems).where(itemIn(course.id, form))
   if (!item) return refuse(GONE)
   const lateUntil = late.data === 'until' ? endOf(until.data!) : null
@@ -42,7 +51,7 @@ export async function saveAssignment(_previous: FormState, form: FormData): Prom
   }
   const settings = {
     ...accepts,
-    instructions: parseRichText(field(form, 'instructions')),
+    instructions: instructions.doc,
     latePolicy: late.data,
     lateUntil,
     maxAttempts: typedAttempts === '' ? null : Number(typedAttempts),
