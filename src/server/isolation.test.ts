@@ -24,6 +24,7 @@ import * as setup from '@/server/auth/setup'
 import * as throttle from '@/server/auth/throttle'
 import * as files from '@/server/files/files'
 import * as accountOperations from '@/server/operations/accounts'
+import * as fileOperations from '@/server/operations/files'
 import * as handIns from '@/server/operations/hand-in'
 import * as progress from '@/server/operations/lesson-progress'
 import * as lessonOperations from '@/server/operations/lessons'
@@ -123,6 +124,8 @@ const doc = JSON.stringify({
 })
 /** An upload of this person's own that nothing has claimed. */
 const uploadOf = (user: { id: string }) => user.id.replace('usr_larch', 'file_larch_of')
+/** The same, belonging to the person rather than to a course. */
+const ownUploadOf = (user: { id: string }) => user.id.replace('usr_larch', 'file_larch_self')
 
 /** What a page takes from its address. A page that takes nothing needs no entry. */
 const PAGES: Record<string, Input> = {
@@ -273,6 +276,18 @@ const ACTIONS: Record<string, Record<string, Submission>> = {
 
 const theCourse = (id = course) => rowOf(courses, id)
 
+const download = (file: string) =>
+  GET(new Request('http://localhost:3000'), { params: Promise.resolve({ file }) })
+const ofCourse = (input: Input) => ({ ownerKind: 'course', courseId: input.course! }) as const
+const ofPerson = (personId: string) => ({ ownerKind: 'person', personId }) as const
+const ofInstitution = { ownerKind: 'institution' } as const
+const newFile = () => ({
+  name: 'new.txt',
+  contentType: 'text/plain',
+  size: 5,
+  body: new Blob(['hello']).stream(),
+})
+
 /**
  * The handlers and everything the pages and actions are built from.
  *
@@ -285,10 +300,7 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     GET: {
       as: EVERYONE,
       sends: { file: 'file_larch' },
-      call: (_, input) =>
-        GET(new Request('http://localhost:3000'), {
-          params: Promise.resolve({ file: input.file! }),
-        }),
+      call: (_, input) => download(input.file!),
     },
   },
   'src/app/api/files/route.ts': {
@@ -361,20 +373,13 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
     mayUpload: {
       as: EVERYONE,
       sends: { course },
-      call: (user, input) => files.mayUpload(user, input.course!),
+      call: (user, input) => files.mayUpload(user, ofCourse(input)),
     },
     storeFile: {
       as: EVERYONE,
       given: { course },
       writes: true,
-      call: (user, input) =>
-        files.storeFile(user, {
-          courseId: input.course!,
-          name: 'new.txt',
-          contentType: 'text/plain',
-          size: 5,
-          body: new Blob(['hello']).stream(),
-        }),
+      call: (user, input) => files.storeFile(user, { owner: ofCourse(input), ...newFile() }, NOW),
     },
     readableFile: {
       as: EVERYONE,
@@ -385,13 +390,22 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
       as: EVERYONE,
       given: { course },
       sends: (user) => ({ file: uploadOf(user) }),
-      call: (user, input) => files.claimFiles(getDb(), user, input.course!, [input.file!]),
+      call: (user, input) => files.claimFiles(getDb(), user, ofCourse(input), [input.file!]),
     },
     sweepFiles: {
       as: [STUDENT],
       given: { course },
       writes: true,
-      call: (_, input) => files.sweepFiles(input.course!),
+      call: (user, input) => files.sweepFiles(user, ofCourse(input), NOW),
+    },
+  },
+  'src/server/operations/files.ts': {
+    uploadFile: {
+      as: EVERYONE,
+      sends: (user) => ({ person: user.id }),
+      writes: true,
+      call: (user, input) =>
+        fileOperations.uploadFile(user, { owner: ofPerson(input.person!), ...newFile() }, NOW),
     },
   },
   'src/server/operations/hand-in.ts': {
@@ -868,6 +882,58 @@ const FUNCTIONS: Record<string, Record<string, Case>> = {
   },
 }
 
+/**
+ * What handles files again, on those that belong to a person or the
+ * institution. Above, each is tried on a course's, except for `uploadFile`.
+ */
+const OTHER_FILES: Record<string, Case> = {
+  'GET, for a person’s': {
+    as: EVERYONE,
+    sends: (user) => ({ file: ownUploadOf(user) }),
+    call: (_, input) => download(input.file!),
+  },
+  'GET, for the institution’s': {
+    as: EVERYONE,
+    sends: { file: 'file_larch_logo' },
+    call: (_, input) => download(input.file!),
+  },
+  'readableFile, for a person’s': {
+    as: EVERYONE,
+    sends: (user) => ({ file: ownUploadOf(user) }),
+    call: (user, input) => files.readableFile(user, input.file!, NOW),
+  },
+  'readableFile, for the institution’s': {
+    as: EVERYONE,
+    sends: { file: 'file_larch_logo' },
+    call: (user, input) => files.readableFile(user, input.file!, NOW),
+  },
+  'claimFiles, for a person’s': {
+    as: EVERYONE,
+    sends: (user) => ({ file: ownUploadOf(user) }),
+    call: (user, input) => files.claimFiles(getDb(), user, ofPerson(user.id), [input.file!]),
+  },
+  'claimFiles, for the institution’s': {
+    as: [ADMIN],
+    sends: { file: 'file_larch_logo' },
+    call: (user, input) => files.claimFiles(getDb(), user, ofInstitution, [input.file!]),
+  },
+  'sweepFiles, for everybody’s': {
+    as: [STUDENT],
+    writes: true,
+    call: (user) => files.sweepFiles(user, { ownerKind: 'person' }, NOW),
+  },
+  'sweepFiles, for the institution’s': {
+    as: [ADMIN],
+    writes: true,
+    call: (user) => files.sweepFiles(user, ofInstitution, NOW),
+  },
+  'uploadFile, for the institution': {
+    as: [ADMIN],
+    writes: true,
+    call: (user) => fileOperations.uploadFile(user, { owner: ofInstitution, ...newFile() }, NOW),
+  },
+}
+
 /** Reaches the database without asking it anything. */
 const NOT_QUERIES = ['src/server/auth/auth.ts getAuth']
 
@@ -998,6 +1064,14 @@ describe('nobody reaches another institution through', () => {
       expect(await crossings(caseFor(operation)!)).toEqual([])
     },
     // Dozens of runs each, which a busy machine can take a while over.
+    60_000,
+  )
+})
+
+describe('nobody reaches another institution’s files through', () => {
+  it.each(Object.entries(OTHER_FILES))(
+    '%s',
+    async (_, operation) => expect(await crossings(operation)).toEqual([]),
     60_000,
   )
 })

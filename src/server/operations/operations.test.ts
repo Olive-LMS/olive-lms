@@ -22,7 +22,7 @@ const SIGNATURE =
 
 /** Looks up what the input names, as this actor, and stops when there is nothing. */
 const CHECK =
-  /^ {2}const (\w+) = await (openLesson|openAssignment|taughtCourse|managedAccount)\(actor[.,][^\n]*\n {2}if \(!\1\) return refused\(/
+  /^ {2}const (\w+) = await (openLesson|openAssignment|taughtCourse|managedAccount|mayUpload)\(actor[.,][^\n]*\n {2}if \(!\1\) return refused\(/
 
 /** What only exists while a request is being answered. */
 const REQUEST =

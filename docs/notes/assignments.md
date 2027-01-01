@@ -43,31 +43,53 @@ and when.
 **Audience:** Contributors adding a file to another form.
 
 **Public surface:** `FileField` in `src/components/olive/form/file-field.tsx`;
-`POST /api/files?course=<id>` in `src/app/api/files/route.ts`; `storeFile`,
-`claimFiles` and `sweepFiles` from `src/server/files/files.ts`; `files` in
-`src/db/schema/files.ts`.
+`POST /api/files?course=<id>` in `src/app/api/files/route.ts`; the `uploadFile`
+operation in `src/server/operations/files.ts`; `FileOwner`, `mayUpload`,
+`storeFile`, `claimFiles` and `sweepFiles` from `src/server/files/files.ts`;
+`files` in `src/db/schema/files.ts`.
 
 **What a reader must understand:** A file is uploaded as soon as it is chosen,
 before the form it is part of is sent. The form then sends only its id. Until
-an operation claims it, the file belongs to nothing.
+an operation claims it, the file is part of nothing.
+
+Every file has an owner, which is not the same as being part of something: a
+`FileOwner` is a course, a person or the institution, given when the file is
+uploaded and never changed. `mayUpload` says who may upload for each. A course's
+file comes through the route; a person's or the institution's is kept by
+`uploadFile`, which takes the bytes as a stream and refuses as any operation does.
+No route or screen calls it.
 
 Files are taken with `claimFiles`, inside the transaction that records
 what they are now part of. It returns null unless this person uploaded every
-one of them to this course and none is in use, so an id copied from somebody
-else's page gets nowhere.
+one of them for the owner it is given and none is in use, so an id copied from
+somebody else's page gets nowhere, and a picture of a person cannot be handed in
+as work.
 
-`sweepFiles` runs after each upload and removes that course's files that have
-belonged to nothing for a day. That covers a form nobody sent, and a file whose
-block in a lesson has been deleted.
+`sweepFiles` removes files that have been part of nothing for a day. That covers
+a form nobody sent, and a file whose block in a lesson has been deleted. It is
+given what to sweep: the route sweeps the course once it has answered, and
+`uploadFile` sweeps every person in the institution, or the institution's own
+files, before it keeps the new one. People are swept together because somebody
+who uploads one picture may never upload again.
 
 **Gotchas:** A new table that refers to files has to be added to `unclaimed` in
-`src/server/files/files.ts`, or the sweep will delete the files in it. Deleting
-a course's row deletes the rows of its files and leaves their bytes in storage.
+`src/server/files/files.ts`, or the sweep will delete the files in it. None
+refers to a person's or the institution's yet, so every one of those goes after a
+day. Deleting the row of a course or a person deletes the rows of their files and
+leaves the bytes in storage. Deleting a person also deletes the rows of files they
+uploaded for somebody else, a course or the institution.
 
 **Why it is this way:** Sending the file first shows its progress on its own and
 means a form that is refused does not send a hundred megabytes again. The body of the request is the file itself rather than a
 form, so it can be written to storage as it arrives. Its name comes in a header
 of our own, which a page on another site cannot send without permission.
+
+The owner is a kind and a reference for each kind that needs one, rather than one
+column holding any id, so that each is a real foreign key. `files_owner_check`
+refuses a row whose reference is not the one its kind has. The institution has no
+reference of its own, because a second copy of `org_id` could disagree with the
+first. `owner_kind` is `course` unless a row says otherwise, and the check refuses
+that for a row without a course.
 
 **Wiki page this feeds:** Architecture-Overview.md
 
@@ -82,10 +104,17 @@ of our own, which a page on another site cannot send without permission.
 `src/server/files/byte-range.ts`.
 
 **What a reader must understand:** `readableFile` is the whole of the rule. A
-file is only ever found within the reader's own institution, and there it can be
-read by the person who uploaded it, whoever runs its course, and for a file in a
-lesson anyone who could open that lesson now. A classmate asking for somebody's hand-in
-is told there is no such file, as they are for one that never existed.
+file is only ever found within the reader's own institution, and there the person
+who uploaded it can read it. Who else can depends on its owner:
+
+- **A course's:** whoever runs the course, and for a file in a lesson anyone who
+  could open that lesson now.
+- **A person's:** that person. An administrator is refused like anyone else.
+- **The institution's:** everyone signed in there, claimed or not.
+
+A classmate asking for somebody's hand-in is told there is no such file, as they
+are for one that never existed. So is anybody who is not signed in, whatever the
+file.
 
 Only the picture types in `IMAGE_TYPES` are shown in the page. Everything else is
 downloaded.
@@ -108,6 +137,17 @@ file whose bytes are missing is a 404 for both.
 or an SVG opened from Olive's own address could run script as the person reading
 it, so nothing is ever served as a page: the type is one of a short list or none,
 the browser is told not to guess, and a policy on the response forbids scripts.
+
+A person's file may be a picture of them or something sent in a message, and
+nothing about the file says which. So it starts private, and a feature that shows
+one to others adds that to `readableFile` through the row that claimed the file,
+as a lesson does for its blocks.
+
+The institution's files are for its members and not for the public. What they are
+for, such as a logo, is on everyone's screen, so there is no member to keep one
+from. Before somebody signs in no institution is known, so there is no logo to
+show, and the route can go on refusing every stranger. An email can carry the logo
+as an attachment.
 
 **Wiki page this feeds:** Architecture-Overview.md
 

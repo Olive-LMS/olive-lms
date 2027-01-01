@@ -103,7 +103,8 @@ export async function handIn(
     }
     const { closed } = handInWindow({ ...assignment, dueAt: item.dueAt }, made, now)
     if (closed) return refused({ code: 'conflict', message: CLOSED[closed] })
-    if (!(await claimFiles(tx, actor, item.courseId, fileIds))) {
+    const course = { ownerKind: 'course', courseId: item.courseId } as const
+    if (!(await claimFiles(tx, actor, course, fileIds))) {
       return refused({
         code: 'not_found',
         message: 'assignment.handIn.uploadGone' satisfies MessageKey,

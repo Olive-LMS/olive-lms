@@ -330,7 +330,7 @@ model {
 
   olive.server.operations -[uses]-> olive.server.queries 'open to them? taught by them?'
   olive.server.operations -[uses]-> olive.server.derive 'is it still open?'
-  olive.server.operations -[uses]-> olive.server.files 'claims uploads'
+  olive.server.operations -[uses]-> olive.server.files 'keeps and claims uploads'
   olive.server.operations -[uses]-> olive.server.db 'writes'
 
   olive.server.learning -[uses]-> olive.server.auth
@@ -365,8 +365,8 @@ model {
   postgres.assessment -[references]-> postgres.catalog 'belongs to a course'
   postgres.assessment -[references]-> postgres.identity 'a student’s'
   postgres.assessment -[references]-> postgres.files 'handed in'
-  postgres.files -[references]-> postgres.catalog 'uploaded to a course'
-  postgres.files -[references]-> postgres.identity 'uploaded by'
+  postgres.files -[references]-> postgres.catalog 'may belong to a course'
+  postgres.files -[references]-> postgres.identity 'uploaded by, may belong to'
   postgres.activity -[references]-> postgres.catalog
   postgres.activity -[references]-> postgres.content
   postgres.activity -[references]-> postgres.identity

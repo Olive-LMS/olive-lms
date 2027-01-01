@@ -3,7 +3,8 @@ import { after } from 'next/server'
 import { getEnv } from '@/lib/env'
 import type { FileView } from '@/lib/files'
 import { getCurrentUser } from '@/server/auth/current-user'
-import { mayUpload, storeFile, sweepFiles } from '@/server/files/files'
+import { requestNow } from '@/server/clock'
+import { mayUpload, storeFile, sweepFiles, type FileOwner } from '@/server/files/files'
 
 const refuse = (status: number, error: string) => Response.json({ error }, { status })
 
@@ -20,7 +21,8 @@ export async function POST(request: Request): Promise<Response> {
   const t = await getTranslations('form.file')
   if (!user) return refuse(401, t('signInAgain'))
   const courseId = new URL(request.url).searchParams.get('course') ?? ''
-  if (!(await mayUpload(user, courseId))) return refuse(404, t('notYourCourse'))
+  const owner = { ownerKind: 'course', courseId } satisfies FileOwner
+  if (!(await mayUpload(user, owner))) return refuse(404, t('notYourCourse'))
 
   const typedName = request.headers.get('x-file-name')
   if (!typedName) return refuse(400, t('noName'))
@@ -35,15 +37,11 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return refuse(400, t('unreadableName'))
   }
-  const file = await storeFile(user, {
-    courseId,
-    name,
-    contentType: request.headers.get('content-type') || 'application/octet-stream',
-    size,
-    body: request.body,
-  })
+  const now = requestNow()
+  const contentType = request.headers.get('content-type') || 'application/octet-stream'
+  const file = await storeFile(user, { owner, name, contentType, size, body: request.body }, now)
   if (!file) return refuse(429, t('tooManyWaiting'))
 
-  after(() => sweepFiles(courseId))
+  after(() => sweepFiles(user, owner, now))
   return Response.json({ id: file.id, name: file.name, size: file.size } satisfies FileView)
 }

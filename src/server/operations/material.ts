@@ -101,7 +101,8 @@ async function fileProblem(
   currentFileId?: string | null,
 ): Promise<Refusal | null> {
   if (!('fileId' in content) || content.fileId === currentFileId) return null
-  const claimed = await claimFiles(tx, actor, courseId, [content.fileId])
+  const course = { ownerKind: 'course', courseId } as const
+  const claimed = await claimFiles(tx, actor, course, [content.fileId])
   if (!claimed) {
     return { code: 'not_found', message: 'material.uploadGone' satisfies MessageKey }
   }

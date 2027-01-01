@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemo } from '@/db/demo'
 import {
@@ -10,6 +10,7 @@ import {
   gradeItems,
   grades,
   lessonBlocks,
+  organizations,
   submissionFiles,
   submissions,
   users,
@@ -17,7 +18,14 @@ import {
 import type { CurrentUser } from '@/server/auth/current-user'
 import { GET } from '@/app/api/files/[file]/route'
 import { POST } from '@/app/api/files/route'
-import { cleanName, storeFile, sweepFiles } from '@/server/files/files'
+import {
+  claimFiles,
+  cleanName,
+  readableFile,
+  storeFile,
+  sweepFiles,
+  type FileOwner,
+} from '@/server/files/files'
 import { getAssignment, getAssignments } from '@/server/queries/assignment'
 import { getGradebook } from '@/server/queries/gradebook'
 import { getBlocks } from '@/server/queries/lesson'
@@ -101,17 +109,22 @@ const run = (action: Action, fields: Record<string, string | string[]>) => {
 const give = (fields: Record<string, string | string[]> = {}) =>
   run(handIn, { itemId: FINAL, attempt: '1', body: doc('My essay'), ...fields })
 
+const ofCourse = (courseId: string) => ({ ownerKind: 'course', courseId }) as const
+const ofPerson = (personId: string) => ({ ownerKind: 'person', personId }) as const
+const ofInstitution = { ownerKind: 'institution' } as const
+const person = async (id: string) =>
+  (await getDb().select().from(users).where(eq(users.id, id)))[0] as CurrentUser
 const upload = async (
   as: string,
-  courseId = PSY,
+  owner: string | FileOwner = PSY,
   name = 'essay.pdf',
   contentType = 'application/pdf',
   text = 'hello',
 ) => {
-  const [user] = await getDb().select().from(users).where(eq(users.id, as))
   const { size } = new Blob([text])
-  const body = new Blob([text]).stream()
-  return (await storeFile(user as CurrentUser, { courseId, name, contentType, size, body }))!
+  const facts = { name, contentType, size, body: new Blob([text]).stream() }
+  const whose = typeof owner === 'string' ? ofCourse(owner) : owner
+  return (await storeFile(await person(as), { owner: whose, ...facts }, clock.now))!
 }
 const fetchFile = (id: string, headers = {}) =>
   GET(new Request(`https://olive.example/api/files/${id}`, { headers }), {
@@ -408,6 +421,33 @@ describe('who can read a file', () => {
     expect(await readers(await add(LOCKED))).toEqual(['usr_maya', 'usr_tomas'])
   })
 
+  it('is that person alone, for a file of their own', async () => {
+    expect(await readers((await upload('usr_donna', ofPerson('usr_donna'))).id)).toEqual([
+      'usr_donna',
+    ])
+    // Whose it is and who uploaded it are two questions.
+    const given = await upload('usr_tomas', ofPerson('usr_carl'))
+    expect(await readers(given.id)).toEqual(['usr_carl', 'usr_tomas'])
+  })
+
+  it('is everyone signed in there, for the institution’s', async () => {
+    const logo = await upload('usr_tomas', ofInstitution, 'logo.png', 'image/png')
+    const everyone = ['usr_donna', 'usr_carl', 'usr_anisha', 'usr_maya', 'usr_tomas']
+    expect(await readers(logo.id)).toEqual(everyone)
+  })
+
+  it('is nobody from another institution, whatever it belongs to', async () => {
+    const [other] = await getDb()
+      .insert(organizations)
+      .values({ name: 'Elsewhere', slug: 'elsewhere' })
+      .returning()
+    const stranger = { ...(await person('usr_tomas')), id: 'usr_stranger', orgId: other!.id }
+    for (const owner of [ofCourse(PSY), ofPerson('usr_donna'), ofInstitution]) {
+      const { id } = await upload('usr_donna', owner)
+      expect(await readableFile(stranger, id, clock.now), owner.ownerKind).toBeNull()
+    }
+  })
+
   it('never lets one run as a page of this site', async () => {
     const page = await upload('usr_donna', PSY, 'x.html', 'text/html')
     const picture = await upload('usr_donna', PSY, 'é’s.png', 'image/png')
@@ -568,12 +608,87 @@ describe('a file in a lesson', () => {
   })
 })
 
+describe('claiming a file', () => {
+  it('is for whoever uploaded it, and for the owner it was uploaded to', async () => {
+    const donna = await person('usr_donna')
+    const owners = [
+      ofCourse(PSY),
+      ofCourse('crs_soc101'),
+      ofPerson('usr_donna'),
+      ofPerson('usr_carl'),
+      ofInstitution,
+    ]
+    const uploads: string[] = []
+    for (const owner of owners) uploads.push((await upload('usr_donna', owner)).id)
+    const carls = await upload('usr_carl', ofPerson('usr_donna'))
+    for (const [i, owner] of owners.entries()) {
+      const taken: string[] = []
+      for (const id of [...uploads, carls.id]) {
+        if (await claimFiles(getDb(), donna, owner, [id])) taken.push(id)
+      }
+      expect(taken, JSON.stringify(owner)).toEqual([uploads[i]])
+    }
+  })
+
+  it('leaves work and lessons with files of their course', async () => {
+    for (const owner of [ofPerson('usr_donna'), ofInstitution]) {
+      const { id } = await upload('usr_donna', owner)
+      expect((await give({ fileId: id })).error, owner.ownerKind).toMatch(/no longer here/)
+    }
+    who.id = 'usr_maya'
+    const { id } = await upload('usr_maya', ofPerson('usr_maya'))
+    const block = { courseId: PSY, lessonId: LESSON, kind: 'file', title: 'X', fileId: id }
+    expect((await run(addBlock, block)).error).toMatch(/no longer here/)
+  })
+})
+
 describe('sweeping up', () => {
-  const age = (id: string) =>
+  const keptFor = (ms: number) => new Date(Date.parse(clock.now) - ms).toISOString()
+  const DAY_MS = 86_400_000
+  const age = (id: string, by = DAY_MS + 1000) =>
     getDb()
       .update(files)
-      .set({ createdAt: sql`now() - interval '2 days'` as unknown as string })
+      .set({ createdAt: keptFor(by) })
       .where(eq(files.id, id))
+  const sweep = async (owner: Parameters<typeof sweepFiles>[1]) =>
+    sweepFiles(await person('usr_tomas'), owner, clock.now)
+
+  it('covers everybody in the institution, and then the institution itself', async () => {
+    const [hers, his, recent, logo, newLogo, course] = [
+      await upload('usr_donna', ofPerson('usr_donna')),
+      await upload('usr_carl', ofPerson('usr_carl')),
+      await upload('usr_donna', ofPerson('usr_donna')),
+      await upload('usr_tomas', ofInstitution),
+      await upload('usr_tomas', ofInstitution),
+      await upload('usr_donna'),
+    ]
+    for (const { id } of [hers, his, logo, course]) await age(id)
+    for (const { id } of [recent, newLogo]) await age(id, DAY_MS - 1000)
+    const left = async () => {
+      const rows = await getDb().select({ id: files.id }).from(files)
+      // A record and its bytes go together.
+      expect(rows.map((row) => row.id).sort()).toEqual([...kept.keys()].sort())
+      return [...kept.keys()].sort()
+    }
+
+    await sweep({ ownerKind: 'person' })
+    expect(await left()).toEqual([recent, logo, newLogo, course].map((f) => f.id).sort())
+    await sweep(ofInstitution)
+    expect(await left()).toEqual([recent, newLogo, course].map((f) => f.id).sort())
+    await sweep(ofCourse(PSY))
+    expect(await left()).toEqual([recent, newLogo].map((f) => f.id).sort())
+  })
+
+  it('leaves another institution’s people and files alone', async () => {
+    const { id } = await upload('usr_donna', ofPerson('usr_donna'))
+    await age(id)
+    const [other] = await getDb()
+      .insert(organizations)
+      .values({ name: 'Elsewhere', slug: 'elsewhere' })
+      .returning()
+    await sweepFiles({ orgId: other!.id }, { ownerKind: 'person' }, clock.now)
+    expect([...kept.keys()]).toEqual([id])
+  })
 
   it('removes old files nothing uses, and no others', async () => {
     const [abandoned, recent, given, shown, elsewhere] = [
@@ -589,13 +704,13 @@ describe('sweeping up', () => {
     await run(addBlock, { ...block, kind: 'file', title: 'X', fileId: shown.id })
     for (const { id } of [abandoned, given, shown, elsewhere]) await age(id)
 
-    await sweepFiles(PSY)
+    await sweep(ofCourse(PSY))
     expect([...kept.keys()].sort()).toEqual([recent.id, given.id, shown.id, elsewhere.id].sort())
     expect(await getDb().$count(files)).toBe(4)
 
     const [row] = await getDb().select().from(lessonBlocks).where(eq(lessonBlocks.fileId, shown.id))
     await run(deleteBlock, { ...block, blockId: row!.id })
-    await sweepFiles(PSY)
+    await sweep(ofCourse(PSY))
     expect(kept.has(shown.id)).toBe(false)
   })
 })

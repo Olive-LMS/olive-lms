@@ -94,7 +94,7 @@ views 'What happens when' {
     olive.parts.forms -> olive.screens.filesApi 'sends it straight away' { technology 'POST' }
     olive.screens.filesApi -> olive.server.auth 'who is this?' { technology 'getCurrentUser' }
     olive.screens.filesApi -> olive.server.files 'may they upload here?' { technology 'mayUpload' }
-    olive.server.files -> olive.server.db 'records it, belonging to nothing yet' { technology 'files' }
+    olive.server.files -> olive.server.db 'records it, part of nothing yet' { technology 'files' }
     olive.server.files -> olive.server.adapters.storage 'streams the bytes' { technology 'getStorage' }
     olive.server.adapters.storage -> fileStore 'keeps them'
     student -> olive.parts.assignment 'presses Hand in'
