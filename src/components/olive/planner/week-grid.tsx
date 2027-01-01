@@ -6,7 +6,7 @@ import { NowLine } from './now-line'
 
 /**
  * The Monday-to-Friday grid: `60px repeat(5, 1fr)` (`screens-more.jsx`'s own
- * `WeekView`), an hour gutter down the left and five day columns beside it.
+ * `WeekView`), an hour gutter at the start of the line and five day columns beside it.
  *
  * The mock's own `WeekView` lays out one grid *row* per hour and drops each
  * event into whichever single `(day, hour)` cell it starts in — a toy
@@ -35,7 +35,7 @@ import { NowLine } from './now-line'
  * events (`.event`'s `left: 52px` clears `.hour`'s own 44px-wide label).
  * Here the hour gutter is a whole grid track to itself, so a day column's
  * full width is already clear of any label, and `PlannerEventCard`'s
- * `left`/`width` percentages can divide 100% of it directly.
+ * `insetInlineStart`/`width` percentages can divide 100% of it directly.
  *
  * `data-week-day-header` and `data-week-day-events`, both keyed on the
  * day's own `dateIso`, are what let a reader — or a test — confirm a given
@@ -74,8 +74,8 @@ export function PlannerWeekGrid({ view }: { view: PlannerView }) {
             {hours.map((hour) => (
               <div
                 key={hour.hour}
-                className="absolute text-right text-[11px] font-bold text-accent-blue-strong"
-                style={{ top: hour.topPx + 4, right: 8 }}
+                className="absolute text-end text-[11px] font-bold text-accent-blue-strong"
+                style={{ top: hour.topPx + 4, insetInlineEnd: 8 }}
               >
                 {hour.label}
               </div>

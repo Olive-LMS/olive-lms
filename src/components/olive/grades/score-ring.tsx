@@ -74,7 +74,10 @@ export function ScoreRing({
         TONE_BORDER[tone],
       )}
     >
-      <span className="text-lg font-bold leading-tight text-foreground">{value}</span>
+      {/* `auto`, or a page that reads from right to left draws "B+" as "+B". */}
+      <span dir="auto" className="text-lg font-bold leading-tight text-foreground">
+        {value}
+      </span>
       <span className="mt-1 inline-flex items-center rounded-full bg-accent-navy px-2 py-[3px] text-[9px] font-bold text-white">
         {label}
       </span>

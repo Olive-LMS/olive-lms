@@ -16,7 +16,7 @@ export function Fab() {
       type="button"
       aria-label={t('label')}
       onClick={() => toast(t('pick'))}
-      className="fixed right-5 bottom-[84px] z-30 grid size-12 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-fab transition-transform hover:-translate-y-0.5 hover:rotate-90 md:bottom-5"
+      className="fixed end-5 bottom-[84px] z-30 grid size-12 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-fab transition-transform hover:-translate-y-0.5 hover:rotate-90 md:bottom-5"
     >
       <Icon name="plus" size={22} aria-hidden />
     </button>

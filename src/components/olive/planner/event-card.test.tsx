@@ -17,6 +17,12 @@ const event = (over: Partial<PlannerEvent> = {}): PlannerEvent => ({
   ...over,
 })
 
+/** Read off the element, because `toHaveStyle` passes over a property it does not know. */
+const placed = () => {
+  const { insetInlineStart, width } = screen.getByRole('link').style
+  return { start: insetInlineStart, width }
+}
+
 describe('PlannerEventCard', () => {
   it('is a link carrying the time, the kind, and the title in its name', () => {
     render(<PlannerEventCard event={event()} />)
@@ -33,28 +39,28 @@ describe('PlannerEventCard', () => {
 
   it('takes the full width when nothing collides with it', () => {
     render(<PlannerEventCard event={event({ column: 0, columnCount: 1 })} />)
-    expect(screen.getByRole('link')).toHaveStyle({ left: '0%', width: '100%' })
+    expect(placed()).toEqual({ start: '0%', width: '100%' })
   })
 
-  it('takes half the width and shifts right when one event collides', () => {
+  it('takes half the width and moves along the line when one event collides', () => {
     render(<PlannerEventCard event={event({ column: 1, columnCount: 2 })} />)
-    expect(screen.getByRole('link')).toHaveStyle({ left: '50%', width: '50%' })
+    expect(placed()).toEqual({ start: '50%', width: '50%' })
   })
 
   // The two tests above both put columnCount at exactly column + 1, so
   // width (100 / columnCount) always lands on the same number as
-  // left (column / columnCount * 100) already did. That degeneracy
-  // cannot tell the real formula apart from `width: 100 - left` (reusing
-  // the left percentage instead of computing width on its own), or from a
+  // start (column / columnCount * 100) already did. That degeneracy
+  // cannot tell the real formula apart from `width: 100 - start` (reusing
+  // the start percentage instead of computing width on its own), or from a
   // `column === 0` ternary that hardcodes both values and never reads
   // columnCount at all. An interior column — not first, not last — with
   // its own columnCount is the smallest fixture where those wrong answers
-  // stop lining up with the right one: column 2 of 4 gives left 50% from
+  // stop lining up with the right one: column 2 of 4 gives start 50% from
   // one computation and width 25% from the other, genuinely different
   // numbers neither wrong formula produces.
-  it('computes left and width independently for an interior column', () => {
+  it('computes start and width independently for an interior column', () => {
     render(<PlannerEventCard event={event({ column: 2, columnCount: 4 })} />)
-    expect(screen.getByRole('link')).toHaveStyle({ left: '50%', width: '25%' })
+    expect(placed()).toEqual({ start: '50%', width: '25%' })
   })
 
   it.each([

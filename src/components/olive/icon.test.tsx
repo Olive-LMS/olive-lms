@@ -59,6 +59,29 @@ describe('Icon', () => {
     expect(svg).not.toHaveAttribute('role')
   })
 
+  it('turns over what points along the line or starts at its edge, and nothing else', () => {
+    const turned = ICON_NAMES.filter((name) => {
+      const { container, unmount } = render(<Icon name={name} />)
+      const isTurned = container.querySelector('svg')!.classList.contains('rtl:-scale-x-100')
+      unmount()
+      return isTurned
+    })
+    expect(turned.sort()).toEqual(
+      [
+        'bullets',
+        'caret-left',
+        'caret-right',
+        'list',
+        'logout',
+        'quote',
+        'redo',
+        'reply',
+        'send',
+        'undo',
+      ].sort(),
+    )
+  })
+
   it('fills the star-f variant', () => {
     const { container } = render(<Icon name="star-f" />)
     expect(container.querySelector('svg')).toHaveAttribute('fill', 'currentColor')

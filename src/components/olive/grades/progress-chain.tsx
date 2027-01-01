@@ -91,15 +91,15 @@ function Connector({ solid }: { solid: boolean }) {
 }
 
 /**
- * The horizontal unit chain on the gradebook screen: a start flag on the
- * left, a summit on the right, one node per unit between them, and the
+ * The horizontal unit chain on the gradebook screen: a start flag at
+ * one end, a summit at the other, one node per unit between them, and the
  * course's overall progress as a pill centred beneath. Unlike the journey,
- * units render in the order they're given — left to right, ordinal
+ * units render in the order they're given — along the line, ordinal
  * ascending — because this chain reads across a page rather than climbing
  * up one; there is no `.reverse()` here.
  *
  * A connector is solid when the node (or, for the two connectors touching
- * the caps, the nearest real node) to its left is `done`, and dashed
+ * the caps, the nearest real node) before it is `done`, and dashed
  * otherwise. This is read directly off `GradesScreen`'s own markup rather
  * than guessed from its CSS: every `.ln` between two `done` nodes is solid,
  * so is the one connector leading out of the last `done` node into the

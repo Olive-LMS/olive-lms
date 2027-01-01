@@ -118,14 +118,14 @@ export function CourseListRow({ course }: { course: CourseListCourse }) {
               {course.tagline}
             </span>
           </AccordionTrigger>
-          {/* `ml-auto` is load-bearing, not cosmetic. `AccordionHeader` — the
+          {/* `ms-auto` is load-bearing, not cosmetic. `AccordionHeader` — the
               `<h3>` the shared `AccordionTrigger` wraps every trigger in — is
               a flex item with no grow of its own, so it sizes to its content
               no matter what `flex-1` the trigger inside it carries. Without
               this, the progress figure and the link land wherever the course
-              name happens to end rather than at the row's right edge, which
+              name happens to end rather than at the row's trailing edge, which
               is where the design puts them (`margin-left: auto`). */}
-          <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground-subtle">
+          <span className="ms-auto shrink-0 text-xs font-semibold text-muted-foreground-subtle">
             {format.number(course.progress / 100, { style: 'percent' })}
           </span>
           <Button asChild variant="olive" size="sm" className="shrink-0">

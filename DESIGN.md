@@ -253,13 +253,28 @@ A page has one `h1`, and headings go down one level at a time.
 
 ## Layout
 
-A rail on the left, a header, and a pale canvas holding cards. Below 768px the
-rail becomes a bar along the bottom.
+A rail at the start of the line, a header, and a pale canvas holding cards. Below
+768px the rail becomes a bar along the bottom.
 
 Lay a screen out for a phone first. Nothing may make the page scroll sideways at
 375px: a wide table scrolls inside its own card. A row that holds text next to a
 control needs `min-w-0` on the text, or a long title will push the control off
 the screen.
+
+**Some institutions read from right to left**, and for them the whole screen is its
+mirror image. Write the start and the end of the line, never left and right:
+`ms-`, `pe-`, `start-`, `border-s`, `rounded-e`, `text-start`, and
+`insetInlineStart` in an inline style. `pnpm lint` refuses the others and names the
+one to write. Four things it cannot see:
+
+- `translate-x-` always moves along the screen. Give it its opposite, as in
+  `translate-x-5 rtl:-translate-x-5`.
+- Centre with `inset-x-0 mx-auto` or a grid. `start-1/2` with `-translate-x-1/2` is
+  centred one way round only.
+- A recording plays from left to right in every language. The controls of one are
+  inside `dir="ltr"`.
+- A value that ends in a sign, such as the grade `B+`, goes inside `dir="auto"`, or it
+  is drawn as `+B`.
 
 ## Elevation & Depth
 
@@ -324,10 +339,17 @@ A few that are easy to miss:
   for an action with nothing to type.
 - **Icons.** From `@/components/olive/icon`, never from the icon package. An icon
   alone needs a label for screen readers.
+- **Icons that turn over.** From right to left, `Icon` mirrors what points back or on
+  along the line (`caret-left`, `caret-right`, `reply`, `send`, `undo`, `redo`,
+  `logout`) and what draws lines of text from their edge (`list`, `bullets`,
+  `quote`). Nothing else turns over: not media controls, clocks, checks or the logo,
+  and not an icon with a digit or a letter in it. A new icon that belongs with the
+  first two kinds goes in `MIRRORED` in `src/components/olive/icon.tsx`.
 
 ## Do's and Don'ts
 
-- Do check every new screen in light and dark, at 1280px and at 375px.
+- Do check every new screen in light and dark, at 1280px and at 375px, and from right
+  to left.
 - Do let every status be read as a word. Colour alone is not a status.
 - Do reach everything with the keyboard, in the order it is on the screen.
 - Don't write a colour, a shadow or a `dark:` class by hand. Add a token instead.

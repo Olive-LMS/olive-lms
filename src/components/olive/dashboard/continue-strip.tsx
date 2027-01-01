@@ -16,9 +16,9 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * state the dashboard screen needs — everything else on the page is server
  * rendered from `getDashboard`.
  *
- * Fixed at `left-[calc(var(--sidebar-w)+1rem)] right-4 bottom-4` at and
+ * Fixed at `start-[calc(var(--sidebar-w)+1rem)] end-4 bottom-4` at and
  * above `md`, the same inset the rail's own width leaves. Below `md` there
- * is no rail, so it moves to `left-4`; and `MobileNav` occupies the
+ * is no rail, so it moves to `start-4`; and `MobileNav` occupies the
  * viewport's bottom 64px there, so `bottom-20` (80px: the bar's height plus
  * the same 16px gap used everywhere else) keeps the strip clear of it
  * rather than stacking on top of it — the same clearance `fab.tsx` already
@@ -31,9 +31,9 @@ import type { ContinueView } from '@/server/queries/dashboard'
  * carries the design's literal 14px for its own button.
  *
  * The 60px trailing pad is what keeps this strip's own controls reachable.
- * `Fab` is fixed at `right-5` and is 48px wide, so it occupies the rightmost
+ * `Fab` is fixed at `end-5` and is 48px wide, so it occupies the last
  * 68px of the viewport at every width, and paints above this strip; this
- * strip's own right edge sits 16px in, which leaves the button overlapping
+ * strip's own trailing edge sits 16px in, which leaves the button overlapping
  * its last 52px. Anything inside that overlap is unclickable — `document.
  * elementFromPoint` at the dismiss button's own centre resolves to the
  * quick-add icon, not the button, since `Fab` paints above this strip.
@@ -71,9 +71,9 @@ export function ContinueStrip({ lesson }: { lesson: ContinueView }) {
         role="region"
         aria-label={t('label')}
         className={cn(
-          'fixed z-20 flex items-center gap-3 rounded-[14px] bg-card py-2.5 pl-4 pr-[60px]',
+          'fixed z-20 flex items-center gap-3 rounded-[14px] bg-card py-2.5 ps-4 pe-[60px]',
           'shadow-strip',
-          'left-4 right-4 bottom-20 md:bottom-4 md:left-[calc(var(--sidebar-w)+1rem)]',
+          'start-4 end-4 bottom-20 md:bottom-4 md:start-[calc(var(--sidebar-w)+1rem)]',
         )}
       >
         <div className="min-w-0 flex-1">

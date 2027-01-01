@@ -12,7 +12,12 @@ const Progress = React.forwardRef<
     ref={ref}
     data-slot="progress"
     value={value}
-    className={cn('relative h-2 w-full overflow-hidden rounded-full bg-muted', className)}
+    className={cn(
+      'relative h-2 w-full overflow-hidden rounded-full bg-muted',
+      // Turned over whole, so the fill grows from the right and its animation with it.
+      'rtl:-scale-x-100',
+      className,
+    )}
     {...props}
   >
     <ProgressPrimitive.Indicator

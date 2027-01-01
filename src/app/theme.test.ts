@@ -127,6 +127,16 @@ describe('Olive design tokens', () => {
     }
   })
 
+  it('lays nothing out by left and right, which stay behind when the page reads the other way', () => {
+    const sides = [
+      /\b(?:margin|padding|border|scroll-margin|scroll-padding)-(?:left|right)\b/g,
+      /^\s*(?:left|right)\s*:/gm,
+      /\b(?:text-align|float|clear)\s*:\s*(?:left|right)\b/g,
+      /\bborder-(?:top|bottom)-(?:left|right)-radius\b/g,
+    ]
+    expect(sides.flatMap((side) => globals.match(side) ?? [])).toEqual([])
+  })
+
   it('keeps every colour a component paints in theme.css, whatever utility carries it', () => {
     // A grep for `bg-[#`, `text-[#` and `border-[#` alone would catch a
     // defect like the video frame's background and gradient, written as

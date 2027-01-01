@@ -130,7 +130,7 @@ export function FileField({
           event.target.value = ''
           setUploads((all) => (max === 1 && chosen.length > 0 ? chosen : [...all, ...chosen]))
         }}
-        className="w-full rounded-md border border-dashed border-input-border bg-card px-4 py-3 text-sm text-foreground file:mr-3 file:rounded-full file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-xs file:font-bold file:text-secondary-foreground"
+        className="w-full rounded-md border border-dashed border-input-border bg-card px-4 py-3 text-sm text-foreground file:me-3 file:rounded-full file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-xs file:font-bold file:text-secondary-foreground"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">

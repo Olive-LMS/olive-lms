@@ -31,7 +31,7 @@ export function AppShell({
     <div className="relative grid min-h-screen grid-cols-1 grid-rows-[var(--header-h)_1fr] bg-card md:grid-cols-[var(--sidebar-w)_1fr]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-bold"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-full focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-bold"
       >
         {t('skipToContent')}
       </a>
@@ -40,7 +40,7 @@ export function AppShell({
       </div>
       <AppHeader initials={user.initials} workspaces={workspacesFor(user.role)} unread={unread} />
       <main id="main" role="main" className="relative col-start-1 min-w-0 md:col-start-2">
-        <div className="min-h-[calc(100vh-var(--header-h))] bg-muted px-5 py-6 pb-24 shadow-card md:rounded-tl-xl md:px-9 md:py-7">
+        <div className="min-h-[calc(100vh-var(--header-h))] bg-muted px-5 py-6 pb-24 shadow-card md:rounded-ss-xl md:px-9 md:py-7">
           {children}
         </div>
       </main>

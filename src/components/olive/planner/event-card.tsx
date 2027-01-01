@@ -25,7 +25,8 @@ const KIND_BADGE_VARIANT: Record<PlannerEvent['kind'], 'blue' | 'green' | 'red' 
  * the geometry `PlannerEvent` already carries. `topPx`/`heightPx` come
  * straight from `layoutDayEvents` (`src/server/derive/day-layout.ts`); the
  * only arithmetic this component performs is turning `column`/`columnCount`
- * into the percentage split a collision group's shared width needs. The
+ * into the percentage split a collision group's shared width needs, counted
+ * from the start of the line. The
  * design's own `.event` rule positions a single lane with a fixed
  * `left: 52px; right: 10px` relative to the whole day column — a different
  * job, done by whatever grid places this card, not reproduced here.
@@ -57,7 +58,7 @@ export function PlannerEventCard({ event }: { event: PlannerEvent }) {
       style={{
         top: topPx,
         height: heightPx,
-        left: `${(column / columnCount) * 100}%`,
+        insetInlineStart: `${(column / columnCount) * 100}%`,
         width: `${100 / columnCount}%`,
       }}
     >

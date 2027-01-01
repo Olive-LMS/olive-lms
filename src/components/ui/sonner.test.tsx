@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@/test/render'
+import { DirectionProvider } from './direction'
 import { Toaster, toast } from './sonner'
 
 describe('sonner wrapper', () => {
@@ -13,6 +14,21 @@ describe('sonner wrapper', () => {
     expect(
       await screen.findByText('Quick add — pick a lesson, note or message'),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ltr', 'right'],
+    ['rtl', 'left'],
+  ] as const)('shows them at the end of the line: %s, at the %s', async (dir, side) => {
+    render(
+      <DirectionProvider dir={dir}>
+        <Toaster />
+      </DirectionProvider>,
+    )
+    toast(`Saved, ${dir}`)
+    const shown = (await screen.findByText(`Saved, ${dir}`)).closest('[data-sonner-toaster]')
+    expect(shown).toHaveAttribute('data-x-position', side)
+    expect(shown).toHaveAttribute('dir', dir)
   })
 
   it('renders its toasts in a live region', async () => {
