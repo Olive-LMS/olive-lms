@@ -6,8 +6,9 @@
 
 **Public surface:** `assignments`, `submissions` and `submission_files` in
 `src/db/schema/assessment.ts`; `closesAt`, `isLate`, `handInWindow` and
-`handInStatus` from `src/server/derive/hand-in.ts`; `requireOpenAssignment` from
-`src/server/learning/access.ts`; `handIn` from
+`handInStatus` from `src/server/derive/hand-in.ts`; `openAssignment` from
+`src/server/queries/assignment.ts`; the `handIn` operation in
+`src/server/operations/hand-in.ts`, and the action of the same name in
 `src/server/learning/assignment-actions.ts`; `saveAssignment` and
 `stopCollecting` from `src/server/teaching/assignment-actions.ts`.
 
@@ -21,8 +22,13 @@ Each hand-in is a new `submissions` row and none is ever changed. Whether it was
 late, whether another is allowed and whether one is missing are worked out from
 the times, never stored, so moving a due date changes all three at once.
 
+The operation leaves out a kind of work the assignment does not take, and then
+refuses when nothing is left. The attempts are counted while the student's
+enrollment is held, and the files are claimed in the same transaction, so a
+hand-in is stored whole or not at all.
+
 **Gotchas:** A deadline is shown to the minute, so all of that minute is in time.
-The form says which attempt it is, and `handIn` refuses one that has already been
+The input says which attempt it is, and `handIn` refuses one that has already been
 made; without that, pressing the button in two tabs would use up two attempts.
 
 **Why it is this way:** Olive has one place where a course's marks are
@@ -43,9 +49,9 @@ and when.
 
 **What a reader must understand:** A file is uploaded as soon as it is chosen,
 before the form it is part of is sent. The form then sends only its id. Until
-an action claims it, the file belongs to nothing.
+an action or an operation claims it, the file belongs to nothing.
 
-An action takes files with `claimFiles`, inside the transaction that records
+Files are taken with `claimFiles`, inside the transaction that records
 what they are now part of. It returns null unless this person uploaded every
 one of them to this course and none is in use, so an id copied from somebody
 else's page gets nowhere.

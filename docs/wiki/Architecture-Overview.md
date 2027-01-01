@@ -271,10 +271,10 @@ refusal with a code of `not_found`, `invalid` or `conflict`. It looks up what th
 input names as that person before anything else, checks the input against its own
 schema, and reads no form, session or clock, so something other than a form can
 call it. The server action in front of it asks who is signed in, turns fields
-into input, and passes the result to `answer` in `src/server/form.ts`. Adding a
-note works this way, and is the example to copy:
-`docs/adr/0009-operations-behind-server-actions.md` in the repository says why.
-Every other action does the three steps itself.
+into input, and passes the result to `answer` in `src/server/form.ts`.
+Everything a student changes works this way, and adding a note is the example to
+copy: `docs/adr/0009-operations-behind-server-actions.md` in the repository says
+why. Every other action does the three steps itself.
 
 A student marks lessons complete, keeps notes, has their place in a video
 saved as they watch, and hands in assignments. The teaching screens change a course's details, outline,
@@ -284,12 +284,12 @@ screen keeps the terms courses belong to.
 **Every action opens with its own check.** One about a course starts with
 `requireTaughtCourse(courseId)`, which gives an administrator any course in
 the institution and anyone else only the courses they are an instructor of. A
-course that is not theirs answers as one that does not exist. One a student takes in a lesson
-starts with `requireOpenLesson(lessonId)`, which lets through exactly the
-lessons `getLesson` would show them, and handing work in starts with
-`requireOpenAssignment(itemId)`. An action that is not about a course yet
-starts with `requireRole(…)`. One that hands the person to an operation starts
-with `requireUser()`, and leaves the database to the operation.
+course that is not theirs answers as one that does not exist. An action that is
+not about a course yet starts with `requireRole(…)`. One that hands the person
+to an operation starts with `requireUser()`, and leaves the database to the
+operation. An operation on a lesson someone is taking starts with `openLesson`, which lets
+through exactly the lessons `getLesson` would show them, and handing work in
+starts with `openAssignment`.
 `src/server/action-access.test.ts` reads the source of every action outside
 sign-in and fails on one that begins any other way.
 
@@ -609,7 +609,7 @@ drops there and stays reachable from the header's account menu.
 | `src/server/queries/`                                 | The eight view-model builders, plus the enrollment gate, term and assessment lookups they share, and `teaching.ts` for the teaching screens |
 | `src/server/operations/`                              | Changes that take an actor, typed input and `now`, and answer with a result, for a form or any other caller                                 |
 | `src/server/teaching/`, `src/server/admin/`           | The actions that change a course and the catalog, and the check on who may run them                                                         |
-| `src/server/learning/`                                | What a student changes — completion, place, notes, handed-in work — and the checks that it is open to them                                  |
+| `src/server/learning/`                                | The actions behind a student's forms — completion, place, notes, handed-in work — each handing over to an operation                         |
 | `src/server/files/`, `src/app/api/files/`             | Taking an upload, deciding who may read it, and clearing up what nothing uses                                                               |
 | `src/server/auth/`                                    | Sign-in, sessions, roles, the throttle and first-time setup                                                                                 |
 | `src/server/request-log.ts`                           | The one line of JSON written for each request                                                                                               |

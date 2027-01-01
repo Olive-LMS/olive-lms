@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemo } from '@/db/demo'
 import { courses, notes, units } from '@/db/schema'
 import { emptyDatabase, getDb, migrateDatabase } from '@/test/db'
-import { addNote, type Note } from './notes'
+import { addNote, deleteNote, updateNote, type Note } from './notes'
 import type { Actor, Result } from './operation'
 
 vi.mock('@/db/client', () => import('@/test/db'))
@@ -14,9 +14,12 @@ const NOW = '2026-05-21T23:47:13.000Z'
 const LESSON = 'lsn_psy101_6_2'
 
 let carl: Actor
+let donna: Actor
 const add = (input: Partial<Parameters<typeof addNote>[1]>, actor = carl, now = NOW) =>
   addNote(actor, { lessonId: LESSON, body: 'Persona or shadow?', atSeconds: 613, ...input }, now)
 const everyNote = () => getDb().select().from(notes)
+/** Every note by its id, because an update can move a row. */
+const byId = async () => new Map((await everyNote()).map((note): [string, Note] => [note.id, note]))
 const written = (result: Result<Note>): Note => {
   if (!result.ok) throw new Error(`refused: ${JSON.stringify(result.refusal)}`)
   return result.value
@@ -28,6 +31,7 @@ beforeEach(async () => {
   await loadDemo(getDb())
   const people = await getDb().query.users.findMany()
   carl = people.find((p) => p.id === 'usr_carl')!
+  donna = people.find((p) => p.id === 'usr_donna')!
 })
 
 describe('adding a note', () => {
@@ -69,15 +73,74 @@ describe('adding a note', () => {
   })
 })
 
+const GONE = {
+  ok: false,
+  refusal: { code: 'not_found', message: 'That note is no longer here. Reload the page.' },
+}
+
+describe('changing a note', () => {
+  const change = (input: Partial<Parameters<typeof updateNote>[1]> = {}, actor = donna) =>
+    updateNote(actor, { lessonId: LESSON, noteId: 'note_donna_4', body: 'Anima?', ...input }, NOW)
+
+  it('changes what it says, and nothing else', async () => {
+    const before = await byId()
+    const note = written(await change({ body: '\n Anima?\n  Or animus? ' }))
+    expect(note).toEqual({ ...before.get('note_donna_4'), body: 'Anima?\n  Or animus?' })
+    expect(await byId()).toEqual(before.set(note.id, note))
+  })
+
+  it.each([
+    ['nothing but space', ' \n\t ', 'Write something first.'],
+    ['too much', 'x'.repeat(5001), 'Keep a note under 5,000 characters.'],
+  ])('refuses %s, and writes nothing', async (_what, body, message) => {
+    const before = await byId()
+    expect(await change({ body })).toEqual({ ok: false, refusal: { code: 'invalid', message } })
+    expect(await byId()).toEqual(before)
+  })
+
+  it('finds only the actor’s own, in the lesson it is in', async () => {
+    const before = await byId()
+    expect(await change({}, carl)).toEqual(GONE)
+    expect(await change({ noteId: 'note_nowhere' })).toEqual(GONE)
+    expect(await change({ lessonId: 'lsn_psy101_6_1' })).toEqual(GONE)
+    expect(await byId()).toEqual(before)
+  })
+})
+
+describe('deleting a note', () => {
+  const drop = (input: Partial<Parameters<typeof deleteNote>[1]> = {}, actor = donna) =>
+    deleteNote(actor, { lessonId: LESSON, noteId: 'note_donna_4', ...input }, NOW)
+
+  it('removes that one, and answers with what it was', async () => {
+    const before = await byId()
+    expect(written(await drop())).toEqual(before.get('note_donna_4'))
+    before.delete('note_donna_4')
+    expect(await byId()).toEqual(before)
+    expect(await drop()).toEqual(GONE)
+  })
+
+  it('finds only the actor’s own, in the lesson it is in', async () => {
+    const before = await byId()
+    expect(await drop({}, carl)).toEqual(GONE)
+    expect(await drop({ noteId: 'note_nowhere' })).toEqual(GONE)
+    expect(await drop({ lessonId: 'lsn_psy101_6_1' })).toEqual(GONE)
+    expect(await byId()).toEqual(before)
+  })
+})
+
 describe('a lesson the actor cannot open', () => {
   /** Every one answers alike, whatever else is wrong with the input. */
   const isUnknown = async (input: Parameters<typeof add>[0], actor = carl) => {
     const before = await everyNote()
     for (const body of ['Persona or shadow?', '']) {
-      expect(await add({ body, ...input }, actor)).toEqual({
-        ok: false,
-        refusal: { code: 'not_found' },
-      })
+      const where = { lessonId: LESSON, ...input }
+      for (const result of [
+        await add({ body, ...input }, actor),
+        await updateNote(actor, { ...where, noteId: 'note_carl_1', body }, NOW),
+        await deleteNote(actor, { ...where, noteId: 'note_carl_1' }, NOW),
+      ]) {
+        expect(result).toEqual({ ok: false, refusal: { code: 'not_found' } })
+      }
     }
     expect(await everyNote()).toEqual(before)
   }
