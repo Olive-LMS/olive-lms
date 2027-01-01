@@ -154,7 +154,35 @@ describe('a block that is wrong in itself', () => {
   it.each<[string, BlockInput, MessageKey]>([
     ['empty text', { kind: 'text', doc: doc(' ') }, TEXT_FIRST],
     ['no text', { kind: 'text', doc: null }, TEXT_FIRST],
-    ['text that holds a script', { kind: 'text', doc: script }, TEXT_FIRST],
+    ['text that holds a script', { kind: 'text', doc: script }, 'material.text.unreadable'],
+    [
+      'text over the limit',
+      { kind: 'text', doc: doc('a'.repeat(200_000)) },
+      'material.text.tooLong',
+    ],
+    [
+      'text linked to a telephone',
+      {
+        kind: 'text',
+        doc: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'text', text: 'me', marks: [{ type: 'link', attrs: { href: 'tel:1' } }] },
+              ],
+            },
+          ],
+        },
+      },
+      'material.text.badLink',
+    ],
+    [
+      'an editor’s JSON cut off',
+      { kind: 'text', doc: '{"type":"doc"' },
+      'material.text.unreadable',
+    ],
     ['a page as a video', { kind: 'video', url: 'https://example.com' }, 'material.video.badLink'],
     ['a page that is not secure', { ...page, url: 'http://example.com' }, ADDRESS],
     ['a script as a page', { ...page, url: 'javascript:alert(1)' }, ADDRESS],

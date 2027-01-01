@@ -41,16 +41,18 @@ lessons.
 **Audience:** Contributors adding formatting, or showing formatted text
 somewhere new.
 
-**Public surface:** `RICH_TEXT` and `parseRichText` from `src/lib/rich-text.ts`;
+**Public surface:** `RICH_TEXT` and `readRichText` from `src/lib/rich-text.ts`;
 `RichTextField` in `src/components/olive/form/rich-text-field.tsx`;
 `RichTextView` in `src/components/olive/lesson/rich-text-view.tsx`; the
 `.rich-text` styles in `src/app/globals.css`.
 
 **What a reader must understand:** The text is stored as a document, not as
 HTML. `RICH_TEXT` lists what a document can contain, and the editor, the check
-on save and the page a student reads all use that one list. `parseRichText`
+on save and the page a student reads all use that one list. `readRichText`
 rebuilds what the browser sent from the schema, refuses anything the schema does
-not have, and refuses a link that is not `http`, `https` or `mailto`.
+not have, a link that is not `http`, `https` or `mailto`, and more than 200,000
+characters of JSON, and says which. It tells that apart from no text, which is
+nothing at all or a document without a word in it.
 `RichTextView` turns the document into React elements.
 
 **Gotchas:** `RichTextView` is a server component, so the editor's code is not

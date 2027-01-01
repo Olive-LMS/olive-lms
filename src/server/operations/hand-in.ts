@@ -4,7 +4,7 @@ import { getDb } from '@/db/client'
 import { enrollments, submissionFiles, submissions } from '@/db/schema'
 import type { RichText } from '@/fixtures/types'
 import { MAX_FILES } from '@/lib/files'
-import { parseRichText } from '@/lib/rich-text'
+import { readRichText, type RichTextProblem } from '@/lib/rich-text'
 import { webAddress } from '@/lib/video-link'
 import { handInWindow } from '@/server/derive/hand-in'
 import { claimFiles } from '@/server/files/files'
@@ -18,20 +18,27 @@ const CLOSED = {
   attempts: 'assignment.closed.attempts',
 } as const
 
+const UNREADABLE = {
+  tooLong: 'assignment.handIn.answerTooLong',
+  badLink: 'assignment.handIn.answerBadLink',
+  malformed: 'assignment.handIn.answerUnreadable',
+} as const satisfies Record<RichTextProblem, MessageKey>
+
 const WHICH_ATTEMPT = 'assignment.handIn.whichAttempt' satisfies MessageKey
 
 const work = z
   .object({
     itemId: z.string(),
-    /** Formatted text, or null when there is none. */
+    /** Formatted text, as a document or as the JSON an editor sends for one, or null. */
     body: z
-      .custom<RichText>()
+      .custom<RichText | string>()
       .nullable()
       .transform((typed, context) => {
         if (typed === null) return null
-        const doc = parseRichText(JSON.stringify(typed) ?? '')
-        if (!doc) context.addIssue('assignment.handIn.badAnswer' satisfies MessageKey)
-        return doc
+        const read = readRichText(typed)
+        if (read.ok) return read.doc
+        context.addIssue(UNREADABLE[read.problem])
+        return null
       }),
     /** A web address, or null when there is none. */
     link: z
